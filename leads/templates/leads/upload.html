@@ -1,0 +1,45 @@
+{% extends "leadshub/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Upload leads" %} · LeadsHub{% endblock %}
+
+{% block content %}
+{% comment %}Organic lead batches (ROADMAP M5, Q15): leads.views.LeadUploadView.
+A plain form, so the file goes up in one POST.{% endcomment %}
+<div class="mx-auto w-full max-w-2xl space-y-5">
+    <section>
+        <h1 class="text-2xl font-bold sm:text-3xl">{% translate "Upload leads" %}</h1>
+        <p class="mt-1 text-slate-500 dark:text-slate-400">{% translate "Organic leads that came in outside the ad networks. A batch for a campaign goes to its office; a batch for a pool is shared out lead by lead, by daily budget, like the pool's own leads." %}</p>
+    </section>
+
+    {% if done %}
+    <p role="status" class="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{% blocktranslate with count=done %}Batch uploaded: {{ count }} leads delivered.{% endblocktranslate %}</p>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="card space-y-4" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+            {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        <div>
+            <label for="id_target" class="mb-1 block text-sm font-medium">{% translate "Campaign or pool" %}</label>
+            <select id="id_target" name="target" class="input" required>
+                {% for value, label in targets %}
+                <option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% for error in target_errors %}<p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+        </div>
+        <div>
+            <label for="id_file" class="mb-1 block text-sm font-medium">{% translate "CSV file" %}</label>
+            <input id="id_file" type="file" name="file" accept=".csv,text/csv" class="input" required>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ file_help }}</p>
+            {% for error in file_errors %}<p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+        </div>
+        <p class="text-sm text-slate-500 dark:text-slate-400">{% translate "Every row is checked first. If any row has a problem, nothing is saved: fix the rows listed and upload the file again." %}</p>
+        <button type="submit" class="btn-primary w-full sm:w-auto">{% translate "Upload batch" %}</button>
+    </form>
+</div>
+{% endblock %}

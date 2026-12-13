@@ -20,10 +20,17 @@ def office(office_id):
 
 
 def office_id_of(user):
-    """The id of the broker office ``user`` belongs to, or None (staff, developers, no office yet)."""
+    """The id of the broker office ``user`` belongs to, or None (staff, no office yet)."""
     if not getattr(user, "is_authenticated", False):
         return None
     return Membership.objects.filter(user_id=user.pk).values_list("office_id", flat=True).first()
+
+
+def office_developer_id(office_id):
+    """The catalog developer a developer's office is linked to, or None (ROADMAP Q31)."""
+    if office_id is None:
+        return None
+    return BrokerOffice.objects.filter(pk=office_id).values_list("developer_id", flat=True).first()
 
 
 def _permission(name):
@@ -116,3 +123,15 @@ def office_language(office_id, default):
         OfficeRegistration.objects.filter(office_id=office_id).values_list("language", flat=True).first()
     )
     return language or default
+
+
+WORK_LEADS = "accounts.work_leads"
+
+
+def office_lead_workers(office_id):
+    """Active people of an office who may work leads (SRS §2.2), by name: whom a lead can be assigned to."""
+    return (
+        User.objects.with_perm(WORK_LEADS, backend=_MODEL_BACKEND)
+        .filter(is_active=True, membership__office_id=office_id)
+        .order_by("first_name", "last_name", "email")
+    )

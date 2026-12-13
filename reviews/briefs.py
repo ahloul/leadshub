@@ -4,18 +4,27 @@
 are in English, the agent's working language. A few values the example shows
 come with later milestones and are written as ``null`` until then:
 
-- ``routing.pool_eligible``: pools arrive with ROADMAP M7.
+- ``routing.pool_eligible``: whether the request joins a pool (``Campaign.poolable``, FR-7.1).
 - ``client.wallet_balance_usd`` is the office's USD balance today; the wallet
   itself arrives with M6.
 
-ROADMAP Q2 (OPEN): the budget is the broker's figure as entered. What the
-daily budget caps may change what is written here.
+ROADMAP Q2 (decided 2026-11-21): the broker's budget caps the media cost they
+see, so ``campaign.budget.amount_usd`` is the platform cap, the budget ÷ 1.16
+($25.86 for $30): the most the campaign may spend on the network.
 
 The ``meta`` block is the example's. A Google campaign gets a ``google`` block
 of the same shape instead (the SRS gives no Google example).
+
+A relaunch (FR-6.12, ROADMAP M9) gets the same brief plus a ``relaunch``
+block: the disabled account, the healthy account the spreading rule suggests
+(FR-6.11), the routing ID being replaced and, for a pool, every member with
+its share of the budget.
 """
 
 from django.utils import timezone
+
+from adops import selectors as adops_selectors
+from campaigns import selectors as campaign_selectors
 
 # How each destination is named in the brief. The example shows
 # "client_instagram" for a broker's own Instagram account.
@@ -86,7 +95,7 @@ def build(task, now=None):
             "destination": _destination(campaign),
             "identity": account.handle if account is not None else None,
             "optimization_goal": campaign.goal,
-            "budget": {"mode": campaign.budget_kind, "amount_usd": _money(campaign.budget_usd)},
+            "budget": {"mode": campaign.budget_kind, "amount_usd": _money(campaign.platform_budget_usd)},
             "schedule": {
                 "start": campaign.starts_on.isoformat() if campaign.starts_on else None,
                 "end": campaign.ends_on.isoformat() if campaign.ends_on else None,
@@ -115,7 +124,7 @@ def build(task, now=None):
             for creative in campaign.creatives.order_by("pk")
         ],
         "routing": {
-            "pool_eligible": None,
+            "pool_eligible": campaign.poolable,
             "mode": "weighted_by_budget" if campaign.destination == "dark_page" else "direct",
         },
         "notes_for_agent": _NOTES[campaign.channel],
@@ -138,11 +147,58 @@ def build(task, now=None):
     return brief
 
 
+_RELAUNCH_NOTE = (
+    "The ad account was disabled. Recreate this campaign exactly as briefed on the new ad account, "
+    "then record the new routing key on the task. Leads wait in staging until then."
+)
+
+
+def build_relaunch(task, now=None):
+    """The brief for a relaunch task: the campaign's brief and where to move it (FR-6.12)."""
+    brief = build(task, now)
+    campaign = task.campaign
+    disabled = task.relaunch_from
+    suggested = adops_selectors.suggested_account(campaign.channel)
+    if task.pool_id:
+        pool = task.pool
+        members = list(campaign_selectors.pool_members(pool.pk))
+        old_id = pool.external_id
+        caps = [member.budget_cap_usd for member in members if member.budget_cap_usd is not None]
+        brief["campaign"]["budget"] = {"mode": "daily", "amount_usd": _money(sum(caps)) if caps else None}
+        pool_block = {
+            "id": pool.code,
+            "members": [
+                {
+                    "leadshub_campaign_id": member.request.code,
+                    "client": member.request.office.company_name,
+                    "budget_cap_usd": _money(member.budget_cap_usd),
+                    "budget_mode": member.budget_kind,
+                }
+                for member in members
+            ],
+        }
+    else:
+        record = campaign_selectors.platform_campaign_for(campaign.pk)
+        old_id = record.external_id if record else None
+        pool_block = None
+    brief["relaunch"] = {
+        "reason": "ad_account_disabled",
+        "disabled_ad_account": {"code": disabled.code, "id": disabled.external_id} if disabled else None,
+        "suggested_ad_account": (
+            {"code": suggested["code"], "id": suggested["external_id"]} if suggested else None
+        ),
+        "replaces_routing_key": old_id,
+        "pool": pool_block,
+    }
+    brief["notes_for_agent"] = f"{_RELAUNCH_NOTE} {brief['notes_for_agent']}"
+    return brief
+
+
 # PostgreSQL stores JSON with its keys re-sorted, so a stored brief is put
 # back in the SRS example's order before it is shown or downloaded.
 _ORDER = [
     "brief_id", "generated_at", "leadshub_campaign_id", "client", "campaign", "meta", "google",
-    "audience", "creatives", "routing", "notes_for_agent",
+    "audience", "creatives", "routing", "relaunch", "notes_for_agent",
     "name", "wallet_balance_usd", "tier",
     "id", "type", "channel", "developer", "project", "area", "unit_type", "destination", "identity",
     "optimization_goal", "budget", "schedule", "accept_area_leads", "accept_developer_leads",
@@ -151,6 +207,8 @@ _ORDER = [
     "set_adset_name_to", "set_campaign_name_to", "routing_key",
     "meta_interests", "lookalike_source", "geo_radius", "no_age_gender_limits",
     "language", "aspect", "offer", "open_path", "download_path", "pool_eligible",
+    "reason", "disabled_ad_account", "suggested_ad_account", "replaces_routing_key",
+    "pool", "members", "budget_cap_usd", "budget_mode",
 ]
 _RANK = {key: number for number, key in enumerate(_ORDER)}
 

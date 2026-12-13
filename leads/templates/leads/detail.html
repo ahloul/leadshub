@@ -1,0 +1,98 @@
+{% extends "leadshub/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ lead.code }} · {% translate "Leads" %} · LeadsHub{% endblock %}
+
+{% block content %}
+<div dj-root dj-view="leads.views.LeadDetailView" class="space-y-5 sm:space-y-6">
+    <nav aria-label="{% translate 'Breadcrumb' %}" class="text-sm">
+        <a href="{% url 'leads' %}" dj-navigate="{% url 'leads' %}" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "Leads" %}</a>
+        <span class="text-slate-400 dark:text-slate-500" aria-hidden="true"> / </span>
+        <span dir="ltr">{{ lead.code }}</span>
+    </nav>
+
+    <section class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+            <h1 class="truncate text-2xl font-bold sm:text-3xl" dir="auto">{{ lead.full_name|default:lead.code }}</h1>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400"><span dir="ltr">{{ lead.code }}</span> · {{ lead.get_source_display }} · <span dir="ltr">{{ lead.created_at|date:"Y-m-d H:i" }}</span></p>
+        </div>
+        {% with stage=lead.stage label=lead.get_stage_display %}{% include "leads/_stage.html" %}{% endwith %}
+    </section>
+
+    {% if notice %}<p role="status" class="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{{ notice }}</p>{% endif %}
+    {% if field_errors %}{% for key, message in field_errors.items %}<p role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:bg-red-950 dark:text-red-300">{{ message }}</p>{% endfor %}{% endif %}
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div class="space-y-5 lg:col-span-2">
+            <section class="card" aria-labelledby="contact-heading">
+                <h2 id="contact-heading" class="section-title">{% translate "Contact" %}</h2>
+                <dl class="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Phone" %}</dt><dd class="font-medium">{% if lead.phone_number %}<a href="tel:{{ phone_digits }}" class="text-indigo-600 hover:underline dark:text-indigo-400" dir="ltr">{{ lead.phone_number }}</a>{% else %}—{% endif %}</dd></div>
+                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Email" %}</dt><dd class="font-medium break-all">{% if lead.email %}<a href="mailto:{{ lead.email }}" class="text-indigo-600 hover:underline dark:text-indigo-400" dir="ltr">{{ lead.email }}</a>{% else %}—{% endif %}</dd></div>
+                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Campaign request" %}</dt><dd class="font-medium">{% if lead.request_id %}<a href="{% url 'campaign' lead.request_id %}" dj-navigate="{% url 'campaign' lead.request_id %}" class="text-indigo-600 hover:underline dark:text-indigo-400"><span dir="auto">{{ lead.request_label }}</span> · <span dir="ltr">{{ lead.request_code }}</span></a>{% else %}—{% endif %}</dd></div>
+                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Signed up" %}</dt><dd class="font-medium"><span dir="ltr">{{ lead.signed_up_at|date:"Y-m-d H:i"|default:"—" }}</span></dd></div>
+                </dl>
+            </section>
+
+            {% if answers %}
+            <section class="card" aria-labelledby="answers-heading">
+                <h2 id="answers-heading" class="section-title">{% translate "Answers" %}</h2>
+                <dl class="mt-3 space-y-2 text-sm">
+                    {% for label, value in answers %}
+                    <div data-key="answer-{{ forloop.counter }}" class="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-3"><dt class="text-slate-500 dark:text-slate-400" dir="auto">{{ label }}</dt><dd class="font-medium sm:text-end" dir="auto">{{ value }}</dd></div>
+                    {% endfor %}
+                </dl>
+            </section>
+            {% endif %}
+
+            <section class="card" aria-labelledby="history-heading">
+                <h2 id="history-heading" class="section-title">{% translate "History" %}</h2>
+                <form dj-submit="add_note" class="mt-3 space-y-2">
+                    <label for="note" class="sr-only">{% translate "Note" %}</label>
+                    <textarea id="note" name="note" rows="3" maxlength="2000" class="input" dir="auto" placeholder="{% translate 'What happened? For example: called, no answer, will call back tomorrow.' %}">{{ note }}</textarea>
+                    <button type="submit" class="btn-secondary">{% translate "Add note" %}</button>
+                </form>
+                <ol class="mt-4 space-y-3">
+                    {% for event in events %}
+                    <li data-key="event-{{ event.pk }}" class="border-s-2 border-slate-200 ps-3 text-sm dark:border-slate-700">
+                        <p class="font-medium">
+                            {% if event.kind == 'created' %}{% translate "Lead delivered" %}
+                            {% elif event.kind == 'stage' %}{% blocktranslate with old=event.get_from_stage_display new=event.get_to_stage_display %}Stage: {{ old }} → {{ new }}{% endblocktranslate %}
+                            {% elif event.kind == 'assigned' %}{% if event.assignee %}{% blocktranslate with name=event.assignee.get_full_name|default:event.assignee.email %}Assigned to {{ name }}{% endblocktranslate %}{% else %}{% translate "Unassigned" %}{% endif %}
+                            {% else %}{% translate "Note" %}{% endif %}
+                        </p>
+                        {% if event.note %}<p class="mt-1 whitespace-pre-line rounded-md bg-slate-50 p-2 text-slate-700 dark:bg-slate-800 dark:text-slate-300" dir="auto">{{ event.note }}</p>{% endif %}
+                        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"><span dir="ltr">{{ event.created_at|date:"Y-m-d H:i" }}</span>{% if event.actor %} · {{ event.actor.get_full_name|default:event.actor.email }}{% endif %}</p>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </section>
+        </div>
+
+        <aside class="space-y-5">
+            <section class="card" aria-labelledby="stage-heading">
+                <h2 id="stage-heading" class="section-title">{% translate "Stage" %}</h2>
+                <label for="stage" class="sr-only">{% translate "Stage" %}</label>
+                <select id="stage" name="value" dj-change="set_stage" class="input mt-3">
+                    {% for value, label in stage_choices %}
+                    <option value="{{ value }}"{% if value == lead.stage %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </section>
+
+            {% if can_assign %}
+            <section class="card" aria-labelledby="assign-heading">
+                <h2 id="assign-heading" class="section-title">{% translate "Assigned to" %}</h2>
+                <label for="assignee" class="sr-only">{% translate "Assigned to" %}</label>
+                <select id="assignee" name="value" dj-change="assign" class="input mt-3">
+                    <option value="">{% translate "Not assigned" %}</option>
+                    {% for person in people %}
+                    <option value="{{ person.pk }}"{% if person.pk == lead.assigned_to_id %} selected{% endif %}>{{ person.get_full_name|default:person.email }}</option>
+                    {% endfor %}
+                </select>
+            </section>
+            {% endif %}
+        </aside>
+    </div>
+</div>
+{% endblock %}

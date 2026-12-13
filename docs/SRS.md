@@ -69,23 +69,27 @@ Internal back office:
 - **Finance Manager.** Wallet top-ups, refunds, daily FX rates, tax-compliant
   e-invoices, price overrides.
 
-External client and developer:
+External clients (brokers and developers):
 
 - **Broker Owner.** Controls the organization (tenant): wallet funds,
   campaigns, connected social pages, team invitations, Project X contracts.
 - **Broker Team Member.** Works assigned leads in the CRM (statuses, notes).
   Cannot change campaign budgets or top up the wallet unless the Broker Owner
   grants explicit permission.
-- **Developer Read-Only View.** Aggregate project metrics (active brokers, live
-  campaigns, leads by channel) without broker identities, campaign strategies
-  or customer details.
+- **Developer.** A developer works in its own broker office, linked to its
+  developer in the catalog by staff, and does everything a broker office
+  does. Its owner also holds the Developer role: aggregate figures for the
+  developer's own projects (active brokers, live campaigns, leads by
+  channel) without broker identities, campaign strategies or customer
+  details. (Changed during build: ROADMAP Q31 replaced the read-only
+  developer view, 2026-12-13.)
 
 ### 2.2 Permissions and confidentiality matrix
 
 Actual ad spend, the 16% internal media margin and platform account health must
 never reach external client APIs, interfaces or exports.
 
-| Permission / data access | Platform Admin | Media Buying Lead | Media Buyer | Finance Manager | Broker Owner | Broker Team | Developer View |
+| Permission / data access | Platform Admin | Media Buying Lead | Media Buyer | Finance Manager | Broker Owner | Broker Team | Developer |
 |---|---|---|---|---|---|---|---|
 | View actual ad spend & media margin | Allowed | Allowed | Allowed | Allowed | — | — | — |
 | Approve / reject campaign tasks | Allowed | Allowed | Allowed | — | — | — | — |
@@ -94,19 +98,23 @@ never reach external client APIs, interfaces or exports.
 | Create & run campaigns | Allowed | — | — | — | Allowed | Conditional | — |
 | Manage wallet & top-up funds | Allowed | — | — | Allowed | Allowed | — | — |
 | Access & work assigned leads | — | — | — | — | Allowed | Allowed | — |
-| View aggregate project metrics | Allowed | Allowed | Allowed | Allowed | — | — | Allowed |
+| View aggregate project metrics | Allowed | Allowed | Allowed | Allowed | — | — | Allowed (own projects) |
+
+The Developer role is held together with Broker Owner by the owner of a
+developer's office, so that office also has the Broker Owner column.
 
 ### 2.3 Access rules (added during build)
 
-- **One audience per user.** Internal back office, broker client portal and
-  developer view are separate areas. A user's roles all belong to one of them,
-  and each page is open only to its audience. Other users get "access denied".
+- **One audience per user.** The internal back office and the client portal
+  (brokers and developers' offices) are separate areas. A user's roles all
+  belong to one of them, and each page is open only to its audience. Other
+  users get "access denied".
 - **Multiple and custom roles.** A user can hold several roles from their
   audience. A Platform Admin can add and remove permissions on any role. The
   essential roles in §2.1 start with the §2.2 matrix as defaults; they keep
   their names and can't be deleted. A Platform Admin can also create custom
   roles with an English and Arabic name, an audience and a set of
-  permissions. Client and developer roles can never be given internal
+  permissions. Client roles can never be given internal
   permissions such as actual ad spend. Platform Admin always keeps the
   permissions to manage roles and users.
 - **Every internal user has a role.** Admin access comes from an internal role,
@@ -191,6 +199,9 @@ Multi-currency top-ups without forced conversion (FR-8.1).
    EGP charge.
 4. **Deduction and monitoring.** The fee is deducted from the wallet. An alert
    fires when remaining coverage drops below 3 days.
+
+(Changed during build: brokers are charged their actual spend daily, and
+steps 2 to 4 apply only to leads with a Finance price override. See §8.1.)
 
 Rules:
 
@@ -329,6 +340,8 @@ Delivery sequence:
 2. `GET /{leadgen_id}` on the Graph API returns the `adset_id`.
 3. Map `adset_id` to its pool, compute budget shares, run the weighted draw.
 4. Insert the lead into the winner's CRM, deduct the fee, log the seed.
+   (Added during build: only a campaign or batch with a Finance price
+   override is charged on delivery; see §8.1.)
 
 - **Delivery SLA (FR-7.12).** Under 60 seconds from the first webhook ping.
 - **Unmapped leads (FR-7.6).** Leads from an unmapped ad set (e.g. 6009_8841)
@@ -347,6 +360,7 @@ service fee on actual spend (FR-8.7):
 - **Price overrides (FR-8.12, FR-9.7).** Finance managers may override lead
   prices for premium campaigns or organic imports. Each override records the
   operator, timestamp, old price, new price and justification (FR-8.14).
+  What an override changes was decided during build (§8.1).
 
 ## 5. Project X (broker commissions)
 
@@ -474,3 +488,119 @@ varchar(128) · `executed_at` timestamp
 - **Bilingual.** English and Arabic, with full right-to-left layout for Arabic.
 - **Light and dark themes.** Follows the device setting by default; users can
   switch and the choice is remembered.
+
+## 8. Rules decided during build
+
+The business decided these rules while LeadsHub was being built, where the
+SRS above is silent or unclear. Each rule cites the ROADMAP question it
+answers (docs/ROADMAP.md, section 5), which code and tests cite as well.
+Decided on 2026-12-13 unless a date is given.
+
+### 8.1 Billing, wallet and exchange rates
+
+- **Daily charging on actual spend.** Each day an office is charged its
+  campaigns' actual ad spend as displayed media cost (spend × 1.16) and
+  service fee (spend × 0.10), per FR-8.7. Nothing is charged when an
+  ordinary lead is delivered. (Q1, Q4)
+- **The budget caps the displayed media cost** (ROADMAP Q2, 2026-11-21). For
+  a $30 daily budget the broker is charged at most $30 media cost plus a
+  $2.59 service fee, $32.59 a day; the platform spends at most $25.86
+  (budget ÷ 1.16) on Meta or Google. Actual spend and the margin stay
+  internal (FR-9.14).
+- **Spend above a cap** (Meta may spend up to 75% over a daily budget on one
+  day) is charged on later days of the same week when spend is under the
+  cap. What is still above the week's caps at the end of the week is borne
+  by the platform. (Q16)
+- **Pools.** A pool's daily spend is divided between its brokers by their
+  share of the pool's daily budget (P_i = B_i / B_total, as in §4.3),
+  whatever number of leads each won that day. (Q3)
+- **The USD price and rate stored on a lead** (§6.2) are for information:
+  the broker's charge for that day ÷ the leads they received that day, with
+  that day's rate. (Q4)
+- **Price overrides** (FR-8.12, FR-9.7). Finance sets a fixed USD price per
+  lead for a campaign. That campaign is charged the price for each lead on
+  delivery, converted at the sign-up-day rate (§3.4 steps 2 to 4), instead
+  of its ad spend. (Q4)
+- **Organic leads** are free, unless Finance sets a price per lead for the
+  batch (the organic-imports override). (Q4)
+- **Which wallet pays.** EGP first, then USD for the rest; an office can
+  switch the order. Balances are never converted (FR-8.1). (Q17)
+- **The official rate** (FR-8.13) is the Central Bank of Egypt's USD sell
+  rate, entered once a day by the Finance Manager. A day's charge waits for
+  that day's rate, and Finance is alerted when it is missing. (Q18)
+- **Coverage** (FR-8.11, FR-6.13). Days of coverage = wallet value ÷ the most
+  the office can be charged in a day (each daily budget × 1.26 ÷ 1.16; a
+  lifetime budget as what is left ÷ days left). The wallet value counts EGP
+  at the latest rate, for this estimate only. A campaign can be submitted,
+  and paused campaigns resume, with at least one day; the warning shows
+  below three days; campaigns pause below one day. (Q9)
+- **Refunds.** Finance credits the wallet to reverse a charge, or records a
+  withdrawal when money is returned by bank transfer outside the system.
+  Both need a reason. (Q19)
+
+### 8.2 Offices, teams and the library
+
+- An owner can give a team member campaign access only, never wallet
+  top-up. (Q7)
+- Owners invite Broker Team Members; other owners are added by LeadsHub
+  staff. An invitation link works once, for 3 days, and can be resent. A
+  deactivated person is signed out on their next action. (Q28)
+- Everyone in a broker office browses the creative library. An offer runs
+  through its end date (Cairo time). Uploads are images, videos or zip
+  bundles up to 100 MB, never HTML or SVG. (Q29)
+- A developer works in its own broker office (§2.1); figures on its
+  projects page cover the last 30 days, "channel" is how the lead came in
+  (platform page, broker's own page, organic upload), and one or two active
+  brokers show as "fewer than 3". Staff link the office to its developer.
+  (Q25, Q31)
+
+### 8.3 Campaigns, review and notifications
+
+- Cost-per-lead and lead estimates come from a low/high table that staff
+  keep per project, then area and unit type, then area. (Q8)
+- A dark-page campaign has one creative, so it can pool; a campaign on the
+  broker's own page can have several. (Q10)
+- A broker's own page is connected by typing its handle; staff verify it in
+  review until the Meta integration allows signing in. (Q11)
+- A campaign request becomes Live when the media buyer records the
+  campaign's ad set ID; until then the broker sees AI Building. The 4-hour
+  SLA covers the decision. (Q12, ROADMAP Q30)
+- Broker media uploads are decided by the Content Manager and Platform
+  Admin. A task escalates to the Media Buying Lead with one hour left.
+  Silver and higher offices' tasks are listed first, with the same 4-hour
+  limit. (Q13)
+- Notifications are shown in the app and sent by email. (Q20)
+- While a disabled ad account's campaigns are relaunched, the broker sees no
+  change; their leads wait in staging. Staff mark accounts disabled by hand
+  until the Meta check exists. (Q24)
+
+### 8.4 Leads and routing
+
+- The owner sees every lead of the office and assigns them; a team member
+  sees only their own. (Q14)
+- An organic batch goes to the campaign or pool the media buyer picks; a
+  pool's batch is drawn lead by lead. (Q15)
+- Category campaigns on the dark page pool when they share area, unit type,
+  audience and creative. A lifetime budget enters the draw as budget ÷
+  scheduled days. A connected-page brief names no pool (FR-7.2). (Q21)
+- Leads that Google marks as test data wait in staging and are never routed
+  to a broker.
+
+### 8.5 Feedback Score and Spend Tiers
+
+- Speed scores a lead 100 when it is first updated within one hour, falling
+  to 0 at 72 hours. The score covers leads from the last 90 days, and Closed
+  Won counts toward depth. (Q22)
+- Spend for tiers is what the wallet was charged in the last 90 days, less
+  refunds. Tiers are recalculated nightly and apply from the next day. An
+  office scoring under 70 is Bronze, whatever it spends. (Q23)
+
+### 8.6 Project X
+
+- The Broker Owner registers a sale; the Platform Admin and Finance Manager
+  validate and approve it. (Q26)
+- The check collection voucher is a printable page in Arabic and English
+  with the office, sale reference, project, sale value, gross commission,
+  deductions, net payout and maturity date. (Q27)
+- The withholding tax and bank collection fee rates are still to come from
+  the business (ROADMAP Q5).

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.utils import timezone, translation
 from djust import LiveView
@@ -128,12 +130,13 @@ class LoginLandingTests(TestCase):
         user = make_user("buyer", Role.MEDIA_BUYER)
         self.assertRedirects(self.login(user), "/en/back-office/", fetch_redirect_response=False)
 
-    def test_developer_viewer_lands_on_developer_view(self):
+    def test_developer_office_lands_on_the_portal(self):
+        """ROADMAP Q31: a developer works in its own broker office."""
         from catalog.models import Developer
 
         dev = Developer.objects.create(name_en="Palm Hills", name_ar="بالم هيلز")
-        user = make_user("dev", Role.DEVELOPER_VIEW, developer=dev)
-        self.assertRedirects(self.login(user), "/en/developer/", fetch_redirect_response=False)
+        user = make_user("dev", Role.BROKER_OWNER, Role.DEVELOPER, office=make_office(developer=dev))
+        self.assertRedirects(self.login(user), "/en/portal/", fetch_redirect_response=False)
 
     def test_next_parameter_wins(self):
         user = make_user("lead", Role.MEDIA_BUYING_LEAD)
@@ -282,14 +285,15 @@ class PageLanguageMixinTests(TestCase):
 
 
 def _user_for(role):
-    """A user holding ``role``, set up the way that role needs (office, developer)."""
+    """A user holding ``role``, set up the way that role needs (an office, linked to a developer)."""
     from catalog.models import Developer
 
     extra = {}
     if role in (Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER):
         extra["office"] = make_office(f"Office {role.name}")
-    if role == Role.DEVELOPER_VIEW:
-        extra["developer"] = Developer.objects.create(name_en="Palm Hills", name_ar="بالم هيلز")
+    if role == Role.DEVELOPER:
+        developer = Developer.objects.create(name_en="Palm Hills", name_ar="بالم هيلز")
+        extra["office"] = make_office("Palm Hills Sales", developer=developer)
     return make_user(f"u-{role.name.lower()}", role, **extra)
 
 
@@ -298,20 +302,34 @@ INTERNAL = {
     Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER,
     Role.CONTENT_MANAGER, Role.FINANCE_MANAGER,
 }
+# Every broker role opens the portal's common pages; "Developer" is a broker
+# role too (ROADMAP Q31).
+PORTAL = {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER, Role.DEVELOPER}
 PAGE_AUDIENCES = {
     "/en/back-office/": INTERNAL,
     # The review queue: who may decide campaign tasks (SRS §2.2).
     "/en/back-office/queue/": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
-    "/en/portal/": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER},
+    # ROADMAP Q31: the projects figures (SRS §2.2 "aggregate project metrics").
+    "/en/back-office/projects/": {
+        Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER, Role.FINANCE_MANAGER,
+    },
+    "/en/portal/": PORTAL,
     "/en/portal/team/": {Role.BROKER_OWNER},
-    "/en/portal/library/": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER},
+    "/en/portal/library/": PORTAL,
     # Team members see campaigns; building one needs run_campaigns (ROADMAP Q7).
-    "/en/portal/campaigns/": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER},
+    "/en/portal/campaigns/": PORTAL,
     "/en/portal/campaigns/new/": {Role.BROKER_OWNER},
     # The office's own pages and ad accounts (SRS §2.1: the owner controls them).
     "/en/portal/pages/": {Role.BROKER_OWNER},
-    "/en/developer/": {Role.DEVELOPER_VIEW},
+    # The pipeline (SRS §2.2: owners and team members work leads).
+    "/en/portal/leads/": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER},
+    # Organic batches (SRS §2.1: media buyers upload them; ROADMAP Q15).
+    "/en/back-office/leads/upload/": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
+    # A developer's own office (the page is 404 for an office without one).
+    "/en/portal/projects/": {Role.DEVELOPER},
 }
+# Pages that are plain Django views, not live: no WebSocket mount to check.
+PLAIN_PAGES = {"/en/back-office/leads/upload/"}
 
 
 class PageAccessTests(TestCase):
@@ -339,9 +357,10 @@ class PageAccessTests(TestCase):
         from djust.auth.core import check_view_auth
 
         from campaigns.views import CampaignListView, ConnectedAccountsView, TypeStepView
+        from leads.views import LeadListView
         from reviews.views import ReviewQueueView
 
-        from .views import BackOfficeView, DashboardView, DeveloperHomeView, LibraryView, TeamView
+        from .views import BackOfficeView, DashboardView, LibraryView, ProjectFiguresView, ProjectsView, TeamView
 
         views = {
             "/en/back-office/": BackOfficeView,
@@ -352,9 +371,11 @@ class PageAccessTests(TestCase):
             "/en/portal/campaigns/": CampaignListView,
             "/en/portal/campaigns/new/": TypeStepView,
             "/en/portal/pages/": ConnectedAccountsView,
-            "/en/developer/": DeveloperHomeView,
+            "/en/portal/leads/": LeadListView,
+            "/en/back-office/projects/": ProjectFiguresView,
+            "/en/portal/projects/": ProjectsView,
         }
-        self.assertEqual(set(views), set(PAGE_AUDIENCES))
+        self.assertEqual(set(views), set(PAGE_AUDIENCES) - PLAIN_PAGES)
         for role in Role:
             request = RequestFactory().get("/")
             request.user = _user_for(role)
@@ -367,8 +388,7 @@ class PageAccessTests(TestCase):
                             check_view_auth(view_class(), request)
 
     def test_home_sends_each_audience_to_its_page(self):
-        expected = {"/en/back-office/": Role.MEDIA_BUYER, "/en/portal/": Role.BROKER_TEAM_MEMBER,
-                    "/en/developer/": Role.DEVELOPER_VIEW}
+        expected = {"/en/back-office/": Role.MEDIA_BUYER, "/en/portal/": Role.BROKER_TEAM_MEMBER}
         for url, role in expected.items():
             with self.subTest(role=role):
                 self.client.force_login(_user_for(role))
@@ -397,8 +417,13 @@ class EveryPageIsGuardedTests(TestCase):
     """A new page can't ship without declaring who may open it."""
 
     # accept_invitation and confirm_email are opened from an email; the token
-    # in the link guards them. register is the public brokerage sign-up.
-    PUBLIC = {"login", "logout", "set_language", "accept_invitation", "register", "confirm_email"}
+    # in the link guards them. register is the public brokerage sign-up. The
+    # lead webhooks are called by Meta and Google: each checks the network's
+    # own secret and refuses everything without it (leads.tests).
+    PUBLIC = {
+        "login", "logout", "set_language", "accept_invitation", "register", "confirm_email",
+        "meta_leadgen_webhook", "google_leadform_webhook",
+    }
 
     def test_every_live_page_declares_a_permission(self):
         from django.urls import URLPattern, URLResolver, get_resolver
@@ -442,7 +467,19 @@ class BackOfficePageTests(TestCase):
         self.assertIn("إسناد مهام الحملات إلى مشتري الإعلانات", arabic)
 
     def test_admin_link_only_for_people_with_admin_sections(self):
-        self.client.force_login(make_user("buyer", Role.MEDIA_BUYER))
+        from django.contrib.auth.models import Group, Permission
+
+        buyer = make_user("buyer", Role.MEDIA_BUYER)
+        self.client.force_login(buyer)
+        # ROADMAP Q30: buyers see the campaigns they created, the pools
+        # (FR-7.1), and the ad accounts and relaunches (M9) in the admin.
+        self.assertContains(self.client.get("/en/back-office/"), 'href="/en/admin/"')
+        Group.objects.get(name=Role.MEDIA_BUYER.value).permissions.remove(
+            *Permission.objects.filter(codename__in=[
+                "view_platformcampaign", "view_campaignpool", "view_adaccount", "view_businessmanager",
+                "view_relaunch",
+            ])
+        )
         self.assertNotContains(self.client.get("/en/back-office/"), 'href="/en/admin/"')
 
     def test_live_render(self):
@@ -773,7 +810,9 @@ class NavigationTests(TestCase):
         nav = self.nav(make_user("buyer", Role.MEDIA_BUYER), "/en/back-office/")
         self.assertIn('href="/en/back-office/" dj-navigate="/en/back-office/"', nav)
         self.assertIn('href="/en/back-office/queue/" dj-navigate="/en/back-office/queue/"', nav)
-        self.assertNotIn("/en/admin/", nav)  # no admin screens for a Media Buyer
+        # A Media Buyer's one admin screen: the campaigns created on the networks (ROADMAP Q30).
+        self.assertIn('href="/en/admin/campaigns/platformcampaign/"', nav)
+        self.assertNotIn("/en/admin/catalog/", nav)
         self.assertNotIn("/en/portal/", nav)
 
         nav = self.nav(make_user("lead", Role.MEDIA_BUYER, Role.MEDIA_BUYING_LEAD), "/en/back-office/")
@@ -828,13 +867,16 @@ class NavigationTests(TestCase):
         nav = self.nav(make_user("platform", Role.PLATFORM_ADMIN), "/en/back-office/")
         self.assertRegex(nav, r'status__exact=pending"[^>]*>.*?Sign-ups to review</span>(<!--[^>]*-->)?<span[^>]*>1</span>')
 
-    def test_developer_sees_the_developer_view(self):
+    def test_developer_office_sees_its_projects_link(self):
         from catalog.models import Developer
 
         developer = Developer.objects.create(name_en="Palm Hills", name_ar="بالم هيلز")
-        nav = self.nav(make_user("dev", Role.DEVELOPER_VIEW, developer=developer), "/en/developer/")
-        self.assertIn('href="/en/developer/"', nav)
-        self.assertNotIn("/en/portal/", nav)
+        office = make_office(developer=developer)
+        nav = self.nav(make_user("dev", Role.BROKER_OWNER, Role.DEVELOPER, office=office), "/en/portal/")
+        self.assertIn('href="/en/portal/projects/"', nav)
+        self.assertIn('href="/en/portal/campaigns/"', nav)
+        broker = make_user("owner", Role.BROKER_OWNER, office=make_office("Other"))
+        self.assertNotIn("/en/portal/projects/", self.nav(broker, "/en/portal/"))
 
     def test_labels_in_arabic(self):
         owner = make_user("owner", Role.BROKER_OWNER, office=make_office())
@@ -1013,7 +1055,7 @@ class TeamPageOverTheSocketTests(TransactionTestCase):
 
     async def test_team_member_is_refused_at_mount(self):
         socket, reply = await self.open_team_page(self.member)
-        self.assertEqual(reply, {"type": "error", "error": "Permission denied"})
+        self.assertEqual(reply, {"type": "error", "error": "Permission denied", "code": "permission_denied"})
         self.assertEqual((await socket.receive_output(timeout=2))["code"], 4403)
 
     async def test_losing_the_capability_stops_the_next_event(self):
@@ -1144,6 +1186,238 @@ class LibraryPageTests(TemporaryUploadsMixin, TestCase):
         self.assertIn('dir="rtl"', html)
         self.assertIn("مكتبة المواد الإعلانية", html)
         self.assertIn("صورة ثابتة", html)  # the asset type, translated
+
+
+class ProjectsPageTests(TestCase):
+    """A developer's own office sees its projects' figures; staff see everyone's (ROADMAP Q31, M10)."""
+
+    def setUp(self):
+        import datetime
+
+        from campaigns.models import Campaign, Destination, Status, TargetKind
+        from catalog.models import Developer
+        from creatives.test_utils import make_project
+        from leads.models import Lead, Source
+
+        self.enterContext(translation.override("en"))
+        now = timezone.now()
+        self.o_west = make_project("O West", area="6th of October", developer="Orascom")
+        self.other = make_project("Palm Hills New Cairo")  # another developer's
+        self.orascom = Developer.objects.get(name_en="Orascom")
+        self.office = make_office("Orascom Sales", developer=self.orascom)
+        self.owner = make_user("dev", Role.BROKER_OWNER, Role.DEVELOPER, office=self.office)
+
+        def campaign(office_name, status, project=None, **fields):
+            project = project or self.o_west
+            return Campaign.objects.create(
+                office=make_office(office_name), target_kind=TargetKind.PROJECT, project=project,
+                developer=project.developer, area=project.area, status=status, **fields,
+            )
+
+        self.live = campaign("Nour Realty", Status.LIVE)
+        self.own_page = campaign("Cairo Homes", Status.PAUSED_LOW_BALANCE, destination=Destination.OWN_ACCOUNT)
+        campaign("Draft Brokers", Status.DRAFT)  # never ran: not counted
+        old = campaign("Old Brokers", Status.ENDED)
+        Campaign.objects.filter(pk=old.pk).update(updated_at=now - datetime.timedelta(days=40))
+        campaign("Elsewhere Realty", Status.LIVE, project=self.other)
+
+        def lead(request, **fields):
+            fields.setdefault("source", Source.META)
+            return Lead.objects.create(office=request.office, request=request, **fields)
+
+        lead(self.live, full_name="Secret Customer", phone_number="+201001234567")
+        lead(self.live, source=Source.ORGANIC, is_organic=True)
+        lead(self.own_page)
+        lead(self.own_page)
+        lead(self.live, created_at=now - datetime.timedelta(days=31))  # outside the window
+
+    def page(self, user, url="/en/portal/projects/"):
+        self.client.force_login(user)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_figures(self):
+        from .figures import project_figures
+
+        [row] = project_figures(developer_id=self.orascom.pk, hide_small=False)
+        self.assertEqual(row["name"], "O West")
+        self.assertEqual(
+            {key: row[key] for key in ("brokers", "live", "organic", "own_page", "platform", "leads")},
+            {"brokers": 2, "live": 1, "organic": 1, "own_page": 2, "platform": 1, "leads": 4},
+        )
+
+    def test_one_or_two_brokers_are_not_counted_out(self):
+        from .figures import project_figures
+
+        [row] = project_figures(developer_id=self.orascom.pk)
+        self.assertIsNone(row["brokers"])
+        self.assertTrue(row["few_brokers"])
+        html = self.page(self.owner)
+        self.assertIn("Fewer than 3", html)
+
+    def test_three_brokers_are_shown(self):
+        from campaigns.models import Campaign, Status, TargetKind
+
+        Campaign.objects.create(
+            office=make_office("Third Brokers"), target_kind=TargetKind.PROJECT, project=self.o_west,
+            developer=self.orascom, area=self.o_west.area, status=Status.LIVE,
+        )
+        html = self.page(self.owner)
+        self.assertNotIn("Fewer than", html)
+        self.assertRegex(html, r'Active brokers</dt><dd[^>]*>(<!--[^>]*-->)?<span dir="ltr">3</span>')
+
+    def test_the_office_sees_only_its_own_projects_and_no_names(self):
+        html = self.page(self.owner)
+        self.assertIn("O West", html)
+        self.assertNotIn("Palm Hills New Cairo", html)
+        for private in ("Nour Realty", "Cairo Homes", "Secret Customer", "201001234567"):
+            with self.subTest(private=private):
+                self.assertNotIn(private, html)
+
+    def test_an_office_without_a_developer_gets_not_found(self):
+        broker = make_user("broker", Role.BROKER_OWNER, Role.DEVELOPER, office=make_office("Plain Office"))
+        self.client.force_login(broker)
+        self.assertEqual(self.client.get("/en/portal/projects/").status_code, 404)
+
+    def test_arabic_page(self):
+        html = self.page(self.owner, "/ar/portal/projects/")
+        self.assertIn('dir="rtl"', html)
+        self.assertIn("مشروعاتنا", html)
+
+    def test_staff_see_exact_counts_for_every_developer(self):
+        html = self.page(make_user("finance", Role.FINANCE_MANAGER), "/en/back-office/projects/")
+        self.assertIn("O West", html)
+        self.assertIn("Palm Hills New Cairo", html)
+        self.assertNotIn("Fewer than 3</dd>", html)
+        html = self.page(make_user("buyer", Role.MEDIA_BUYER), f"/en/back-office/projects/?developer={self.orascom.pk}")
+        self.assertIn("O West", html)
+        self.assertNotIn("Palm Hills New Cairo", html)
+
+    def _figures_client(self, user):
+        from .views import ProjectFiguresView
+
+        factory = _PageRequests("/en/back-office/projects/")
+        return LiveViewTestClient(ProjectFiguresView, user=user, request_factory=factory).mount()
+
+    def test_choosing_a_developer_updates_the_url(self):
+        client = self._figures_client(make_user("buyer", Role.MEDIA_BUYER))
+        client.send_event("set_developer", value=str(self.orascom.pk))
+        client.assert_state(developer=self.orascom.pk)
+        client.assert_patch(params={"developer": str(self.orascom.pk)})
+        self.assertNotIn("Palm Hills New Cairo", client.render())
+        client.send_event("set_developer", value="")
+        client.assert_state(developer=0)
+        self.assertEqual(client.view_instance._pending_navigation[-1]["params"], {})
+
+    def test_the_filter_needs_the_capability(self):
+        client = self._figures_client(make_user("content", Role.CONTENT_MANAGER))
+        result = client.send_event("set_developer", value=str(self.orascom.pk))
+        self.assertFalse(result["success"])
+        client.assert_state(developer=0)
+
+
+class DeveloperOfficeTests(TestCase):
+    """Staff link an office to its developer; its owners get the Developer role (ROADMAP Q31)."""
+
+    def setUp(self):
+        from catalog.models import Developer
+
+        self.admin = make_user("platform", Role.PLATFORM_ADMIN)
+        self.developer = Developer.objects.create(name_en="Orascom", name_ar="أوراسكوم")
+        self.office = make_office("Orascom Sales")
+        self.owner = make_user("owner", Role.BROKER_OWNER, office=self.office)
+        self.member = make_user("member", Role.BROKER_TEAM_MEMBER, office=self.office)
+
+    def test_linking_gives_the_owner_the_developer_role(self):
+        from accounts import services
+
+        services.link_developer(actor=self.admin, office=self.office, developer_id=self.developer.pk)
+        self.assertTrue(self.owner.has_role(Role.DEVELOPER))
+        self.assertFalse(self.member.has_role(Role.DEVELOPER))
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get("/en/portal/projects/").status_code, 200)
+
+        services.link_developer(actor=self.admin, office=self.office, developer_id=None)
+        self.assertFalse(self.owner.has_role(Role.DEVELOPER))
+        self.assertEqual(self.client.get("/en/portal/projects/").status_code, 403)
+
+    def test_one_office_per_developer(self):
+        from django.core.exceptions import ValidationError
+
+        from accounts import services
+
+        services.link_developer(actor=self.admin, office=self.office, developer_id=self.developer.pk)
+        with self.assertRaises(ValidationError):
+            services.link_developer(actor=self.admin, office=make_office("Copy"), developer_id=self.developer.pk)
+
+    def test_only_staff_who_change_offices_may_link(self):
+        from django.core.exceptions import PermissionDenied
+
+        from accounts import services
+
+        for actor in (self.owner, make_user("buyer", Role.MEDIA_BUYER)):
+            with self.subTest(actor=actor.username), self.assertRaises(PermissionDenied):
+                services.link_developer(actor=actor, office=self.office, developer_id=self.developer.pk)
+
+    def test_linking_in_the_admin(self):
+        self.client.force_login(self.admin)
+        url = f"/en/admin/accounts/brokeroffice/{self.office.pk}/change/"
+        self.assertContains(self.client.get(url), 'name="developer"')
+        response = self.client.post(url, {
+            "company_name": "Orascom Sales", "developer": str(self.developer.pk),
+            "registration-TOTAL_FORMS": "0", "registration-INITIAL_FORMS": "0",
+            "memberships-TOTAL_FORMS": "0", "memberships-INITIAL_FORMS": "0",
+        })
+        self.assertEqual(response.status_code, 302, response.content.decode()[:2000])
+        self.office.refresh_from_db()
+        self.assertEqual(self.office.developer, self.developer)
+        self.assertTrue(self.owner.has_role(Role.DEVELOPER))
+
+    def test_opening_a_developer_office_invites_its_owner_with_both_roles(self):
+        from accounts import services
+        from accounts.models import BrokerOffice, User
+
+        request = RequestFactory().get("/")
+        office = BrokerOffice(company_name="Palm Hills Sales", developer=self.developer)
+        owner = services.open_office(office=office, owner_email="ceo@palmhills.example", opened_by=self.admin,
+                                     request=request)
+        owner = User.objects.get(pk=owner.pk)
+        self.assertTrue(owner.has_role(Role.BROKER_OWNER))
+        self.assertTrue(owner.has_role(Role.DEVELOPER))
+
+
+class ReloadFoldersTests(TestCase):
+    """The development servers restart when any app changes: `make dev` and the Docker web service."""
+
+    def expected(self):
+        from django.apps import apps
+        from django.conf import settings
+
+        base = Path(settings.BASE_DIR).resolve()
+        folders = {"templates", "locale"}
+        for config in apps.get_app_configs():
+            path = Path(config.path).resolve()
+            if path.parent == base:
+                folders.add(path.name)
+        return folders
+
+    def read(self, name):
+        from django.conf import settings
+
+        return (Path(settings.BASE_DIR) / name).read_text()
+
+    def test_docker_watches_every_app(self):
+        import re
+
+        listed = set(re.findall(r"--reload-dir (\S+)", self.read("docker-compose.yml")))
+        self.assertEqual(listed, self.expected())
+
+    def test_make_dev_watches_every_app(self):
+        import re
+
+        line = re.search(r"^RELOAD_DIRS = (.+)$", self.read("Makefile"), re.MULTILINE)
+        self.assertEqual(set(line.group(1).split()), self.expected())
 
 
 class TestEmailTests(TestCase):

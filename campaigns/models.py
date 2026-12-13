@@ -1,6 +1,12 @@
-"""Broker campaigns, their life cycle, and the office's own ad accounts (SRS §3.1; ROADMAP M3).
+"""Broker campaign requests, the campaigns made from them, and the office's own ad accounts (SRS §3.1).
 
-A broker builds a campaign in five steps (``Step``): type, target, creative,
+ROADMAP Q30 (decided 2026-12-12): the broker sends a **campaign request**
+(``Campaign``, ROADMAP M3); a media buyer creates the real campaign on Meta or
+Google from it and records it as a ``PlatformCampaign`` (ROADMAP M4), which
+only internal staff see. The model keeps the name ``Campaign``; the broker's
+pages call it a campaign request.
+
+A broker builds a request in five steps (``Step``): type, target, creative,
 audience, budget and run. The draft is saved at every step, so a half-built
 campaign waits as a Draft. "Run" sends it to the back-office review queue
 (AI Building).
@@ -16,9 +22,9 @@ to a Live campaign go through review, which comes with ROADMAP M4.
 Ads run on Meta (Facebook and Instagram) or Google (``Channel``). They appear
 under the platform's own page, on a platform landing page, or under one of
 the office's own accounts (``ConnectedAccount``). Talking to Meta and Google
-is not built yet: ``campaigns.integrations`` is where it plugs in, and the
-``external_id`` and ``platform_data`` fields are for what those platforms
-send back (docs/INTEGRATIONS.md).
+is not built yet: ``campaigns.integrations`` is where it plugs in, and
+``PlatformCampaign`` keeps what those platforms send back
+(docs/INTEGRATIONS.md).
 """
 
 from django.conf import settings
@@ -27,6 +33,8 @@ from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from . import pricing
 
 
 class Status(models.TextChoices):
@@ -348,7 +356,8 @@ class Campaign(models.Model):
     )
 
     # Step 5, budget and schedule (FR-4.6). In US dollars, like the pools'
-    # combined budget (SRS §6.2). What a daily budget caps is ROADMAP Q2.
+    # combined budget (SRS §6.2). It caps the media cost the broker sees,
+    # not the ad spend (ROADMAP Q2): see ``campaigns.pricing``.
     budget_kind = models.CharField(
         _("budget type"), max_length=10, choices=BudgetKind.choices, default=BudgetKind.DAILY
     )
@@ -372,17 +381,12 @@ class Campaign(models.Model):
     change_reasons = models.TextField(_("changes asked for"), blank=True)
     submitted_at = models.DateTimeField(_("submitted at"), null=True, blank=True)
 
-    # For the Meta and Google integration (campaigns.integrations): the
-    # platform's campaign id, and whatever else it needs to keep.
-    external_id = models.CharField(_("platform campaign ID"), max_length=64, blank=True)
-    platform_data = models.JSONField(_("platform data"), default=dict, blank=True)
-
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
 
     class Meta:
-        verbose_name = _("campaign")
-        verbose_name_plural = _("campaigns")
+        verbose_name = _("campaign request")
+        verbose_name_plural = _("campaign requests")
         ordering = ["-created_at", "-pk"]
         indexes = [models.Index(fields=["office", "status"], name="campaign_office_status_idx")]
         constraints = [
@@ -436,6 +440,16 @@ class Campaign(models.Model):
         return f"${self.budget_usd:,.0f}" if self.budget_usd else ""
 
     @property
+    def platform_budget_usd(self):
+        """The most the ad network may spend (budget ÷ 1.16, ROADMAP Q2). Internal only."""
+        return pricing.platform_cap(self.budget_usd)
+
+    @property
+    def budget_breakdown(self):
+        """The media cost, service fee and total the broker sees for the budget (ROADMAP Q2)."""
+        return pricing.breakdown(self.budget_usd)
+
+    @property
     def builder_url(self):
         """Where to carry on building: the first step still missing, or the campaign page.
 
@@ -455,6 +469,21 @@ class Campaign(models.Model):
     def is_pooled(self):
         """Dark-page campaigns can join a pool; nothing else ever does (FR-7.1, FR-7.2)."""
         return self.destination == Destination.DARK_PAGE
+
+    @property
+    def poolable(self):
+        """Whether the media buyer puts it in a ``CampaignPool``.
+
+        Dark-page Meta campaigns (FR-7.1): one project's, and general
+        (category) ones too, which pool with campaigns of the same target
+        (ROADMAP Q21a, decided 2026-12-13).
+        """
+        return self.is_pooled and self.channel == Channel.META
+
+    @property
+    def daily_budget_usd(self):
+        """The budget a day, for the weighted draw (FR-7.8; a total budget spread, ROADMAP Q21b)."""
+        return pricing.daily_budget(self.budget_kind, self.budget_usd, self.starts_on, self.ends_on)
 
     # Steps
 
@@ -527,7 +556,7 @@ class Campaign(models.Model):
         self._move("request_changes", change_reasons=reasons)
 
     def go_live(self):
-        """Review approved and the ads deliver: AI Building → Live."""
+        """A media buyer created its campaign (``PlatformCampaign``): AI Building → Live."""
         self._move("go_live")
 
     def pause_for_low_balance(self):
@@ -541,3 +570,306 @@ class Campaign(models.Model):
     def end(self):
         """The schedule is complete: Live or Paused → Ended."""
         self._move("end")
+
+
+class PoolStatus(models.TextChoices):
+    ACTIVE = "active", _("Active")
+    PAUSED = "paused", _("Paused")
+    TERMINATED = "terminated", _("Terminated")
+
+
+class CampaignPool(models.Model):
+    """Dark-page requests with the same creative, target and audience, on one Meta ad set (FR-7.1, FR-7.3).
+
+    The target is a project (FR-7.1), or, for general campaigns, the same
+    area, developer and unit type, each of which may be "any" (ROADMAP Q21a).
+
+    A media buyer opens a pool when they create the first campaign for such a
+    request, and adds the next matching requests to it. Each member is a
+    ``PlatformCampaign`` with the pool's ad set ID. A lead from the ad set goes
+    to one member by a weighted draw on their daily budgets (FR-7.8; the
+    ``leads`` app). Internal only, like ``PlatformCampaign``.
+    """
+
+    channel = models.CharField(_("channel"), max_length=10, choices=Channel.choices, default=Channel.META)
+    external_id = models.CharField(
+        _("ad set ID"), max_length=40, unique=True, help_text=_("The Meta ad set the pool runs on.")
+    )
+    ad_account = models.ForeignKey(
+        "adops.AdAccount",
+        on_delete=models.PROTECT,
+        related_name="campaign_pools",
+        verbose_name=_("ad account"),
+    )
+    project = models.ForeignKey(
+        "catalog.Project",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="campaign_pools",
+        verbose_name=_("project"),
+    )
+    # ROADMAP Q21a: a pool of general (category) campaigns has their target
+    # instead of a project. Empty means "any", as on the campaign.
+    developer = models.ForeignKey(
+        "catalog.Developer",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="campaign_pools",
+        verbose_name=_("developer"),
+    )
+    area = models.ForeignKey(
+        "catalog.Area",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="campaign_pools",
+        verbose_name=_("area"),
+    )
+    unit_type = models.ForeignKey(
+        "catalog.UnitType",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="campaign_pools",
+        verbose_name=_("unit type"),
+    )
+    audience = models.ForeignKey(
+        "catalog.AudiencePreset",
+        on_delete=models.PROTECT,
+        related_name="campaign_pools",
+        verbose_name=_("audience"),
+    )
+    creative = models.ForeignKey(
+        "creatives.Creative",
+        on_delete=models.PROTECT,
+        related_name="campaign_pools",
+        verbose_name=_("creative"),
+    )
+    status = models.CharField(
+        _("status"), max_length=12, choices=PoolStatus.choices, default=PoolStatus.ACTIVE
+    )
+    # FR-6.12: its ad account was disabled. Its leads wait in staging until
+    # a media buyer relaunches the pool on a healthy account.
+    halted_at = models.DateTimeField(_("halted at"), null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("created by"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        verbose_name = _("campaign pool")
+        verbose_name_plural = _("campaign pools")
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["project", "audience", "creative", "status"], name="campaign_pool_key_idx"),
+            models.Index(
+                fields=["area", "unit_type", "audience", "creative", "status"], name="campaign_pool_category_idx"
+            ),
+        ]
+        constraints = [
+            # A project, or a general target (ROADMAP Q21a), never both.
+            models.CheckConstraint(
+                condition=models.Q(
+                    project__isnull=False, developer__isnull=True, area__isnull=True, unit_type__isnull=True
+                )
+                | (
+                    models.Q(project__isnull=True)
+                    & (
+                        models.Q(developer__isnull=False)
+                        | models.Q(area__isnull=False)
+                        | models.Q(unit_type__isnull=False)
+                    )
+                ),
+                name="pool_project_or_category",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.code} · {self.external_id}"
+
+    @property
+    def target_label(self):
+        """The pool's project, or its general target (unit type · developer · area), in the active language."""
+        if self.project_id:
+            return self.project.display_name
+        return " · ".join(
+            item.display_name for item in (self.unit_type, self.developer, self.area) if item is not None
+        )
+
+    @property
+    def code(self):
+        """The reference staff quote, e.g. PL-0042 (SRS §4.3)."""
+        return f"PL-{self.pk:04d}" if self.pk else "PL-…"
+
+    @property
+    def is_active(self):
+        return self.status == PoolStatus.ACTIVE
+
+    @property
+    def is_halted(self):
+        return self.halted_at is not None
+
+
+class PlatformCampaign(models.Model):
+    """The real campaign a media buyer created on Meta or Google from a request (ROADMAP Q30).
+
+    Internal: brokers and developers never see it, since it holds the ad
+    spend cap and the ad account (SRS §2.2, FR-9.14). One per request. Lead
+    routing (ROADMAP M7) finds a lead's campaign by ``external_id``: the Meta
+    ad set ID, or the Google Ads campaign ID.
+    """
+
+    request = models.OneToOneField(
+        Campaign,
+        on_delete=models.PROTECT,
+        related_name="platform_campaign",
+        verbose_name=_("campaign request"),
+    )
+    channel = models.CharField(_("channel"), max_length=10, choices=Channel.choices)
+    ad_account = models.ForeignKey(
+        "adops.AdAccount",
+        on_delete=models.PROTECT,
+        related_name="platform_campaigns",
+        verbose_name=_("ad account"),
+    )
+    external_id = models.CharField(
+        _("routing ID"),
+        max_length=40,
+        help_text=_("The Meta ad set ID, or the Google Ads campaign ID."),
+    )
+    network_campaign_id = models.CharField(
+        _("Meta campaign ID"), max_length=40, blank=True
+    )
+    # A dark-page request shares its pool's ad set (FR-7.1); external_id is
+    # then the pool's ad set ID, the same for every member.
+    pool = models.ForeignKey(
+        CampaignPool,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="members",
+        verbose_name=_("pool"),
+    )
+    budget_kind = models.CharField(_("budget type"), max_length=10, choices=BudgetKind.choices)
+    budget_cap_usd = models.DecimalField(
+        _("ad spend cap (USD)"),
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text=_("The request's budget ÷ 1.16: the most the network may spend (ROADMAP Q2)."),
+    )
+    # FR-6.12: its ad account was disabled. Its leads wait in staging until a
+    # media buyer relaunches it on a healthy account. The broker sees no
+    # change (ROADMAP Q24).
+    halted_at = models.DateTimeField(_("halted at"), null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("created by"),
+    )
+    created_at = models.DateTimeField(_("created at"), default=timezone.now)
+
+    class Meta:
+        verbose_name = _("campaign")
+        verbose_name_plural = _("campaigns")
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            # Outside a pool, a routing ID belongs to one campaign; pool members share theirs.
+            models.UniqueConstraint(
+                fields=["channel", "external_id"],
+                condition=models.Q(pool__isnull=True),
+                name="unique_platform_campaign_routing_id",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.request.code} · {self.external_id}"
+
+    @property
+    def is_halted(self):
+        return self.halted_at is not None
+
+
+class Relaunch(models.Model):
+    """A campaign or pool moved to a new ad set on a healthy account (FR-6.12). Never changed.
+
+    Exactly one of ``platform_campaign`` and ``pool`` is set. The old routing
+    ID stays here, so a lead that arrives for it later still finds its
+    campaign (``selectors.routing_candidates``).
+    """
+
+    platform_campaign = models.ForeignKey(
+        PlatformCampaign,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="relaunches",
+        verbose_name=_("campaign"),
+    )
+    pool = models.ForeignKey(
+        CampaignPool,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="relaunches",
+        verbose_name=_("pool"),
+    )
+    channel = models.CharField(_("channel"), max_length=10, choices=Channel.choices)
+    old_external_id = models.CharField(_("old routing ID"), max_length=40)
+    old_network_campaign_id = models.CharField(_("old Meta campaign ID"), max_length=40, blank=True)
+    old_ad_account = models.ForeignKey(
+        "adops.AdAccount", on_delete=models.PROTECT, related_name="+", verbose_name=_("old ad account")
+    )
+    new_external_id = models.CharField(_("new routing ID"), max_length=40)
+    new_network_campaign_id = models.CharField(_("new Meta campaign ID"), max_length=40, blank=True)
+    new_ad_account = models.ForeignKey(
+        "adops.AdAccount", on_delete=models.PROTECT, related_name="+", verbose_name=_("new ad account")
+    )
+    relaunched_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("relaunched by"),
+    )
+    relaunched_at = models.DateTimeField(_("relaunched at"), default=timezone.now)
+
+    class Meta:
+        verbose_name = _("relaunch")
+        verbose_name_plural = _("relaunches")
+        ordering = ["-relaunched_at", "-pk"]
+        indexes = [models.Index(fields=["channel", "old_external_id"], name="relaunch_old_id_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(platform_campaign__isnull=False, pool__isnull=True)
+                | models.Q(platform_campaign__isnull=True, pool__isnull=False),
+                name="relaunch_of_campaign_or_pool",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.old_external_id} → {self.new_external_id}"
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ImmutableRelaunch(_("A relaunch is recorded once and kept."))
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ImmutableRelaunch(_("A relaunch is recorded once and kept."))
+
+
+class ImmutableRelaunch(Exception):
+    """A relaunch record is never changed (FR-6.12)."""

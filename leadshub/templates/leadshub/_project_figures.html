@@ -1,0 +1,65 @@
+{% load i18n %}
+{% comment %}
+The projects view's figures (ROADMAP Q31): ``totals`` and one card per row of
+``figures`` (leadshub.figures). Totals only; never a broker or customer.
+{% endcomment %}
+<section aria-label="{% translate 'Totals' %}" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="card">
+        <p class="text-sm text-slate-500 dark:text-slate-400">{% translate "Live campaigns" %}</p>
+        <p class="mt-2 text-2xl font-semibold" dir="ltr">{{ totals.live }}</p>
+    </div>
+    <div class="card">
+        <p class="text-sm text-slate-500 dark:text-slate-400">{% translate "Leads" %}</p>
+        <p class="mt-2 text-2xl font-semibold" dir="ltr">{{ totals.leads }}</p>
+    </div>
+    <div class="card">
+        <p class="text-sm text-slate-500 dark:text-slate-400">{% translate "Through the platform's pages" %}</p>
+        <p class="mt-2 text-2xl font-semibold" dir="ltr">{{ totals.platform }}</p>
+    </div>
+    <div class="card">
+        <p class="text-sm text-slate-500 dark:text-slate-400">{% translate "Through brokers' own pages" %}</p>
+        <p class="mt-2 text-2xl font-semibold" dir="ltr">{{ totals.own_page }}</p>
+    </div>
+</section>
+
+<section aria-labelledby="projects-heading" class="space-y-4">
+    <h2 id="projects-heading" class="text-lg font-semibold">{% translate "Projects" %}</h2>
+    {% if figures %}
+    <ul class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {% for row in figures %}
+        <li data-key="{{ row.id }}" class="card">
+            <h3 class="font-semibold">{{ row.name }}</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">{% if show_developer %}{{ row.developer }} · {% endif %}{{ row.area }}</p>
+            <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                <div>
+                    <dt class="text-xs text-slate-500 dark:text-slate-400">{% translate "Active brokers" %}</dt>
+                    <dd class="mt-1 font-semibold">{% if row.few_brokers %}{% blocktranslate with number=min_brokers %}Fewer than {{ number }}{% endblocktranslate %}{% else %}<span dir="ltr">{{ row.brokers }}</span>{% endif %}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500 dark:text-slate-400">{% translate "Live campaigns" %}</dt>
+                    <dd class="mt-1 font-semibold" dir="ltr">{{ row.live }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500 dark:text-slate-400">{% translate "Leads" %}</dt>
+                    <dd class="mt-1 font-semibold" dir="ltr">{{ row.leads }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500 dark:text-slate-400">{% translate "Platform's pages" %}</dt>
+                    <dd class="mt-1" dir="ltr">{{ row.platform }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500 dark:text-slate-400">{% translate "Brokers' own pages" %}</dt>
+                    <dd class="mt-1" dir="ltr">{{ row.own_page }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-slate-500 dark:text-slate-400">{% translate "Organic" %}</dt>
+                    <dd class="mt-1" dir="ltr">{{ row.organic }}</dd>
+                </div>
+            </dl>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="card text-slate-500 dark:text-slate-400">{% translate "No active projects yet." %}</p>
+    {% endif %}
+</section>

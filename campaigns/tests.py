@@ -603,7 +603,7 @@ class IntegrationSeamTests(TestCase):
                 self.assertEqual(client.channel, channel)
                 self.assertIsNone(client.connect_url(office_id="x", request=None))
                 self.assertIsNone(client.verify_account(None))
-                self.assertEqual(client.launch(None), "")
+                self.assertEqual(client.launch(None, ad_account=None), "")
         with self.assertRaises(ValueError):
             integrations.client_for("tiktok")
 
@@ -1148,7 +1148,7 @@ class CampaignPagesOverTheSocketTests(TemporaryUploadsMixin, TransactionTestCase
     async def test_team_member_is_refused_at_mount(self):
         url = f"/en/portal/campaigns/{self.campaign.pk}/budget/"
         socket, reply = await self.open(self.member, "campaigns.views.BudgetStepView", url)
-        self.assertEqual(reply, {"type": "error", "error": "Permission denied"})
+        self.assertEqual(reply, {"type": "error", "error": "Permission denied", "code": "permission_denied"})
         await socket.disconnect()
 
     async def test_another_offices_campaign_is_not_mounted(self):
@@ -1323,10 +1323,10 @@ class CampaignListTests(CampaignSetup):
     def test_empty_states(self):
         Campaign.objects.filter(office=self.office).delete()
         html = self.get(self.owner, "/en/portal/campaigns/")
-        self.assertIn("Build your first campaign", html)
-        self.assertNotIn("Build your first campaign", self.get(self.member, "/en/portal/campaigns/"))
+        self.assertIn("Send your first request", html)
+        self.assertNotIn("Send your first request", self.get(self.member, "/en/portal/campaigns/"))
         html = self.get(self.owner, "/en/portal/campaigns/?q=zzz")
-        self.assertIn("No campaigns match this search and these filters.", html)
+        self.assertIn("No requests match this search and these filters.", html)
         self.assertIn('dj-click="clear_filters"', html)
 
     def test_arabic_page(self):
@@ -1419,3 +1419,152 @@ class ChannelsMigrationTests(TransactionTestCase):
         page_campaign = old.get_model("campaigns", "Campaign").objects.get(pk=self.page_campaign)
         self.assertEqual(page_campaign.destination, "connected_page")
         self.assertEqual(page_campaign.connected_page_handle, "@nour.realty")
+
+
+class BudgetPricingTests(CampaignSetup):
+    """ROADMAP Q2 (decided 2026-11-21): the budget caps the media cost the broker sees; SRS §4.4, FR-8.7."""
+
+    def test_the_figures(self):
+        from . import pricing
+
+        self.assertEqual(pricing.platform_cap(Decimal("30")), Decimal("25.86"))
+        figures = pricing.breakdown(Decimal("30"))
+        self.assertEqual(
+            (figures.media_cost, figures.service_fee, figures.total),
+            (Decimal("30"), Decimal("2.59"), Decimal("32.59")),
+        )
+        self.assertEqual(figures.total_text, "$32.59")
+        # Rounded down: the media cost shown (cap × 1.16) never passes the budget.
+        for budget in ("1", "7", "29.99", "1000", "12345.67"):
+            with self.subTest(budget=budget):
+                self.assertLessEqual(pricing.platform_cap(Decimal(budget)) * pricing.MEDIA_MARKUP,
+                                     Decimal(budget))
+        self.assertIsNone(pricing.platform_cap(None))
+        self.assertIsNone(pricing.breakdown(None))
+
+    def test_the_campaign_gives_both_views(self):
+        campaign = self.complete_campaign()
+        self.assertEqual(campaign.platform_budget_usd, Decimal("25.86"))
+        self.assertEqual(campaign.budget_breakdown.total, Decimal("32.59"))
+
+    def test_the_budget_step_shows_the_fee_and_total_as_the_broker_types(self):
+        from . import views
+
+        campaign = self.complete_campaign()
+        client = live(views.BudgetStepView, self.owner, f"/en/portal/campaigns/{campaign.pk}/",
+                      pk=campaign.pk)
+        figures = client.view_instance.get_context_data()["budget_figures"]
+        self.assertEqual((figures["media_cost"], figures["fee"], figures["total"]),
+                         ("$30.00", "$2.59", "$32.59"))
+        client.send_event("validate_field", field="budget_usd", value="100")
+        figures = client.view_instance.get_context_data()["budget_figures"]
+        self.assertEqual((figures["fee"], figures["total"], figures["per"]), ("$8.62", "$108.62", "a day"))
+        for typed in ("", "abc", "0", "-5", "NaN", "1e30"):
+            with self.subTest(typed=typed):
+                client.send_event("validate_field", field="budget_usd", value=typed)
+                self.assertIsNone(client.view_instance.get_context_data()["budget_figures"])
+
+    def test_broker_pages_never_show_the_ad_spend(self):
+        campaign = self.complete_campaign()
+        self.client.force_login(self.owner)
+        for url in (f"/en/portal/campaigns/{campaign.pk}/", f"/en/portal/campaigns/{campaign.pk}/budget/",
+                    "/en/portal/campaigns/"):
+            with self.subTest(url=url):
+                html = self.client.get(url).content.decode()
+                self.assertNotIn("25.86", html)
+        html = self.client.get(f"/en/portal/campaigns/{campaign.pk}/").content.decode()
+        self.assertIn("Service fee", html)
+        self.assertIn("$32.59 a day", html)
+        budget_page = self.client.get(f"/en/portal/campaigns/{campaign.pk}/budget/").content.decode()
+        self.assertIn("$2.59", budget_page)
+        self.assertIn("Send request", budget_page)
+
+    def test_in_arabic(self):
+        campaign = self.complete_campaign()
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get("/ar/portal/campaigns/"), "طلبات الحملات")
+        budget_page = self.client.get(f"/ar/portal/campaigns/{campaign.pk}/budget/")
+        self.assertContains(budget_page, "رسوم الخدمة، بحد أقصى")
+        self.assertContains(budget_page, "إرسال الطلب")
+
+
+class PlatformCampaignMigrationTests(TransactionTestCase):
+    """campaigns 0004 and 0005 move "Mark deployed"'s IDs from the request to a PlatformCampaign (ROADMAP Q30).
+
+    The rows are written and migrated in one transaction, as in
+    ``ChannelsMigrationTests``, to take the "pending trigger events" path.
+    """
+
+    # accounts is pinned too: its later migrations change the user table
+    # (0010 removed User.developer, ROADMAP Q31), which these old models write.
+    before = [
+        ("campaigns", "0003_connected_account_permissions"),
+        ("reviews", "0002_tasks_for_waiting_campaigns"),
+        ("accounts", "0009_lead_capabilities"),
+    ]
+    after = [("campaigns", "0005_remove_campaign_platform_fields")]
+
+    def setUp(self):
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+
+        self.connection = connection
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.before)
+        self.addCleanup(self._migrate, None)
+
+    def _migrate(self, targets):
+        from django.db.migrations.executor import MigrationExecutor
+
+        executor = MigrationExecutor(self.connection)
+        executor.loader.build_graph()
+        executor.migrate(targets or executor.loader.graph.leaf_nodes())
+        return executor.loader.project_state(targets).apps if targets else None
+
+    def _make_rows(self):
+        from django.db.migrations.executor import MigrationExecutor
+
+        old = MigrationExecutor(self.connection).loader.project_state(self.before).apps
+        Office = old.get_model("accounts", "BrokerOffice")
+        User = old.get_model("accounts", "User")
+        Campaign = old.get_model("campaigns", "Campaign")
+        ReviewTask = old.get_model("reviews", "ReviewTask")
+        office = Office.objects.create(company_name="Nour Realty")
+        self.buyer = User.objects.create(username="buyer").pk
+        self.deployed_at = timezone.now() - datetime.timedelta(days=2)
+        live = Campaign.objects.create(
+            office=office, status="live", budget_kind="daily", budget_usd=Decimal("30"),
+            external_id="120210000000001",
+            platform_data={"adset_id": "120210000000001", "ad_account_id": "act_1234567890"},
+        )
+        ReviewTask.objects.create(
+            campaign=live, kind="new_campaign", status="approved", due_at=self.deployed_at,
+            deployed_by_id=self.buyer, deployed_at=self.deployed_at,
+        )
+        self.live = live.pk
+        self.draft = Campaign.objects.create(office=office).pk
+        with self.connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            cursor.execute("SET CONSTRAINTS ALL DEFERRED")
+
+    def test_the_ids_move_to_a_campaign_record(self):
+        with transaction.atomic():
+            self._make_rows()
+            new = self._migrate(self.after)
+        PlatformCampaign = new.get_model("campaigns", "PlatformCampaign")
+        record = PlatformCampaign.objects.get()
+        self.assertEqual(record.request_id, self.live)
+        self.assertEqual((record.channel, record.external_id, record.ad_account_id),
+                         ("meta", "120210000000001", "act_1234567890"))
+        self.assertEqual((record.budget_kind, record.budget_cap_usd), ("daily", Decimal("25.86")))
+        self.assertEqual((record.created_by_id, record.created_at), (self.buyer, self.deployed_at))
+        self.assertFalse(PlatformCampaign.objects.filter(request_id=self.draft).exists())
+
+    def test_it_reverses(self):
+        with transaction.atomic():
+            self._make_rows()
+            self._migrate(self.after)
+            old = self._migrate(self.before)
+        campaign = old.get_model("campaigns", "Campaign").objects.get(pk=self.live)
+        self.assertEqual(campaign.external_id, "120210000000001")
+        self.assertEqual(campaign.platform_data["ad_account_id"], "act_1234567890")

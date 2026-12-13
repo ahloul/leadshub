@@ -4,8 +4,15 @@
 # PYTHON variable does not override this; `make dev PYTHON=python` does.
 PYTHON = .venv/bin/python
 
+# Restart on Python, template and compiled-translation changes (after
+# `make messages`), watching only the project's own folders, as the Docker
+# web service does. Add a new app's folder here and in docker-compose.yml
+# (leadshub.tests.ReloadFoldersTests checks both).
+RELOAD_DIRS = accounts catalog creatives campaigns reviews leads adops leadshub templates locale
+
 dev: css
-	$(PYTHON) -m uvicorn leadshub.asgi:application --host 127.0.0.1 --port 8000 --reload
+	$(PYTHON) -m uvicorn leadshub.asgi:application --host 127.0.0.1 --port 8000 --reload \
+		$(foreach dir,$(RELOAD_DIRS),--reload-dir $(dir)) --reload-include "*.html" --reload-include "*.mo"
 
 # The task queue and scheduled jobs (django-q2, leadshub/jobs.py). With
 # DEBUG on, queued tasks such as emails run at once without it (Q_SYNC);

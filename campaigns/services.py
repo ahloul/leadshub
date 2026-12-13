@@ -14,13 +14,18 @@ caller can't skip the rules:
   unpublished creative, an audience for another area, or another office's
   account is refused even when the request is forged.
 
-Not here yet, waiting on ROADMAP Q2 (what the daily budget caps): the wallet
+The broker's campaign is a request (ROADMAP Q30). The budget caps the media
+cost they see (ROADMAP Q2, ``campaigns.pricing``). Not built yet: the wallet
 coverage check before Run, and the cost-per-lead and lead estimates.
-Launching on Meta or Google happens after review (ROADMAP M4), through
-``campaigns.integrations``.
 
 Review (``reviews``, ROADMAP M4): Run opens a review task; the queue then
-calls ``send_back`` or ``mark_live``, after checking the reviewer itself.
+calls ``send_back``, or ``record_platform_campaign`` once a media buyer has
+created the campaign on Meta or Google, after checking the reviewer itself.
+
+Ad accounts (``adops``, ROADMAP M9): every campaign runs on one of the
+platform's healthy ad accounts. When one is disabled, ``halt_on_account``
+stops its campaigns' leads, and ``relaunch`` records the new ad set on a
+healthy account (FR-6.12).
 """
 
 from django.conf import settings
@@ -34,16 +39,22 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from accounts import selectors as account_selectors
+from adops import selectors as adops_selectors
 from catalog import selectors as catalog_selectors
 from leadshub.emails import send_after_commit
+from leadshub.jobs import enqueue
 
 from . import selectors
 from .models import (
     AccountStatus,
     Campaign,
+    CampaignPool,
     ConnectedAccount,
     Destination,
     Platform,
+    PlatformCampaign,
+    PoolStatus,
+    Relaunch,
     Status,
     Step,
     TargetKind,
@@ -416,23 +427,209 @@ def send_back(campaign_id, reasons):
     return campaign
 
 
-@transaction.atomic
-def mark_live(campaign_id, *, adset_id, ad_account_id):
-    """The media buyer launched it: record the ad set and ad account, then AI Building → Live.
+def _usable_account(channel, ad_account_id):
+    account = adops_selectors.usable_account(channel, ad_account_id)
+    if account is None:
+        raise ValidationError({"ad_account": _("Choose a healthy ad account from the list.")})
+    return account
 
-    ROADMAP Q12 (CONFIRM): a campaign is Live once its ad set ID is recorded.
-    Lead routing (M7) matches leads to the campaign by ``external_id``.
+
+@transaction.atomic
+def record_platform_campaign(
+    campaign_id,
+    *,
+    created_by,
+    ad_account_id=None,
+    external_id="",
+    network_campaign_id="",
+    pool_id=None,
+    now=None,
+):
+    """A media buyer created the request's campaign on Meta or Google: record it, and the request goes Live.
+
+    ROADMAP Q30 (decided 2026-12-12) and Q12 (CONFIRM). The record keeps the
+    ad spend cap (the budget ÷ 1.16, ROADMAP Q2) the buyer set on the network.
+    Lead routing (M7) finds the campaign by ``external_id``.
+
+    ``ad_account_id`` is one of the platform's healthy ad accounts on the
+    request's channel (``adops``, FR-6.10).
+
+    A poolable request (``Campaign.poolable``, FR-7.1) either joins the
+    matching active pool ``pool_id`` (its ad set and ad account are the
+    pool's) or, without one, opens a new pool on the ad set ``external_id``.
+    Leads that waited in staging for this ID are routed again once the
+    transaction commits.
     """
+    now = now or timezone.now()
     campaign = Campaign.objects.select_for_update().get(pk=campaign_id)
-    campaign.external_id = adset_id
-    campaign.platform_data = {
-        **(campaign.platform_data or {}),
-        "adset_id": adset_id,
-        "ad_account_id": ad_account_id,
-    }
-    campaign.save(update_fields=["external_id", "platform_data", "updated_at"])
+    pool = None
+    if pool_id:
+        if not campaign.poolable:
+            raise ValidationError({"pool": _("Only a dark-page Meta campaign joins a pool.")})
+        pool = (
+            selectors.matching_pools(campaign).select_for_update(of=("self",)).filter(pk=pool_id).first()
+        )
+        if pool is None:
+            raise ValidationError(
+                {"pool": _("This pool is not active, or it doesn't match the request. Choose another.")}
+            )
+        external_id, account = pool.external_id, pool.ad_account
+    else:
+        account = _usable_account(campaign.channel, ad_account_id)
+        if selectors.routing_id_taken(campaign.channel, external_id):
+            raise ValidationError(
+                {"external_id": _("Another campaign already has this ID. Check it in Ads Manager.")}
+            )
+    if pool is None and campaign.poolable:
+        key = selectors.pool_key(campaign)
+        if key is None:
+            raise ValidationError(
+                {"pool": _("A pooled campaign needs exactly one creative and an audience.")}
+            )
+        pool = CampaignPool.objects.create(
+            channel=campaign.channel,
+            external_id=external_id,
+            ad_account=account,
+            created_by=created_by,
+            created_at=now,
+            **key,
+        )
+    record = PlatformCampaign.objects.create(
+        request=campaign,
+        channel=campaign.channel,
+        ad_account=account,
+        external_id=external_id,
+        network_campaign_id=network_campaign_id,
+        pool=pool,
+        budget_kind=campaign.budget_kind,
+        budget_cap_usd=campaign.platform_budget_usd,
+        created_by=created_by,
+        created_at=now,
+    )
     campaign.go_live()
-    return campaign
+    channel = campaign.channel
+    transaction.on_commit(lambda: enqueue("leads.tasks.route_waiting", channel, external_id))
+    return record
+
+
+# Ad accounts (SRS §4.2, FR-6.12; ROADMAP M9). ``adops.services`` checks the
+# person acting before calling these.
+
+
+@transaction.atomic
+def halt_on_account(account_id, now=None):
+    """An ad account was disabled: halt what runs on it, so its leads wait in staging (FR-6.12).
+
+    Returns what needs a relaunch, one entry per ad set:
+    ``[{"campaign_id": request id, "pool_id": pool id or None}]``. A pool is
+    one entry, filed under its oldest running member. The requests' own
+    status doesn't change: the broker sees no difference (ROADMAP Q24).
+    """
+    now = now or timezone.now()
+    records, pools = selectors.running_on_account(account_id)
+    halted = []
+    for record in records:
+        PlatformCampaign.objects.filter(pk=record.pk, halted_at__isnull=True).update(halted_at=now)
+        halted.append({"campaign_id": record.request_id, "pool_id": None})
+    for pool in pools:
+        CampaignPool.objects.filter(pk=pool.pk, halted_at__isnull=True).update(halted_at=now)
+        PlatformCampaign.objects.filter(pool=pool, halted_at__isnull=True).update(halted_at=now)
+        halted.append({"campaign_id": selectors.pool_lead_request(pool.pk), "pool_id": pool.pk})
+    return halted
+
+
+@transaction.atomic
+def relaunch(
+    *,
+    created_by,
+    campaign_id=None,
+    pool_id=None,
+    ad_account_id=None,
+    external_id="",
+    network_campaign_id="",
+    now=None,
+):
+    """A media buyer recreated a halted campaign or pool on a healthy account: record the new ad set (FR-6.12).
+
+    The old routing ID and account are kept in a ``Relaunch`` row, so leads
+    that waited for the old ID, or still arrive for it, go to the relaunched
+    campaign. Both IDs are routed again once the transaction commits.
+    ``reviews.services.relaunch`` checks the reviewer before calling this.
+    """
+    now = now or timezone.now()
+    if pool_id:
+        target = CampaignPool.objects.select_for_update().filter(pk=pool_id).first()
+    else:
+        target = PlatformCampaign.objects.select_for_update().filter(request_id=campaign_id).first()
+    if target is None or not target.is_halted:
+        raise ValidationError(_("This campaign isn't waiting for a relaunch."), code="state")
+    account = _usable_account(target.channel, ad_account_id)
+    if account.pk == target.ad_account_id:
+        raise ValidationError({"ad_account": _("Choose another account: this one was disabled.")})
+    if external_id == target.external_id or selectors.routing_id_taken(target.channel, external_id):
+        raise ValidationError(
+            {"external_id": _("Another campaign already has this ID. Check it in Ads Manager.")}
+        )
+    old_id = target.external_id
+    is_pool = isinstance(target, CampaignPool)
+    members = list(PlatformCampaign.objects.filter(pool=target)) if is_pool else [target]
+    Relaunch.objects.create(
+        platform_campaign=None if is_pool else target,
+        pool=target if is_pool else None,
+        channel=target.channel,
+        old_external_id=old_id,
+        old_network_campaign_id=members[0].network_campaign_id if members else "",
+        old_ad_account_id=target.ad_account_id,
+        new_external_id=external_id,
+        new_network_campaign_id=network_campaign_id,
+        new_ad_account=account,
+        relaunched_by=created_by,
+        relaunched_at=now,
+    )
+    target.external_id = external_id
+    target.ad_account = account
+    target.halted_at = None
+    if is_pool:
+        target.save(update_fields=["external_id", "ad_account", "halted_at"])
+    for member in members:
+        member.external_id = external_id
+        member.ad_account = account
+        member.network_campaign_id = network_campaign_id
+        member.halted_at = None
+        member.save(update_fields=["external_id", "ad_account", "network_campaign_id", "halted_at"])
+    channel = target.channel
+    for routing_id in (old_id, external_id):
+        transaction.on_commit(
+            lambda routing_id=routing_id: enqueue("leads.tasks.route_waiting", channel, routing_id)
+        )
+    return target
+
+
+POOL_STATUS_CHANGES = {
+    PoolStatus.ACTIVE: {PoolStatus.PAUSED, PoolStatus.TERMINATED},
+    PoolStatus.PAUSED: {PoolStatus.ACTIVE, PoolStatus.TERMINATED},
+    PoolStatus.TERMINATED: set(),
+}
+
+
+@transaction.atomic
+def set_pool_status(actor, pool_id, status):
+    """Pause, reopen or end a pool (FR-7.3). A terminated pool takes no new members.
+
+    Needs ``campaigns.change_campaignpool`` (Platform Admin, Media Buying
+    Lead). Members already in it keep receiving the ad set's leads.
+    """
+    if not actor.has_perm("campaigns.change_campaignpool"):
+        raise PermissionDenied
+    pool = CampaignPool.objects.select_for_update().get(pk=pool_id)
+    if status not in POOL_STATUS_CHANGES.get(pool.status, set()):
+        raise ValidationError(_("A pool can't move from %(old)s to %(new)s.") % {
+            "old": pool.get_status_display(),
+            "new": PoolStatus(status).label if status in PoolStatus.values else status,
+        })
+    pool.status = status
+    pool.save(update_fields=["status"])
+    return pool
 
 
 def _tell_office_changes_needed(campaign):
@@ -454,7 +651,7 @@ def _tell_office_changes_needed(campaign):
         "reasons": campaign.change_reasons,
         "link": link,
         "details": [
-            (gettext_lazy("Campaign"), f"{campaign.code} {target}"),
+            (gettext_lazy("Campaign request"), f"{campaign.code} {target}"),
             (gettext_lazy("Office"), campaign.office.company_name),
         ],
     }

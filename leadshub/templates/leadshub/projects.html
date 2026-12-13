@@ -1,0 +1,14 @@
+{% extends "leadshub/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Our projects" %} · LeadsHub{% endblock %}
+
+{% block content %}
+<div dj-root dj-view="leadshub.views.ProjectsView" class="space-y-6 sm:space-y-8">
+    <section>
+        <h1 class="text-2xl font-bold sm:text-3xl">{% translate "Our projects" %}</h1>
+        <p class="mt-1 text-slate-500 dark:text-slate-400">{% blocktranslate with name=developer_name days=window_days %}How brokers are marketing {{ name }}'s projects on LeadsHub over the last {{ days }} days. Totals only: brokers and customers are never named.{% endblocktranslate %}</p>
+    </section>
+    {% include "leadshub/_project_figures.html" %}
+</div>
+{% endblock %}

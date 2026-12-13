@@ -7,7 +7,7 @@
 <div dj-root dj-view="campaigns.views.CampaignDetailView" class="space-y-6">
     <section class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
-            <a href="{% url 'campaigns' %}" dj-navigate="{% url 'campaigns' %}" class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "All campaigns" %}</a>
+            <a href="{% url 'campaigns' %}" dj-navigate="{% url 'campaigns' %}" class="text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "All requests" %}</a>
             <h1 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl" dir="auto">{{ campaign.target_label }}</h1>
             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400"><span dir="ltr">{{ campaign.code }}</span> · {{ campaign.get_channel_display }}</p>
         </div>
@@ -22,7 +22,7 @@
         <p class="mt-2 whitespace-pre-line text-sm text-amber-900 dark:text-amber-200" dir="auto">{{ change_reasons }}</p>
     </section>
     {% elif campaign.status == "ai_building" %}
-    <p class="tip">{% translate "In the review queue. Our media team usually reviews it within 4 hours, then it goes live." %}</p>
+    <p class="tip">{% translate "In the review queue. Our media team usually reviews it within 4 hours, then creates the campaign." %}</p>
     {% endif %}
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
@@ -69,7 +69,7 @@
 
             {% if can_change %}
             <section class="card space-y-4" aria-labelledby="actions-heading">
-                <h2 id="actions-heading" class="section-title">{% translate "Edit and run" %}</h2>
+                <h2 id="actions-heading" class="section-title">{% translate "Edit and send" %}</h2>
                 <ol class="flex flex-wrap gap-2">
                     {% for item in steps %}
                     <li><a href="{{ item.url }}" dj-navigate="{{ item.url }}" class="btn-secondary gap-1.5">{% if item.done %}<span class="text-emerald-600 dark:text-emerald-400" aria-hidden="true">✓</span>{% else %}{{ item.number }}.{% endif %} {{ item.label }}</a></li>
@@ -77,7 +77,7 @@
                 </ol>
                 {% if run_errors %}
                 <div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
-                    <p class="font-medium">{% translate "Before you can run it:" %}</p>
+                    <p class="font-medium">{% translate "Before you can send it:" %}</p>
                     <ul class="mt-1 list-disc ps-5 text-slate-600 dark:text-slate-300">
                         {% for message in run_errors %}<li>{{ message }}</li>{% endfor %}
                     </ul>
@@ -87,9 +87,9 @@
                     {% if can_discard %}
                     <button type="button" class="btn-danger" dj-click="discard_draft" dj-confirm="{% translate 'Delete this draft? This cannot be undone.' %}">{% translate "Discard draft" %}</button>
                     {% else %}<span></span>{% endif %}
-                    <button type="button" class="btn-primary" dj-click="run_campaign"{% if run_errors %} disabled{% endif %} dj-disable-with="{% translate 'Sending…' %}">{% translate "Run campaign" %}</button>
+                    <button type="button" class="btn-primary" dj-click="run_campaign"{% if run_errors %} disabled{% endif %} dj-disable-with="{% translate 'Sending…' %}">{% translate "Send request" %}</button>
                 </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">{% translate "Run sends the campaign to our media team for review. It goes live once they approve it." %}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{% translate "Your request goes to our media team. Once they approve it, they create the campaign and it goes live." %}</p>
             </section>
             {% endif %}
         </div>

@@ -1,7 +1,7 @@
 {% extends "leadshub/base.html" %}
 {% load i18n %}
 
-{% block title %}{% translate "Campaigns" %} · LeadsHub{% endblock %}
+{% block title %}{% translate "Campaign requests" %} · LeadsHub{% endblock %}
 
 {% block content %}
 {% comment %}Laid out like the product prototype's campaign list: search and filters,
@@ -10,13 +10,13 @@ Leads, Interested, No answer and CPL wait for leads (ROADMAP M5, M7).{% endcomme
 <div dj-root dj-view="campaigns.views.CampaignListView" class="space-y-5 sm:space-y-6">
     <section class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h1 class="text-2xl font-bold sm:text-3xl">{% translate "Campaigns" %}</h1>
-            <p class="mt-1 text-slate-500 dark:text-slate-400">{% translate "Press Run on a draft and the campaign is built and launched for you." %}</p>
+            <h1 class="text-2xl font-bold sm:text-3xl">{% translate "Campaign requests" %}</h1>
+            <p class="mt-1 text-slate-500 dark:text-slate-400">{% translate "Send a request and our media team creates and launches the campaign for you." %}</p>
         </div>
         {% if can_run %}
         <a href="{% url 'campaign_new' %}" dj-navigate="{% url 'campaign_new' %}" class="btn-primary gap-1.5 self-start sm:self-auto">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            {% translate "New campaign" %}
+            {% translate "New request" %}
         </a>
         {% endif %}
     </section>
@@ -24,7 +24,7 @@ Leads, Interested, No answer and CPL wait for leads (ROADMAP M5, M7).{% endcomme
     <section aria-label="{% translate 'Search and filters' %}" class="space-y-3">
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
             <div class="relative col-span-2 sm:col-span-3 lg:min-w-56 lg:flex-1">
-                <label for="campaign-search" class="sr-only">{% translate "Search campaigns" %}</label>
+                <label for="campaign-search" class="sr-only">{% translate "Search requests" %}</label>
                 <svg class="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-400 dark:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
                 <input id="campaign-search" type="search" name="q" value="{{ q }}" maxlength="100" autocomplete="off"
                        placeholder="{% translate 'Search by project, developer, area or code' %}"
@@ -68,21 +68,21 @@ Leads, Interested, No answer and CPL wait for leads (ROADMAP M5, M7).{% endcomme
         </div>
         {% if filtered %}
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
-            <span>{% blocktranslate count counter=total %}{{ counter }} campaign matches.{% plural %}{{ counter }} campaigns match.{% endblocktranslate %}</span>
+            <span>{% blocktranslate count counter=total %}{{ counter }} request matches.{% plural %}{{ counter }} requests match.{% endblocktranslate %}</span>
             <button type="button" dj-click="clear_filters" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "Clear search and filters" %}</button>
         </p>
         {% endif %}
     </section>
 
     <section aria-labelledby="campaigns-heading">
-        <h2 id="campaigns-heading" class="sr-only">{% translate "Campaign list" %}</h2>
+        <h2 id="campaigns-heading" class="sr-only">{% translate "Request list" %}</h2>
         {% if campaigns %}
         {# Laptops: the table. #}
         <div class="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm xl:block dark:border-slate-800 dark:bg-slate-900">
             <table class="w-full text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
                     <tr>
-                        <th scope="col" class="px-4 py-3 text-start">{% translate "Campaign" %}</th>
+                        <th scope="col" class="px-4 py-3 text-start">{% translate "Request" %}</th>
                         <th scope="col" class="px-2.5 py-3 text-start">{% translate "Channel" %}</th>
                         <th scope="col" class="px-2.5 py-3 text-start">{% translate "Goal" %}</th>
                         <th scope="col" class="px-2.5 py-3 text-start">{% translate "Status" %}</th>
@@ -157,15 +157,15 @@ Leads, Interested, No answer and CPL wait for leads (ROADMAP M5, M7).{% endcomme
         <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">{% translate "Leads, Interested, No answer and cost per lead (CPL) fill in once leads arrive; Interested and No answer come from your team's CRM feedback. The goal tells the AI what to optimize each campaign for." %}</p>
         {% elif filtered %}
         <div class="card text-center">
-            <p class="text-slate-500 dark:text-slate-400">{% translate "No campaigns match this search and these filters." %}</p>
+            <p class="text-slate-500 dark:text-slate-400">{% translate "No requests match this search and these filters." %}</p>
             <button type="button" dj-click="clear_filters" class="mt-3 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "Clear search and filters" %}</button>
         </div>
         {% else %}
         <div class="card text-center">
-            <p class="font-medium">{% translate "No campaigns yet." %}</p>
+            <p class="font-medium">{% translate "No campaign requests yet." %}</p>
             {% if can_run %}
-            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "Pick a project, a creative, an audience and a budget, then press Run." %}</p>
-            <a href="{% url 'campaign_new' %}" dj-navigate="{% url 'campaign_new' %}" class="btn-primary mt-4">{% translate "Build your first campaign" %}</a>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% translate "Pick a project, a creative, an audience and a budget, then send the request." %}</p>
+            <a href="{% url 'campaign_new' %}" dj-navigate="{% url 'campaign_new' %}" class="btn-primary mt-4">{% translate "Send your first request" %}</a>
             {% endif %}
         </div>
         {% endif %}

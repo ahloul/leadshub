@@ -95,3 +95,28 @@ def _seed_history(office, owner, projects, today):
         starts_on=today - datetime.timedelta(days=60), ends_on=today - datetime.timedelta(days=30),
         moves=[Campaign.submit, Campaign.go_live, Campaign.end],
     )
+
+
+def seed_platform_campaign(campaign, buyer, created_at):
+    """The campaign a media buyer created on the network for a demo request (ROADMAP Q30)."""
+    from .models import PlatformCampaign
+
+    from adops.demo import seed_ad_accounts
+    from adops.selectors import suggested_account
+
+    seed_ad_accounts()
+    meta = campaign.channel == "meta"
+    account = suggested_account(campaign.channel)
+    PlatformCampaign.objects.get_or_create(
+        request=campaign,
+        defaults={
+            "channel": campaign.channel,
+            "external_id": f"{'12021' if meta else '21'}{campaign.pk:010d}",
+            # FR-6.11: spread over the demo accounts like the task page does.
+            "ad_account_id": account["pk"],
+            "budget_kind": campaign.budget_kind,
+            "budget_cap_usd": campaign.platform_budget_usd,
+            "created_by": buyer,
+            "created_at": created_at,
+        },
+    )

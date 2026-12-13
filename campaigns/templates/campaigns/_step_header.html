@@ -1,11 +1,11 @@
 {% load i18n %}
 <section class="flex flex-col gap-1">
     <p class="text-sm font-medium text-indigo-600 dark:text-indigo-400">{% if campaign_code %}<span dir="ltr">{{ campaign_code }}</span> · {% endif %}{% blocktranslate with number=step_number %}Step {{ number }} of 5{% endblocktranslate %}</p>
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% if campaign_code %}{{ step_label }}{% else %}{% translate "Build a campaign" %}{% endif %}</h1>
-    <p class="text-slate-500 dark:text-slate-400">{% translate "Type, target, creative, audience, budget. Press Run and our team takes it live for you." %}</p>
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% if campaign_code %}{{ step_label }}{% else %}{% translate "New campaign request" %}{% endif %}</h1>
+    <p class="text-slate-500 dark:text-slate-400">{% translate "Type, target, creative, audience, budget. Send the request and our team creates the campaign for you." %}</p>
 </section>
 
-<nav aria-label="{% translate 'Campaign steps' %}">
+<nav aria-label="{% translate 'Request steps' %}">
     <ol class="grid grid-cols-5 gap-1.5 sm:gap-2">
         {% for item in steps %}
         <li>
@@ -30,6 +30,6 @@
 {% if locked_message %}
 <section class="card space-y-3" role="status">
     <p>{{ locked_message }}</p>
-    <a href="{{ campaign_url }}" dj-navigate="{{ campaign_url }}" class="btn-secondary">{% translate "View the campaign" %}</a>
+    <a href="{{ campaign_url }}" dj-navigate="{{ campaign_url }}" class="btn-secondary">{% translate "View the request" %}</a>
 </section>
 {% endif %}

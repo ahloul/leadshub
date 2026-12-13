@@ -22,6 +22,10 @@ Brokerages can also sign up themselves (ROADMAP Q6): ``register_office``
 creates a pending office whose applicant has no role yet. They confirm their
 email, staff are told, and a Platform Admin approves or rejects the office in
 the admin. Approval makes the applicant the office's Broker Owner.
+
+A developer's own office (ROADMAP Q31) is a broker office that staff link to
+its catalog developer (``link_developer``). Its owners then also hold the
+Developer role, which opens the projects view.
 """
 
 import logging
@@ -186,8 +190,45 @@ def open_office(
         first_name=owner_first_name,
         last_name=owner_last_name,
     )
+    _sync_developer_role(office)
     send_invitation(owner, invited_by=opened_by, request=request)
     return owner
+
+
+# --- Developer offices (ROADMAP Q31, M10) -----------------------------------
+
+LINK_DEVELOPER = "accounts.change_brokeroffice"
+
+
+def _sync_developer_role(office):
+    """Give the Developer role to the office's team managers when it is linked; take it from everyone when not.
+
+    The owners are found by the ``manage_team`` capability, not by role name.
+    """
+    developer_role = Group.objects.get(name=Role.DEVELOPER.value)
+    members = User.objects.filter(membership__office_id=office.pk)
+    if office.developer_id is None:
+        developer_role.user_set.remove(*members)
+        return
+    developer_role.user_set.add(*selectors.office_people_with(office.pk, MANAGE_TEAM))
+
+
+@transaction.atomic
+def link_developer(*, actor, office, developer_id):
+    """Link ``office`` to the catalog developer ``developer_id`` (None unlinks it).
+
+    One office per developer; the database refuses a second one. Its owners
+    get the Developer role, or lose it when the link is removed.
+    """
+    if not actor.has_perm(LINK_DEVELOPER):
+        raise PermissionDenied
+    if developer_id and BrokerOffice.objects.filter(developer_id=developer_id).exclude(pk=office.pk).exists():
+        raise ValidationError(_("Another office is already linked to this developer."))
+    office.developer_id = developer_id
+    office.save(update_fields=["developer"])
+    _sync_developer_role(office)
+    logger.info("Office %s linked to developer %s by %s", office.pk, developer_id, actor.pk)
+    return office
 
 
 def resend_invitations(users, *, invited_by, request):
@@ -347,6 +388,7 @@ def approve_registrations(offices, *, actor, request):
         office.status = OfficeStatus.ACTIVE
         office.save(update_fields=["status"])
         registration.applicant.groups.add(owner_role)
+        _sync_developer_role(office)
         _mark_reviewed(registration, actor)
         send_after_commit(
             "accounts/email/signup_approved",

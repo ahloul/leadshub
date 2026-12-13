@@ -4,6 +4,8 @@ import datetime
 
 from django.utils import timezone
 
+from campaigns.demo import seed_platform_campaign
+
 from . import briefs
 from .models import SLA, Brief, Kind, ReviewTask, TaskStatus
 
@@ -13,7 +15,7 @@ def seed_reviews(campaigns, buyer):
 
     AI Building: an open task, nobody's yet. Needs Changes: a task the buyer
     rejected with the campaign's reasons. Live, Paused or Ended: an approved,
-    deployed task with its brief.
+    deployed task with its brief, and the campaign the buyer created (ROADMAP Q30).
     """
     now = timezone.now()
     for campaign in campaigns.exclude(status="draft").filter(review_tasks__isnull=True):
@@ -39,3 +41,4 @@ def seed_reviews(campaigns, buyer):
             deployed_at=decided + datetime.timedelta(minutes=20),
         )
         Brief.objects.create(task=task, content=briefs.build(task, decided), generated_at=decided)
+        seed_platform_campaign(campaign, buyer, task.deployed_at)

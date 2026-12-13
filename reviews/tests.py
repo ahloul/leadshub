@@ -15,9 +15,10 @@ from djust.testing import LiveViewTestClient
 
 from accounts.roles import Role
 from accounts.test_utils import make_office, make_user
+from adops.test_utils import make_ad_account
 from campaigns import services as campaign_services
 from campaigns.models import BudgetKind, Campaign, Channel, ConnectedAccount, Destination, Platform, Status
-from campaigns.models import TargetKind
+from campaigns.models import PlatformCampaign, TargetKind
 from catalog.models import AudiencePreset
 from creatives.test_utils import TemporaryUploadsMixin, make_creative, make_project
 
@@ -67,16 +68,25 @@ class ReviewSetup(TemporaryUploadsMixin, TestCase):
             meta_interests="Real estate\nCompounds\n", lookalike_source="closed_won_1pct",
             geo_targeting="6th of October + 15km",
         )
+        # ROADMAP M9: campaigns run on the platform's healthy ad accounts.
+        self.account = make_ad_account(external_id="act_1234567890")
         self.campaign = self.sent_campaign()
         self.task = ReviewTask.objects.get(campaign=self.campaign)
+
+    @property
+    def IDS(self):
+        return {"external_id": "120210000000001", "ad_account": str(self.account.pk)}
 
     def ready_campaign(self, office=None, **fields):
         office = office or self.office
         fields.setdefault("destination", Destination.DARK_PAGE)
+        fields.setdefault("audience", self.audience)
+        fields.setdefault("target_kind", TargetKind.PROJECT)
+        fields.setdefault("project", self.project)
+        fields.setdefault("developer", self.project.developer)
+        fields.setdefault("area", self.project.area)
         campaign = Campaign.objects.create(
-            office=office, target_kind=TargetKind.PROJECT, project=self.project,
-            developer=self.project.developer, area=self.project.area, audience=self.audience,
-            budget_kind=BudgetKind.DAILY, budget_usd=Decimal("30"),
+            office=office, budget_kind=BudgetKind.DAILY, budget_usd=Decimal("30"),
             starts_on=timezone.localdate() + datetime.timedelta(days=1), **fields,
         )
         campaign.creatives.add(self.creative)
@@ -305,30 +315,100 @@ class DecisionTests(ReviewSetup):
         self.assertTrue(self.campaign.is_editable)
 
 
-class DeploymentTests(ReviewSetup):
-    def test_recording_the_ad_set_makes_the_campaign_live(self):
+class CreateCampaignTests(ReviewSetup):
+    """ROADMAP Q30: the media buyer creates the campaign from the approved request."""
+
+    def test_creating_the_campaign_makes_the_request_live(self):
         with self.assertRaises(ValidationError):  # not approved yet
-            services.mark_deployed(actor=self.buyer, task_id=self.task.pk, network_id="120210000000001",
-                                   ad_account="act_1234567890")
+            services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
         services.approve(actor=self.buyer, task_id=self.task.pk)
         with self.assertRaises(ValidationError) as caught:
-            services.mark_deployed(actor=self.buyer, task_id=self.task.pk, network_id="12ab", ad_account="x")
-        self.assertEqual(set(caught.exception.error_dict), {"network_id", "ad_account"})
-        with self.assertRaises(PermissionDenied):
-            services.mark_deployed(actor=self.buyer2, task_id=self.task.pk, network_id="120210000000001",
-                                   ad_account="act_1234567890")
+            services.create_campaign(actor=self.buyer, task_id=self.task.pk, external_id="12ab",
+                                     ad_account="x", network_campaign_id="nope")
+        self.assertEqual(set(caught.exception.error_dict), {"external_id", "ad_account", "network_campaign_id"})
+        with self.assertRaises(PermissionDenied):  # the task is buyer's
+            services.create_campaign(actor=self.buyer2, task_id=self.task.pk, **self.IDS)
+        with self.assertRaises(PermissionDenied):  # no review capability
+            services.create_campaign(actor=self.owner, task_id=self.task.pk, **self.IDS)
 
-        services.mark_deployed(actor=self.buyer, task_id=self.task.pk, network_id="120210000000001",
-                               ad_account="act_1234567890")
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, network_campaign_id="120200000000009",
+                                 **self.IDS)
         self.refresh()
         self.assertEqual(self.campaign.status, Status.LIVE)
-        self.assertEqual(self.campaign.external_id, "120210000000001")
-        self.assertEqual(self.campaign.platform_data["ad_account_id"], "act_1234567890")
+        record = PlatformCampaign.objects.get(request=self.campaign)
+        self.assertEqual(
+            (record.channel, record.external_id, record.network_campaign_id, record.ad_account.external_id),
+            ("meta", "120210000000001", "120200000000009", "act_1234567890"),
+        )
+        self.assertEqual((record.budget_kind, record.budget_cap_usd), ("daily", Decimal("25.86")))
+        self.assertEqual(record.created_by, self.buyer)
         self.assertEqual(self.task.deployed_by, self.buyer)
         self.assertFalse(self.task.awaiting_deployment)
         with self.assertRaises(ValidationError):  # once
-            services.mark_deployed(actor=self.buyer, task_id=self.task.pk, network_id="120210000000002",
-                                   ad_account="act_1234567890")
+            services.create_campaign(actor=self.buyer, task_id=self.task.pk,
+                                     external_id="120210000000002", ad_account=str(self.account.pk))
+        self.assertEqual(PlatformCampaign.objects.count(), 1)
+
+    def test_a_routing_id_belongs_to_one_campaign(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        other = ReviewTask.objects.get(campaign=self.sent_campaign())
+        services.approve(actor=self.buyer, task_id=other.pk)
+        with self.assertRaises(ValidationError) as caught:
+            services.create_campaign(actor=self.buyer, task_id=other.pk, **self.IDS)
+        self.assertIn("external_id", caught.exception.error_dict)
+        other.refresh_from_db()
+        self.assertTrue(other.awaiting_deployment)  # nothing was saved
+        self.assertEqual(other.campaign.status, Status.AI_BUILDING)
+
+    def test_the_broker_never_sees_the_campaign_or_the_ad_spend(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        self.client.force_login(self.owner)
+        html = self.client.get(f"/en/portal/campaigns/{self.campaign.pk}/").content.decode()
+        self.assertIn("$32.59", html)  # the most charged: media cost + service fee
+        for secret in ("25.86", "act_1234567890", "120210000000001"):
+            self.assertNotIn(secret, html)
+        self.assertNotEqual(self.client.get("/en/admin/campaigns/platformcampaign/").status_code, 200)
+
+    def test_who_sees_the_campaigns_in_the_admin(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        url = "/en/admin/campaigns/platformcampaign/"
+        for user in (self.buyer, self.lead, self.admin, self.finance):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertContains(self.client.get(url), "120210000000001")
+        self.client.force_login(self.content)  # internal, but may not see ad spend
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.admin)
+        record = PlatformCampaign.objects.get()
+        change = self.client.get(f"{url}{record.pk}/change/")
+        self.assertEqual(change.status_code, 200)
+        self.assertNotContains(change, 'name="external_id"')  # read only
+
+    def test_create_campaign_queues_routing_for_waiting_leads(self):
+        """Leads that arrived before the campaign was recorded are routed once it is (FR-7.6)."""
+        from unittest import mock
+
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        with mock.patch("campaigns.services.enqueue") as enqueue:
+            with self.captureOnCommitCallbacks(execute=True):
+                services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        enqueue.assert_called_once_with("leads.tasks.route_waiting", "meta", "120210000000001")
+
+    def test_task_page_shows_the_cap_and_the_campaign(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        self.client.force_login(self.buyer)
+        url = f"/en/back-office/queue/{self.task.pk}/"
+        html = self.client.get(url).content.decode()
+        self.assertIn("$25.86", html)
+        self.assertIn('dj-submit="create_campaign"', html)
+        self.assertIn('name="network_campaign_id"', html)  # Meta only
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        html = self.client.get(url).content.decode()
+        self.assertNotIn('dj-submit="create_campaign"', html)
+        self.assertIn("act_1234567890", html)
 
 
 def _srs_example_brief():
@@ -370,7 +450,8 @@ class BriefTests(ReviewSetup):
         )
         self.assertEqual(campaign["destination"], "platform_dark_page")
         self.assertIsNone(campaign["identity"])
-        self.assertEqual(campaign["budget"], {"mode": "daily", "amount_usd": 30})
+        # ROADMAP Q2: the platform cap, the broker's $30 ÷ 1.16, not the $30 itself.
+        self.assertEqual(campaign["budget"], {"mode": "daily", "amount_usd": 25.86})
         self.assertEqual(brief["meta"]["set_adset_name_to"], code)
         self.assertEqual(brief["meta"]["special_ad_categories"], ["HOUSING"])
         self.assertEqual(brief["audience"]["meta_interests"], ["Real estate", "Compounds"])
@@ -491,9 +572,9 @@ class PageTests(ReviewSetup):
         self.refresh()
         self.assertEqual(self.task.status, TaskStatus.APPROVED)
 
-        client.send_event("mark_deployed", network_id="abc", ad_account="act_1")
-        self.assertIn("network_id", client.get_state()["field_errors"])
-        client.send_event("mark_deployed", network_id="120210000000001", ad_account="act_1234567890")
+        client.send_event("create_campaign", external_id="abc", ad_account="act_1")
+        self.assertIn("external_id", client.get_state()["field_errors"])
+        client.send_event("create_campaign", external_id="120210000000001", ad_account=str(self.account.pk))
         self.refresh()
         self.assertEqual(self.campaign.status, Status.LIVE)
 
@@ -611,5 +692,167 @@ class ReviewPagesOverTheSocketTests(TemporaryUploadsMixin, TransactionTestCase):
 
     async def test_a_role_without_review_is_refused_at_mount(self):
         socket, reply = await self.open(self.content, f"/en/back-office/queue/{self.task.pk}/")
-        self.assertEqual(reply, {"type": "error", "error": "Permission denied"})
+        self.assertEqual(reply, {"type": "error", "error": "Permission denied", "code": "permission_denied"})
         await socket.disconnect()
+
+
+class PoolTests(ReviewSetup):
+    """FR-7.1, FR-7.3: dark-page requests for the same project, audience and creative share one ad set."""
+
+    @property
+    def IDS(self):
+        return {"external_id": "6001772100000", "ad_account": str(self.account.pk)}
+
+    def approved(self, office=None, **fields):
+        campaign = self.sent_campaign(office, **fields)
+        task = ReviewTask.objects.get(campaign=campaign)
+        services.approve(actor=self.buyer, task_id=task.pk)
+        return task
+
+    def test_the_first_request_opens_a_pool_and_the_next_joins_it(self):
+        from campaigns.models import CampaignPool
+
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        self.assertTrue(self.campaign.poolable)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        pool = CampaignPool.objects.get()
+        self.assertEqual(
+            (pool.external_id, pool.ad_account.external_id, pool.project, pool.audience, pool.creative),
+            ("6001772100000", "act_1234567890", self.project, self.audience, self.creative),
+        )
+        self.assertRegex(pool.code, r"^PL-\d{4}$")
+
+        rival_task = self.approved(office=self.rival_office)
+        self.assertEqual([p.pk for p in selectors.matching_pools(rival_task.campaign)], [pool.pk])
+        services.create_campaign(actor=self.buyer, task_id=rival_task.pk, pool=str(pool.pk))
+        rival_record = PlatformCampaign.objects.get(request=rival_task.campaign)
+        self.assertEqual(rival_record.pool, pool)
+        self.assertEqual((rival_record.external_id, rival_record.ad_account_id), (pool.external_id, pool.ad_account_id))
+        self.assertEqual(pool.members.count(), 2)
+
+    def test_only_matching_active_pools_can_be_joined(self):
+        from campaigns import services as campaign_services_
+        from campaigns.models import CampaignPool, PoolStatus
+
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        pool = CampaignPool.objects.get()
+        other_audience = AudiencePreset.objects.create(name_en="Other", area=self.project.area)
+        different = self.approved(audience=other_audience)
+        self.assertEqual(list(selectors.matching_pools(different.campaign)), [])
+        with self.assertRaises(ValidationError) as caught:
+            services.create_campaign(actor=self.buyer, task_id=different.pk, pool=str(pool.pk))
+        self.assertIn("pool", caught.exception.error_dict)
+
+        campaign_services_.set_pool_status(self.lead, pool.pk, PoolStatus.TERMINATED)
+        same = self.approved()
+        self.assertEqual(list(selectors.matching_pools(same.campaign)), [])
+        with self.assertRaises(ValidationError):
+            services.create_campaign(actor=self.buyer, task_id=same.pk, pool=str(pool.pk))
+        with self.assertRaises(ValidationError):  # the ended pool keeps its ad set
+            services.create_campaign(actor=self.buyer, task_id=same.pk, **self.IDS)
+
+    def test_connected_pages_are_never_pooled(self):
+        """FR-7.2."""
+        from campaigns.models import CampaignPool
+
+        account = ConnectedAccount.objects.create(
+            office=self.office, platform=Platform.FACEBOOK, handle="nour.realty", added_by=self.owner
+        )
+        own = self.approved(destination=Destination.OWN_ACCOUNT, connected_account=account)
+        self.assertFalse(own.campaign.poolable)
+        services.create_campaign(actor=self.buyer, task_id=own.pk, external_id="6001000000001", ad_account=str(self.account.pk))
+        self.assertIsNone(PlatformCampaign.objects.get(request=own.campaign).pool)
+        self.assertFalse(CampaignPool.objects.exists())
+        with self.assertRaises(ValidationError):  # a pool can't be named for it either
+            services.create_campaign(actor=self.buyer, task_id=self.approved(
+                destination=Destination.OWN_ACCOUNT, connected_account=account).pk, pool="1")
+
+    def category(self, office=None, **fields):
+        """An approved general campaign: apartments in the project's area, any developer."""
+        from catalog.models import UnitType
+
+        fields.setdefault("unit_type", UnitType.objects.get_or_create(name_en="Apartment")[0])
+        fields.setdefault("developer", None)
+        return self.approved(office, target_kind=TargetKind.CATEGORY, project=None, area=self.project.area, **fields)
+
+    def test_category_campaigns_with_the_same_target_share_a_pool(self):
+        """ROADMAP Q21a (decided 2026-12-13): same area, developer, unit type, audience and creative."""
+        from campaigns.models import CampaignPool
+
+        first = self.category()
+        self.assertTrue(first.campaign.poolable)
+        services.create_campaign(actor=self.buyer, task_id=first.pk, **self.IDS)
+        pool = CampaignPool.objects.get()
+        self.assertEqual(
+            (pool.project, pool.developer, pool.area, pool.unit_type),
+            (None, None, self.project.area, first.campaign.unit_type),
+        )
+        self.assertEqual(pool.target_label, f"Apartment · {self.project.area.display_name}")
+
+        rival = self.category(office=self.rival_office)
+        self.assertEqual([p.pk for p in selectors.matching_pools(rival.campaign)], [pool.pk])
+        services.create_campaign(actor=self.buyer, task_id=rival.pk, pool=str(pool.pk))
+        self.assertEqual(PlatformCampaign.objects.get(request=rival.campaign).pool, pool)
+
+        # Another target never matches: a project campaign, or one developer only.
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        self.assertEqual(list(selectors.matching_pools(self.task.campaign)), [])
+        narrower = self.category(developer=self.project.developer)
+        self.assertEqual(list(selectors.matching_pools(narrower.campaign)), [])
+        with self.assertRaises(ValidationError):
+            services.create_campaign(actor=self.buyer, task_id=narrower.pk, pool=str(pool.pk))
+
+    def test_a_pool_has_a_project_or_a_general_target(self):
+        from django.db import IntegrityError, transaction
+
+        from campaigns.models import CampaignPool
+
+        common = {"external_id": "6001000000099", "ad_account": self.account, "audience": self.audience,
+                  "creative": self.creative}
+        for target in ({"project": self.project, "area": self.project.area}, {}):
+            with self.subTest(target=target), self.assertRaises(IntegrityError), transaction.atomic():
+                CampaignPool.objects.create(**common, **target)
+
+    def test_pool_status_needs_the_change_permission(self):
+        from campaigns import services as campaign_services_
+        from campaigns.models import CampaignPool, PoolStatus
+
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        pool = CampaignPool.objects.get()
+        with self.assertRaises(PermissionDenied):
+            campaign_services_.set_pool_status(self.buyer, pool.pk, PoolStatus.PAUSED)
+        campaign_services_.set_pool_status(self.lead, pool.pk, PoolStatus.PAUSED)
+        campaign_services_.set_pool_status(self.admin, pool.pk, PoolStatus.ACTIVE)
+        campaign_services_.set_pool_status(self.admin, pool.pk, PoolStatus.TERMINATED)
+        with self.assertRaises(ValidationError):  # the end is final
+            campaign_services_.set_pool_status(self.admin, pool.pk, PoolStatus.ACTIVE)
+
+    def test_the_brief_says_whether_the_request_is_pooled(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        brief = Brief.objects.get(task=self.task)
+        self.assertIs(brief.content["routing"]["pool_eligible"], True)
+
+    def test_the_task_page_offers_the_matching_pools(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        task = self.approved(office=self.rival_office)
+        self.client.force_login(self.buyer)
+        html = self.client.get(f"/en/back-office/queue/{task.pk}/").content.decode()
+        self.assertIn('name="pool"', html)
+        self.assertIn("PL-", html)
+        self.assertIn("6001772100000", html)
+
+    def test_pools_in_the_admin(self):
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        url = "/en/admin/campaigns/campaignpool/"
+        for user in (self.buyer, self.lead, self.admin):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertContains(self.client.get(url), "6001772100000")
+        for user in (self.content, self.finance, self.owner):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertNotEqual(self.client.get(url).status_code, 200)

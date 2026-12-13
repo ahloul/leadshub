@@ -2,15 +2,25 @@
 
 Every function takes the person acting and refuses what they may not do:
 
-- Deciding, taking a task and recording a deployment need
+- Deciding, taking a task and creating the campaign need
   ``review_campaign_tasks`` (Media Buyer, Media Buying Lead, Platform Admin).
 - Assigning needs ``assign_campaign_tasks`` (the lead and Platform Admin).
 - A buyer decides tasks that are theirs or nobody's (deciding one that is
   nobody's makes it theirs). Someone who can assign tasks may decide any.
   ROADMAP Q13 (CONFIRM) lists this default.
 
+The broker's campaign is a request (ROADMAP Q30). Once a task is approved,
+the media buyer creates the real campaign on Meta or Google from the brief
+and records it here (``create_campaign``); the request then goes Live.
+
 Leads are told by email when a task comes within an hour of breaching
 (``escalate_near_breach``, a django-q2 schedule every minute: ``leadshub/jobs.py``).
+
+Relaunches (FR-6.12, ROADMAP M9): when an ad account is disabled,
+``adops.services`` opens a relaunch task per halted ad set
+(``open_relaunch_task``), with its brief written at once: there is nothing
+to approve. The buyer recreates the campaign on a healthy account and
+records it (``relaunch``), which closes the task.
 """
 
 import logging
@@ -38,10 +48,8 @@ REVIEW = "accounts.review_campaign_tasks"
 ASSIGN = "accounts.assign_campaign_tasks"
 REASONS_LENGTH = 2000
 
-# A Meta ad set ID or a Google Ads campaign ID: digits only.
+# A Meta ad set or campaign ID, or a Google Ads campaign ID: digits only.
 _NETWORK_ID = re.compile(r"\d{5,30}")
-# A Meta ad account (act_1234…) or a Google Ads customer ID (123-456-7890).
-_AD_ACCOUNT = re.compile(r"(act_)?\d[\d-]{3,38}")
 
 
 def _require(actor, perm):
@@ -66,7 +74,7 @@ def _open(task_id):
 
 
 def may_decide(actor, task):
-    """Whether ``actor`` may decide (or record the deployment of) ``task``."""
+    """Whether ``actor`` may decide ``task``, or create its campaign."""
     if not (actor.has_perm(BACK_OFFICE) and actor.has_perm(REVIEW)):
         return False
     return task.assigned_to_id in (None, actor.pk) or actor.has_perm(ASSIGN)
@@ -97,6 +105,33 @@ def open_campaign_task(campaign, now=None):
     except IntegrityError:
         # One open task per campaign; Run can't reach here twice, so keep the first.
         return ReviewTask.objects.get(campaign_id=campaign.pk, status=TaskStatus.OPEN)
+
+
+def open_relaunch_task(*, campaign_id, pool_id=None, from_account_id, now=None):
+    """An ad account was disabled: open the task to relaunch one halted ad set, with its brief (FR-6.12).
+
+    Due in four hours, like every task (FR-6.7). A pool's task is filed under
+    one member (``pool_id`` set); the brief lists every member.
+    """
+    now = now or timezone.now()
+    try:
+        with transaction.atomic():
+            task = ReviewTask.objects.create(
+                campaign_id=campaign_id,
+                kind=Kind.RELAUNCH,
+                pool_id=pool_id,
+                relaunch_from_id=from_account_id,
+                created_at=now,
+                due_at=now + SLA,
+            )
+    except IntegrityError:
+        # The request already has an open task; the relaunch can't wait behind it unseen.
+        logger.error("Campaign %s already has an open task; its relaunch task was not opened", campaign_id)
+        raise ValidationError(
+            _("A campaign on this account already has an open task. Close it, then try again."), code="open"
+        ) from None
+    Brief.objects.create(task=task, content=briefs.build_relaunch(task, now), generated_at=now)
+    return task
 
 
 # Assigning
@@ -147,12 +182,20 @@ def _decide(task, actor, status, now):
     return fields
 
 
+def _not_relaunch(task):
+    if task.is_relaunch:
+        raise ValidationError(
+            _("A relaunch has nothing to approve: record the new ad set to close it."), code="relaunch"
+        )
+
+
 @transaction.atomic
 def approve(*, actor, task_id, now=None):
     """Approve: close the task and write its brief (FR-6.2). The campaign stays AI Building (ROADMAP Q12)."""
     now = now or timezone.now()
     task = _open(task_id)
     _require_decider(actor, task)
+    _not_relaunch(task)
     if task.campaign.status != "ai_building":
         raise ValidationError(_("The campaign is no longer waiting for review."), code="campaign")
     task.save(update_fields=_decide(task, actor, TaskStatus.APPROVED, now))
@@ -166,6 +209,7 @@ def reject(*, actor, task_id, reasons, now=None):
     now = now or timezone.now()
     task = _open(task_id)
     _require_decider(actor, task)
+    _not_relaunch(task)
     reasons = (reasons or "").strip()
     if not reasons:
         raise ValidationError(_("Tell the broker what to change."), code="reasons")
@@ -181,27 +225,100 @@ def reject(*, actor, task_id, reasons, now=None):
     return task
 
 
+def _ids(channel, *, external_id, ad_account, network_campaign_id, need_account):
+    """The IDs the buyer typed, checked; raises ``ValidationError`` keyed by field."""
+    external_id = (external_id or "").strip()
+    ad_account = str(ad_account or "").strip()
+    network_campaign_id = (network_campaign_id or "").strip() if channel == "meta" else ""
+    errors = {}
+    if need_account:
+        if not _NETWORK_ID.fullmatch(external_id):
+            errors["external_id"] = _("Enter the ID the network gave, digits only.")
+        if not ad_account.isdigit():
+            errors["ad_account"] = _("Choose a healthy ad account from the list.")
+    if network_campaign_id and not _NETWORK_ID.fullmatch(network_campaign_id):
+        errors["network_campaign_id"] = _("Enter the ID the network gave, digits only.")
+    if errors:
+        raise ValidationError(errors)
+    return external_id, ad_account, network_campaign_id
+
+
 @transaction.atomic
-def mark_deployed(*, actor, task_id, network_id, ad_account, now=None):
-    """The buyer launched the approved campaign: record its IDs, and it goes Live (ROADMAP Q12)."""
+def create_campaign(
+    *, actor, task_id, external_id="", ad_account="", network_campaign_id="", pool="", now=None
+):
+    """The buyer created the approved request's campaign on the network: record it, and the request goes Live.
+
+    ROADMAP Q30 and Q12. ``external_id`` is the routing key: the Meta ad set
+    ID, or the Google Ads campaign ID. ``ad_account`` is the id of one of the
+    platform's healthy ad accounts (``adops``; the page suggests one by the
+    spreading rule, FR-6.11). ``network_campaign_id`` is the Meta campaign ID
+    (Meta only, optional). ``pool`` is the id of a matching active pool to
+    join (FR-7.1): the request then shares the pool's ad set and account, so
+    neither is entered.
+    """
+    now = now or timezone.now()
     task = _locked(task_id)
     _require_decider(actor, task)
     if not task.awaiting_deployment:
-        raise ValidationError(_("Only an approved task waiting for launch can be marked deployed."),
-                              code="state")
-    network_id = (network_id or "").strip()
-    ad_account = (ad_account or "").strip()
-    errors = {}
-    if not _NETWORK_ID.fullmatch(network_id):
-        errors["network_id"] = _("Enter the ID the network gave, digits only.")
-    if not _AD_ACCOUNT.fullmatch(ad_account):
-        errors["ad_account"] = _("Enter the ad account, for example act_1234567890 or 123-456-7890.")
-    if errors:
-        raise ValidationError(errors)
-    campaign_services.mark_live(task.campaign_id, adset_id=network_id, ad_account_id=ad_account)
+        raise ValidationError(
+            _("Only an approved task waiting for its campaign can have one created."), code="state"
+        )
+    pool_id = int(pool) if str(pool or "").strip().isdigit() else None
+    external_id, ad_account, network_campaign_id = _ids(
+        task.campaign.channel,
+        external_id=external_id,
+        ad_account=ad_account,
+        network_campaign_id=network_campaign_id,
+        need_account=pool_id is None,
+    )
+    campaign_services.record_platform_campaign(
+        task.campaign_id,
+        created_by=actor,
+        ad_account_id=ad_account or None,
+        external_id=external_id,
+        network_campaign_id=network_campaign_id,
+        pool_id=pool_id,
+        now=now,
+    )
     task.deployed_by = actor
-    task.deployed_at = now or timezone.now()
+    task.deployed_at = now
     task.save(update_fields=["deployed_by", "deployed_at"])
+    return task
+
+
+@transaction.atomic
+def relaunch(*, actor, task_id, external_id="", ad_account="", network_campaign_id="", now=None):
+    """The buyer recreated a halted campaign or pool on a healthy account: record it and close the task (FR-6.12).
+
+    Same IDs as "Create campaign". The broker's request stays as it was; the
+    leads that waited go to the relaunched campaign.
+    """
+    now = now or timezone.now()
+    task = _open(task_id)
+    _require_decider(actor, task)
+    if not task.is_relaunch:
+        raise ValidationError(_("Only a relaunch task records a relaunch."), code="state")
+    external_id, ad_account, network_campaign_id = _ids(
+        task.campaign.channel,
+        external_id=external_id,
+        ad_account=ad_account,
+        network_campaign_id=network_campaign_id,
+        need_account=True,
+    )
+    campaign_services.relaunch(
+        created_by=actor,
+        campaign_id=None if task.pool_id else task.campaign_id,
+        pool_id=task.pool_id,
+        ad_account_id=ad_account,
+        external_id=external_id,
+        network_campaign_id=network_campaign_id,
+        now=now,
+    )
+    fields = _decide(task, actor, TaskStatus.RELAUNCHED, now)
+    task.deployed_by = actor
+    task.deployed_at = now
+    task.save(update_fields=[*fields, "deployed_by", "deployed_at"])
     return task
 
 

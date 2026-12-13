@@ -38,12 +38,16 @@ class Kind(models.TextChoices):
 
     NEW_CAMPAIGN = "new_campaign", _("New campaign")
     CAMPAIGN_RESENT = "campaign_resent", _("Campaign sent again")
+    # FR-6.12 (ROADMAP M9): the ad account was disabled; recreate the campaign
+    # (or the pool's ad set) on a healthy account. Nothing to approve.
+    RELAUNCH = "relaunch", _("Relaunch on a healthy account")
 
 
 class TaskStatus(models.TextChoices):
     OPEN = "open", _("Open")
     APPROVED = "approved", _("Approved")
     REJECTED = "rejected", _("Changes requested")
+    RELAUNCHED = "relaunched", _("Relaunched")
 
 
 class ReviewTask(models.Model):
@@ -86,9 +90,27 @@ class ReviewTask(models.Model):
         null=True,
         blank=True,
         related_name="+",
-        verbose_name=_("deployed by"),
+        verbose_name=_("campaign created by"),
     )
-    deployed_at = models.DateTimeField(_("deployed at"), null=True, blank=True)
+    deployed_at = models.DateTimeField(_("campaign created at"), null=True, blank=True)
+    # A relaunch (FR-6.12): the account that was disabled, and the pool when
+    # the whole pool's ad set moves (the task is filed under one member).
+    relaunch_from = models.ForeignKey(
+        "adops.AdAccount",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("disabled ad account"),
+    )
+    pool = models.ForeignKey(
+        "campaigns.CampaignPool",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="relaunch_tasks",
+        verbose_name=_("pool"),
+    )
 
     class Meta:
         ordering = ["due_at", "pk"]
@@ -118,8 +140,12 @@ class ReviewTask(models.Model):
         return self.status == TaskStatus.OPEN
 
     @property
+    def is_relaunch(self):
+        return self.kind == Kind.RELAUNCH
+
+    @property
     def awaiting_deployment(self):
-        """Approved, and the buyer hasn't recorded the ad set yet (ROADMAP Q12)."""
+        """Approved, and the buyer hasn't created its campaign yet (ROADMAP Q12, Q30)."""
         return self.status == TaskStatus.APPROVED and self.deployed_at is None
 
     # For templates: djust renders from serialized values, so the times are

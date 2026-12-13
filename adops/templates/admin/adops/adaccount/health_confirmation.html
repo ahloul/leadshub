@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+{% load i18n l10n static unfold %}
+
+{% comment %}Confirming "mark disabled" or "mark healthy again" for the selected ad
+accounts, with a reason (FR-6.12; adops.admin.AdAccountAdmin). Styled like Unfold's
+own delete confirmation: only Unfold's stylesheet applies here, and it has lg:ml-auto,
+not the logical lg:ms-auto the app uses.{% endcomment %}
+
+{% block extrahead %}
+    {{ block.super }}
+    {{ media }}
+    <script src="{% static 'admin/js/cancel.js' %}" async></script>
+{% endblock %}
+
+{% block content %}
+    <div class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+        <p class="font-semibold p-4 text-font-important-light dark:text-font-important-dark">{{ question }}</p>
+
+        <div class="border-t border-base-200 p-4 dark:border-base-800">
+            {% if rows %}
+                <ul class="leading-relaxed">
+                    {% for row in rows %}
+                        <li>{{ row.account }}{% if row.detail %} — {{ row.detail }}{% endif %}</li>
+                    {% endfor %}
+                </ul>
+                <p class="mt-3">{{ consequence }}</p>
+            {% else %}
+                <p>{{ nothing_to_do }}</p>
+            {% endif %}
+        </div>
+
+        {% if rows %}
+            <form method="post" class="border-t border-base-200 px-4 py-3 dark:border-base-800">
+                {% csrf_token %}
+                {% for row in rows %}
+                    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ row.account.pk|unlocalize }}">
+                {% endfor %}
+                <input type="hidden" name="action" value="{{ action }}">
+                <input type="hidden" name="post" value="yes">
+
+                <label for="{{ form.reason.id_for_label }}" class="block font-semibold mb-2 text-font-important-light dark:text-font-important-dark">{{ form.reason.label }}</label>
+                {{ form.reason }}
+                {% if form.reason.help_text %}<p class="mt-1 text-sm">{{ form.reason.help_text }}</p>{% endif %}
+
+                <div class="flex flex-col gap-3 items-center w-full mt-4 lg:flex-row">
+                    {% component "unfold/components/button.html" with href="#" variant="default" class="cancel-link w-full lg:mb-0 lg:w-auto" %}
+                        {% translate "No, take me back" %}
+                    {% endcomponent %}
+                    {% component "unfold/components/button.html" with submit=1 variant=variant class="w-full lg:ml-auto lg:w-auto" %}
+                        {{ submit_label }}
+                    {% endcomponent %}
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

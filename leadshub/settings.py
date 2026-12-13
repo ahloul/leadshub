@@ -128,6 +128,8 @@ INSTALLED_APPS = [
     "creatives",
     "campaigns",
     "reviews",
+    "leads",
+    "adops",
     # Locks out repeated failed logins on /login/ and /admin/ (djust.A030).
     "axes",
 ]
@@ -211,6 +213,7 @@ TEMPLATES = [
             BASE_DIR / "accounts" / "templates",
             BASE_DIR / "campaigns" / "templates",
             BASE_DIR / "reviews" / "templates",
+            BASE_DIR / "leads" / "templates",
         ],
         "APP_DIRS": False,
         "OPTIONS": {
@@ -371,6 +374,15 @@ Q_CLUSTER = {
 # For example: {"meta": "campaigns.integrations.meta.MetaClient"}.
 AD_PLATFORM_CLIENTS = {}
 
+# Lead webhooks (leads.webhooks, docs/INTEGRATIONS.md). Without a secret the
+# webhook refuses every request, so nothing reaches the CRM unsigned.
+# Meta: the app secret signs each POST (X-Hub-Signature-256), and the verify
+# token answers Meta's subscription check (GET hub.challenge).
+META_APP_SECRET = os.environ.get("META_APP_SECRET", "")
+META_WEBHOOK_VERIFY_TOKEN = os.environ.get("META_WEBHOOK_VERIFY_TOKEN", "")
+# Google Ads lead forms: the key set on the form's webhook (google_key).
+GOOGLE_LEAD_FORM_KEY = os.environ.get("GOOGLE_LEAD_FORM_KEY", "")
+
 # Multi-tenancy: each broker office is a tenant, resolved from the signed-in
 # user (accounts.tenancy). Views that need an office set tenant_required.
 DJUST_CONFIG = {
@@ -465,5 +477,6 @@ LIVEVIEW_ALLOWED_MODULES = [
     "leadshub.views",
     "campaigns.views",
     "reviews.views",
+    "leads.views",
     "djust",
 ]

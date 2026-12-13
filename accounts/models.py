@@ -14,16 +14,6 @@ from .roles import CAPABILITIES, Audience, Role
 
 class User(AbstractUser):
     email = models.EmailField(_("email address"), unique=True)
-    # Set only for Developer Read-Only View accounts: the developer whose
-    # aggregate project metrics they may see.
-    developer = models.ForeignKey(
-        "catalog.Developer",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="viewer_accounts",
-        verbose_name=_("developer"),
-    )
 
     # Never sent to the browser by djust (password/is_staff/is_superuser are
     # excluded by djust already).
@@ -81,6 +71,17 @@ class BrokerOffice(models.Model):
         choices=OfficeStatus.choices,
         default=OfficeStatus.ACTIVE,
         db_index=True,
+    )
+    # ROADMAP Q31: a developer's own office. It works like any broker office
+    # and also sees its developer's projects (the projects view). Set by staff.
+    developer = models.OneToOneField(
+        "catalog.Developer",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="office",
+        verbose_name=_("developer"),
+        help_text=_("Only for a developer's own office: it also sees this developer's projects."),
     )
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
 

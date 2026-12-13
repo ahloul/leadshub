@@ -1,0 +1,27 @@
+{% extends "leadshub/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Project figures" %} · LeadsHub{% endblock %}
+
+{% block content %}
+<div dj-root dj-view="leadshub.views.ProjectFiguresView" class="space-y-6 sm:space-y-8">
+    <section>
+        <h1 class="text-2xl font-bold sm:text-3xl">{% translate "Project figures" %}</h1>
+        <p class="mt-1 text-slate-500 dark:text-slate-400">{% blocktranslate with days=window_days number=min_brokers %}What developers' offices see on their projects page, over the last {{ days }} days. Broker counts are exact here; a developer sees "Fewer than {{ number }}" instead of one or two.{% endblocktranslate %}</p>
+    </section>
+
+    <section class="card" aria-label="{% translate 'Filters' %}">
+        <div class="field sm:max-w-sm">
+            <label for="filter-developer" class="field-label">{% translate "Developer" %}</label>
+            <select id="filter-developer" name="developer" class="input" dj-change="set_developer">
+                <option value="">{% translate "All developers" %}</option>
+                {% for item in developers %}
+                <option value="{{ item.pk }}"{% if item.pk == developer %} selected{% endif %}>{{ item.display_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </section>
+
+    {% include "leadshub/_project_figures.html" %}
+</div>
+{% endblock %}

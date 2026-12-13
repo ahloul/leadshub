@@ -18,15 +18,15 @@
             </div>
             {% endif %}
 
-            {# djust templates iterate a bare form as field names; use visible_fields. #}
-            {% for field in form.visible_fields %}
+            {# Fields with their errors as text: accounts.views._password_form_fields. #}
+            {% for row in fields %}{% with field=row.field %}
             <div>
                 <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium">{{ field.label }}</label>
                 {{ field }}
                 {% if field.help_text %}<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ field.help_text }}</p>{% endif %}
-                {% for error in field.errors %}<p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+                {% for error in row.errors %}<p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
             </div>
-            {% endfor %}
+            {% endwith %}{% endfor %}
 
             {% if password_rules %}
             <ul class="list-disc space-y-1 ps-5 text-sm text-slate-500 dark:text-slate-400">

@@ -13,11 +13,27 @@ from .forms import InvitationPasswordForm, LoginForm, RegistrationForm
 from .models import OfficeStatus, User
 from .tokens import email_confirmation_token
 
+
+def _password_form_fields(form):
+    """The form's visible fields, each with its error messages as text, for a page that sets a password.
+
+    djust 1.3 (#3797, #3798) hides a password field's error on a server-
+    rendered page when the message has parameters, in case it repeats what
+    was typed; it shows "Enter a valid value." instead. Django's password
+    validators never put the password in their messages ("This password is
+    too short. It must contain at least 8 characters."), and these forms are
+    filled in by the person reading the page, so the messages are taken here
+    as text, which the template prints as it is.
+    """
+    return [
+        {"field": field, "errors": [str(error) for error in field.errors]}
+        for field in form.visible_fields()
+    ]
+
 # Each audience's home page, by its entry capability (accounts.roles.AUDIENCES).
 _LANDINGS = (
     ("accounts.access_back_office", "back_office"),
     ("accounts.access_client_portal", "dashboard"),
-    ("accounts.access_developer_view", "developer_home"),
 )
 
 
@@ -62,6 +78,7 @@ class AcceptInvitationView(auth_views.PasswordResetConfirmView):
         if context.get("validlink"):
             context["sign_in_name"] = self.user.get_username()
             context["password_rules"] = password_validation.password_validators_help_texts()
+            context["fields"] = _password_form_fields(context["form"])
         return context
 
     def get_success_url(self):
@@ -103,6 +120,7 @@ class RegisterView(FormView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["password_rules"] = password_validation.password_validators_help_texts()
+        context["fields"] = _password_form_fields(context["form"])
         return context
 
     def form_valid(self, form):

@@ -4,8 +4,21 @@ This is the build plan for the requirements in [SRS.md](SRS.md): what to build
 next, in what order, what each milestone delivers, and which questions the
 business still has to answer.
 
-- **Last updated:** 2026-11-14. M1, M2 and M3 are built; M4 is built except
-  edits to Live campaigns and broker media uploads.
+- **Last updated:** 2026-12-13. M1, M2 and M3 are built; M4 is built except
+  edits to Live campaigns and broker media uploads. Q2 (what the daily budget
+  caps) was decided on 2026-11-21, and Q30 (the broker sends a request, a
+  Media Buyer creates the campaign) on 2026-12-12. Both are built
+  (2026-12-12), except the coverage check and estimates. M5 and M7 are built
+  (2026-12-12) up to the Meta Graph API call, which the integration adds
+  (docs/INTEGRATIONS.md), and the fee on delivery, which waits for Q4.
+  M9 is built (2026-12-13) with staff marking accounts by hand (Q24); the
+  network's own health check waits for the integration.
+  Q31 (a developer is an office like a broker's, plus a view of its own
+  projects) was decided on 2026-12-13, and M10 is built on it (2026-12-13).
+  **On 2026-12-13 the business answered Q1, Q3 and Q4 and confirmed the
+  defaults of Q7 to Q29**, changing two of them (Q16, Q21a) and deciding
+  that Google test leads wait in staging. The rules are in SRS §8. M6 can
+  start.
 - **The SRS decides what the product does. This file decides the order.**
   Where the SRS states a rule, the build follows it as written. Where the SRS
   is silent, this file proposes a default and marks it for the business to
@@ -13,23 +26,21 @@ business still has to answer.
 - **Every milestone follows [AGENTS.md](../AGENTS.md):** the permission
   checklist, English and Arabic, light and dark, and tests with every task.
 
-> **OPEN QUESTIONS: the work waits for these five.**
+> **OPEN QUESTION: the work waits for one answer.**
 >
-> - **Q1** The full original SRS
-> - **Q2** What the daily budget caps
-> - **Q3** How a pool's daily spend is divided between its brokers
-> - **Q4** What the per-lead amounts mean when charging is daily
-> - **Q5** Project X tax and fee rates
+> - **Q5** Project X tax and fee rates (approving sales in MX)
 >
-> They are written out in [section 5](#5-questions-for-the-business), ready to
-> put to the business. Another 23 questions (Q7 to Q29) have a default that
-> the build uses until the business says otherwise. Q6 (self sign-up) was
-> decided on 2026-11-14.
+> **Figures still to be supplied** (the rule is decided): the first
+> cost-per-lead ranges for the builder's estimates (Q8).
+>
+> Everything else is decided: Q6 on 2026-11-14, Q2 on 2026-11-21, Q30 on
+> 2026-12-12, and Q1, Q3, Q4, Q7 to Q29 and Q31 on 2026-12-13
+> ([section 5](#5-questions-for-the-business), SRS §8).
 
 In the milestones, a box that starts with **OPEN QUESTION** means that part of
-the work waits for an answer. A box that starts with **CONFIRM** means the
-build uses the stated default. Search this file for either word to find them
-all.
+the work waits for an answer. A box that starts with **DECIDED** records the
+business's answer (all former CONFIRM boxes were answered on 2026-12-13).
+Search this file for either word to find them all.
 
 ## 1. Where the project stands
 
@@ -41,16 +52,19 @@ all.
 - English and Arabic with right-to-left layout, and light and dark themes.
 - The master catalog: developers, areas, unit types and projects, with each
   project's commission rate.
-- Three home pages: `/portal/`, `/back-office/` and `/developer/`.
+- Two home pages: `/portal/` and `/back-office/` (the developer's
+  `/developer/` was retired by Q31; developers use the portal).
 - Sidebar navigation by capability (a drawer on phones), the office team page with email
   invitations, and opening an office with its owner in the admin (M1).
 - Brokerage self sign-up with email confirmation and staff approval
   (Q6, decided 2026-11-14).
 - The creative library and audience presets (M2).
 - The campaign builder, campaign list and campaign page, without the parts
-  that wait on Q2 (M3, 2026-11-14).
+  that waited on Q2 (M3, 2026-11-14). The fee and total beside the budget
+  followed on 2026-12-12 (Q2); the coverage check and estimates are next.
 - The review queue with its 4-hour SLA, escalation to the lead, briefs and
-  "Mark deployed", and the scheduled job runner (M4, 2026-11-14).
+  the scheduled job runner (M4, 2026-11-14), and "Create campaign", which
+  records the campaign a Media Buyer made from a request (Q30, 2026-12-12).
 
 **Not built:** the rest of SRS §3 to §5 (leads, wallet, review queue,
 routing, scores, ad accounts, Project X) and the developer
@@ -75,22 +89,22 @@ Sizes are relative (S, M, L), not time estimates.
 
 | # | Milestone | SRS | Needs | Size | Waiting on the business |
 |---|---|---|---|---|---|
-| M1 | Navigation, office onboarding and team management (**built 2026-11-12**; self sign-up 2026-11-14) | §2.1, §2.2 | — | S | Confirm Q7, Q28 |
-| M2 | Creative library and audience presets (**built 2026-11-12**) | §3.2 | — | M | Confirm Q29 |
-| M3 | Campaign builder | §3.1 | M2 | L | **Open: Q2.** Confirm Q7 to Q11 |
-| M4 | Review queue, 4-hour SLA and briefs (**built 2026-11-14**, except Live edits and media uploads) | §4.1 | M3 | L | **Open: Q2.** Confirm Q12, Q13, Q20 |
-| M5 | CRM pipeline and organic lead upload | §3.3 | — | M | Confirm Q14, Q15 |
-| M6 | Wallet, daily charging and FX | §3.4, §4.4 | M3 | L | **Open: Q1, Q2, Q3, Q4.** Confirm Q9, Q16 to Q19 |
-| M7 | Pools, Meta webhook and weighted-draw routing | §4.3, §6.1 | M4, M5, M6 | L | **Open: Q4.** Confirm Q10, Q21 |
-| M8 | Feedback Score and Spend Tiers | §3.5 | M5, M6 | M | Confirm Q13, Q22, Q23 |
-| M9 | Ad account spreading and relaunch | §4.2 | M4, M7 | M | Confirm Q24 |
-| M10 | Developer metrics view | §2.1, §2.2 | M3, M5, M7 | S | Confirm Q25 |
-| MX | Project X | §5 | file storage from M2 | L | **Open: Q5.** Confirm Q26, Q27 |
+| M1 | Navigation, office onboarding and team management (**built 2026-11-12**; self sign-up 2026-11-14) | §2.1, §2.2 | — | S | Nothing (Q7, Q28 decided) |
+| M2 | Creative library and audience presets (**built 2026-11-12**) | §3.2 | — | M | Nothing (Q29 decided) |
+| M3 | Campaign builder | §3.1 | M2 | L | The first cost-per-lead figures (Q8). Q7 to Q11 decided |
+| M4 | Review queue, 4-hour SLA and briefs (**built 2026-11-14**, except Live edits and media uploads) | §4.1 | M3 | L | Nothing (Q12, Q13, Q20 decided) |
+| M5 | CRM pipeline and organic lead upload (**built 2026-12-12**, except automatic assignment) | §3.3 | — | M | Nothing (Q14, Q15 decided) |
+| M6 | Wallet, daily charging and FX | §3.4, §4.4, §8.1 | M3 | L | Nothing (Q1 to Q4, Q9, Q16 to Q19 decided) |
+| M7 | Pools, Meta webhook and weighted-draw routing (**built 2026-12-12**; category pools and test-lead staging 2026-12-13; except `MetaClient.fetch_lead` and the per-lead price on delivery) | §4.3, §6.1 | M4, M5, M6 | L | Nothing (Q4, Q10, Q21 decided) |
+| M8 | Feedback Score and Spend Tiers | §3.5 | M5, M6 | M | Nothing (Q13, Q22, Q23 decided) |
+| M9 | Ad account spreading and relaunch (**built 2026-12-13**, except the network's own health check) | §4.2 | M4, M7 | M | Nothing (Q24 decided) |
+| M10 | Developer offices and the projects view (**built 2026-12-13**) | §2.1, §2.2 | M3, M5, M7 | M | Nothing (Q25, Q31 decided) |
+| MX | Project X | §5 | file storage from M2 | L | **Open: Q5.** Q26, Q27 decided |
 
 - The order follows a lead's path: asset, campaign, review, lead, charge,
   routing.
 - M1 and M2 can start today. M3, M4 and M5 can be built apart from the pieces
-  marked open. M6 can't start until Q1 to Q4 are answered.
+  marked open. M6 can start: Q1 to Q4 were answered on 2026-12-13.
 - M5 and M6 don't depend on each other.
 - MX shares only file storage with the rest. It can run in parallel, or move
   earlier if commissions matter more to the business.
@@ -140,7 +154,7 @@ guard, office check, refusal tests).
 - Granting and revoking take effect on the member's next page load or live
   action (§2.3).
 
-> **CONFIRM Q7, Q28.** Defaults in use: an owner can grant the campaign
+> **DECIDED Q7, Q28 (2026-12-13).** An owner can grant the campaign
 > permission only; owners invite and manage team members, not other owners.
 > (Q6 is decided: brokerages sign up themselves and staff approve them.)
 
@@ -247,7 +261,7 @@ the review queue and arrive with M4.
 - A file can't be fetched without signing in.
 - Only roles with the library permission can manage assets.
 
-> **CONFIRM Q29.** Defaults in use: everyone in a broker office browses the
+> **DECIDED Q29 (2026-12-13).** Everyone in a broker office browses the
 > library and opens its files; an offer runs through its end date; a project
 > asset takes the project's area and developer.
 
@@ -287,6 +301,12 @@ uploads (M4) will use it.
 
 SRS §3.1, FR-4.1 to FR-4.7. Size L. Needs M2.
 
+> **Q30 decided 2026-12-12: the builder makes a campaign request**, not the
+> campaign itself (section 5, Q30). A Media Buyer creates the real campaign
+> in M4. **Built 2026-12-12:** the broker's pages and emails say "campaign
+> request" and "Send request" in English and Arabic. The model keeps the name
+> `Campaign`: renaming it and its table would change nothing a user sees.
+
 **Delivers**
 
 - A `campaigns` app. `Campaign` belongs to an office and has a code such as
@@ -324,15 +344,19 @@ SRS §3.1, FR-4.1 to FR-4.7. Size L. Needs M2.
   is forged.
 - No page or form mentions age or gender.
 
-> **OPEN QUESTION Q2: what the daily budget caps.** The coverage check, the
-> estimates and the wording beside the budget field wait for the answer. The
-> rest of the builder can be built first.
+> **Q2 decided 2026-11-21: the daily budget caps the media cost the broker
+> sees** (section 5, Q2). **Built 2026-12-12:** the budget step, the summary
+> and the request page show the service fee and the most charged ("$30.00
+> media cost, $2.59 service fee, $32.59 a day"), from `campaigns/pricing.py`.
+> The broker never sees the actual ad spend. Not built yet: the coverage
+> check and the estimates.
 
-> **CONFIRM Q7 to Q11.** Defaults in use: team members without the campaign
+> **DECIDED Q7 to Q11 (2026-12-13).** Team members without the campaign
 > permission can view campaigns but not change them; estimates come from a
-> benchmark table that staff keep; coverage follows the rule in Q9; a
-> dark-page campaign has one creative; a connected page is a typed handle
-> that staff verify.
+> benchmark table that staff keep (the business still has to supply the
+> first figures); coverage follows the rule in Q9, with one day needed to
+> submit; a dark-page campaign has one creative; a connected page is a typed
+> handle that staff verify.
 
 **Status:** built 2026-11-14 without the parts that wait on Q2, with tests,
 and checked in headless Chrome over the live WebSocket: every step, Run,
@@ -374,8 +398,10 @@ Where it lives:
 Not built yet:
 
 - The wallet coverage check on Run, the cost-per-lead and lead estimates
-  (FR-4.7) and the prototype's "AI suggestion" beside the budget: they wait
-  on Q2. The place for the check is marked in `campaigns.services.run_campaign`.
+  (FR-4.7) and the prototype's "AI suggestion" beside the budget. They waited
+  on Q2, decided 2026-11-21, and are next: the most an office can be charged
+  a day is `Campaign.budget_breakdown.total`. The place for the check is
+  marked in `campaigns.services.run_campaign`.
 - Any call to Meta or Google, and signing in with them (docs/INTEGRATIONS.md).
 - Moving a campaign to Live, Needs Changes, Paused or Ended: the model
   methods exist and are tested; the review queue (M4) and wallet jobs (M6)
@@ -403,6 +429,14 @@ Choices made while building (no SRS rule):
 
 SRS §4.1, FR-6.1, FR-6.2, FR-6.7, FR-7.6. Size L. Needs M3.
 
+> **Q30 decided 2026-12-12: the Media Buyer creates the campaign** as its own
+> internal record, linked to the broker's request (section 5, Q30). **Built
+> 2026-12-12:** "Create campaign" on the task page saves a `PlatformCampaign`
+> (routing ID, Meta campaign ID, ad account, ad spend cap, who and when) and
+> the request goes Live. Migrations 0004 and 0005 moved the IDs "Mark
+> deployed" kept on the request onto it. Platform Admin, Media Buyers (and so
+> leads) and Finance Managers see them in the admin, read only.
+
 **Delivers**
 
 - `ReviewTask`, with a code such as `TSK-5521`, for campaign creations,
@@ -417,9 +451,9 @@ SRS §4.1, FR-6.1, FR-6.2, FR-6.7, FR-7.6. Size L. Needs M3.
   broker. Sending it again opens a new task.
 - Approving writes a brief, `BRIEF-TSK-5521`, in the structure of the §4.1
   example. A brief is never changed after it is written.
-- "Mark deployed": the media buyer records the Meta `adset_id` and the ad
-  account. The campaign becomes Live, and the ad set mapping that M7 routes
-  by is created. A minimal list of Business Managers and ad accounts arrives
+- "Create campaign" (Q30): the media buyer records the campaign made on the
+  network, with the Meta `adset_id` and the ad account. The request becomes
+  Live, and the ad set mapping that M7 routes by is created. A minimal list of Business Managers and ad accounts arrives
   here; M9 adds the health and relaunch flow.
 - Edits to a Live campaign and broker private uploads (FR-5.8, FR-5.9) enter
   the same queue.
@@ -434,12 +468,13 @@ SRS §4.1, FR-6.1, FR-6.2, FR-6.7, FR-7.6. Size L. Needs M3.
 - Reject reasons are visible to the campaign's office and to no other.
 - Each action refuses a role without its capability.
 
-> **OPEN QUESTION Q2: what the daily budget caps.** The budget figure written
-> into the brief depends on the answer.
+> **Q2 decided 2026-11-21.** The brief hands the media buyer the platform
+> cap, the broker's budget ÷ 1.16 ($25.86 for $30), not the broker's figure.
+> The task page shows both. Built 2026-12-12.
 
-> **CONFIRM Q12, Q13, Q20.** Defaults in use: a campaign becomes Live when
-> the buyer records the ad set ID; media uploads are decided by the people
-> who manage the creative library; escalation happens when one hour is left;
+> **DECIDED Q12, Q13, Q20 (2026-12-13).** A campaign becomes Live when the
+> buyer records the ad set ID; media uploads are decided by the people who
+> manage the creative library; escalation happens when one hour is left;
 > notices go out in the app and by email.
 
 **Built (2026-11-14), in `reviews/`:**
@@ -454,8 +489,8 @@ SRS §4.1, FR-6.1, FR-6.2, FR-6.7, FR-7.6. Size L. Needs M3.
   launch. It refreshes every 15 seconds.
 - `/back-office/queue/<id>/`: the campaign with the internal targeting and
   creatives; assign (the lead), take, approve, or send back with reasons;
-  then the brief (copy or download as JSON) and "Mark deployed".
-- Who decides (a default, **CONFIRM** with Q13): a buyer decides tasks
+  then the brief (copy or download as JSON) and "Create campaign".
+- Who decides (a default, kept when Q13 was decided on 2026-12-13): a buyer decides tasks
   assigned to them or to nobody (deciding takes it); a buyer can take an
   unassigned task; whoever can assign tasks can decide any.
 - Rejecting emails the office's people who can run campaigns, in the
@@ -469,15 +504,23 @@ SRS §4.1, FR-6.1, FR-6.2, FR-6.7, FR-7.6. Size L. Needs M3.
 - Edits to a Live campaign and broker private uploads (FR-5.8, FR-5.9) in
   the queue: neither exists yet. The task `Kind` has room for both.
 - In-app notices (Q20): email only for now.
-- The list of Business Managers and ad accounts: "Mark deployed" takes the
-  ad account as text and stores it in `Campaign.platform_data` (M9 adds the
-  list). The ad set mapping M7 routes by is `Campaign.external_id`.
-- The budget in the brief is the broker's figure as entered, until Q2.
+- The list of Business Managers and ad accounts: "Create campaign" takes the
+  ad account as text and stores it in `PlatformCampaign.ad_account_id` (M9
+  adds the list). The ad set mapping M7 routes by is
+  `PlatformCampaign.external_id`.
 
 ### M5. CRM pipeline and organic lead upload
 
 SRS §3.3, FR-9.1, FR-7.11. Size M. Needs nothing, so it can be built alongside
 M3 and M4.
+
+> **Built 2026-12-12** in the `leads` app (named for what it holds; the
+> pipeline is its broker side): `/portal/leads/` and `/portal/leads/<id>/`,
+> the history (`LeadEvent`), and CSV batches at `/back-office/leads/upload/`.
+> New capabilities: `assign_leads` (Broker Owner, Q14) and
+> `upload_lead_batches` (Platform Admin, Media Buyer; Q15), granted to
+> existing roles by `leads/migrations/0002_lead_permissions.py`. Not built:
+> the office's automatic assignment in turn (Q14).
 
 **Delivers**
 
@@ -502,7 +545,7 @@ M3 and M4.
 - The same person uploaded twice gives two leads.
 - A CSV with a broken row is reported, and the batch is not half-saved.
 
-> **CONFIRM Q14, Q15.** Defaults in use: leads are assigned to a person, the
+> **DECIDED Q14, Q15 (2026-12-13).** Leads are assigned to a person, the
 > owner sees all of them and a member sees only their own; the media buyer
 > picks the campaign or pool for an organic batch.
 
@@ -533,13 +576,20 @@ FR-9.14. Size L. Needs M3.
   minimum (FR-6.13), and resume them after a top-up.
 - An internal finance page, guarded by `view_internal_financials`, with
   actual spend and the margin kept.
-- Price overrides that record the operator, time, old price, new price and
-  reason (FR-8.12, FR-8.14).
+- Price overrides (Q4, SRS §8.1): Finance sets a fixed USD price per lead
+  for a campaign, or for an organic batch. Such a campaign is charged that
+  price for each lead on delivery, at the sign-up-day rate, instead of its
+  ad spend. Each override records the operator, time, old price, new price
+  and reason (FR-8.12, FR-8.14).
+- Pools: a pool's daily charge is divided by budget share (Q3).
+- Spend above a cap is carried to later days of the same week (Q16).
 
 **Done when**
 
-- The charges for a day add up to that day's actual spend × 1.26, apart from
-  amounts held back by a cap (Q16).
+- The charges for a week add up to that week's actual spend × 1.26, apart
+  from what is still above the caps at the end of the week, which the
+  platform bears (Q16). Campaigns with a price override are charged per lead
+  instead.
 - Each balance always equals the sum of its ledger entries, also when a
   top-up and a charge happen at the same moment.
 - A ledger entry can't be edited or deleted, in the admin or in code.
@@ -547,20 +597,40 @@ FR-9.14. Size L. Needs M3.
   account identifier. A test scans every portal page for them (FR-9.14).
 - Every action refuses a role without its capability.
 
-> **OPEN QUESTION Q1, Q2, Q3, Q4.** This milestone can't start until the
-> business has answered how the daily charge works: the original finance
-> text, what the budget caps, how a pool's spend is divided, and what the
-> per-lead amounts mean.
+> **DECIDED Q1, Q3, Q4 (2026-12-13).** Build from the SRS copy and these
+> answers (SRS §8.1). A pool's daily spend is divided by budget share.
+> Nothing is charged when a lead arrives, except under a price override; the
+> USD price and rate stored on a lead are that day's charge ÷ that day's
+> leads, for information. Organic leads are free unless Finance sets a price.
+> What the budget caps (Q2) was decided on 2026-11-21.
 
-> **CONFIRM Q9, Q16 to Q19.** Defaults in use: coverage follows the rule in
-> Q9; a broker is never charged above the cap; EGP is spent before USD; a
-> day's charge waits for that day's rate; a refund is a wallet credit or a
-> recorded withdrawal.
+> **DECIDED Q9, Q16 to Q19 (2026-12-13).** Coverage follows the rule in Q9
+> (one day to submit); spend above a cap is carried to later days of the
+> same week (changed from the default); EGP is spent before USD, and the
+> office can switch; the rate is the Central Bank of Egypt's USD sell rate,
+> entered daily by Finance, and a day's charge waits for it; a refund is a
+> wallet credit or a recorded withdrawal.
 
 ### M7. Pools, Meta webhook and weighted-draw routing
 
 SRS §4.3, §6.1, FR-7.1 to FR-7.3, FR-7.6, FR-7.8, FR-7.9, FR-7.11, FR-7.12.
 Size L. Needs M4, M5 and M6.
+
+> **Q30 decided 2026-12-12.** Routing finds a lead's campaign by the ad set
+> id on the campaign record the Media Buyer created, not on the broker's
+> request.
+
+> **Built 2026-12-12**, ready for the Meta and Google integration
+> (docs/INTEGRATIONS.md): `CampaignPool` (opened or joined from "Create
+> campaign"; paused or ended in the admin), both webhooks with their
+> secrets, the stored `InboundLead`, the background routing with the
+> weighted draw and `RoutingDrawLog`, staging ("Leads waiting" in the
+> admin, released when the campaign is recorded), the delivery time, the
+> Graph API stand-in and `manage.py replay_sample_leads`. Left: the real
+> `MetaClient.fetch_lead`, and the fee on delivery (Q4). A draw weighs each
+> member by the broker's budget a day (`Campaign.daily_budget_usd`), not
+> the ad spend cap. When no member of a pool is Live, its leads go to all
+> members by the same draw, so a lead is never dropped.
 
 **Delivers**
 
@@ -594,15 +664,23 @@ Size L. Needs M4, M5 and M6.
   nothing.
 - An unmapped lead survives a restart and is delivered after mapping.
 
-> **OPEN QUESTION Q4: what the per-lead amounts mean.** Step 4 of the §4.3
-> sequence says "deduct the fee" when the lead is delivered. What that means
-> under daily charging is part of Q4. The rest of routing can be built
-> first.
+> **DECIDED Q4 (2026-12-13).** Step 4 of the §4.3 sequence ("deduct the
+> fee") charges nothing for an ordinary campaign: it pays its daily spend
+> (M6). A campaign or organic batch with a Finance price override is charged
+> that price per lead on delivery (built with M6).
 
-> **CONFIRM Q10, Q21.** Defaults in use: a dark-page campaign has one
-> creative; a category campaign is not pooled; a lifetime budget enters the
-> draw as budget ÷ scheduled days; a brief for a connected page names no
-> pool.
+> **DECIDED Q10, Q21 (2026-12-13).** A dark-page campaign has one creative;
+> **category campaigns on the dark page pool when they share area, unit
+> type, audience and creative** (changed from the default). Built
+> 2026-12-13: a pool holds a project or a general target (area, developer
+> and unit type, each possibly "any"), and only the same target matches
+> (`campaigns.selectors.pool_key`). A lifetime budget enters the draw as
+> budget ÷ scheduled days; a brief for a connected page names no pool.
+
+> **DECIDED (2026-12-13): Google test leads wait in staging.** A lead that
+> Google marks as test data (`is_test`, from "Send test data") stops in
+> "Leads waiting" with the status "Test lead, not routed" and is never
+> routed to a broker. Built 2026-12-13 (`leads.services`, docs/INTEGRATION_GUIDE.md).
 
 ### M8. Feedback Score and Spend Tiers
 
@@ -628,10 +706,11 @@ SRS §3.5, FR-11.2, FR-11.3, FR-11.7, FR-11.11. Size M. Needs M5 and M6.
 - A tier changes on the right side of each spend boundary and of score 70.
 - The M7 routing tests still pass: score and tier never reach the draw.
 
-> **CONFIRM Q13, Q22, Q23.** Defaults in use: Silver tasks are listed first;
+> **DECIDED Q13, Q22, Q23 (2026-12-13).** Silver tasks are listed first;
 > the Speed scale runs from one hour to 72 hours; the score covers the last
-> 90 days; spend means what the wallet was charged; a tier change applies
-> from the next day.
+> 90 days and Closed Won counts as depth; spend means what the wallet was
+> charged; tiers are recalculated nightly and apply from the next day; an
+> office scoring under 70 is Bronze.
 
 ### M9. Ad account spreading and relaunch
 
@@ -654,29 +733,85 @@ SRS §4.2, FR-6.10 to FR-6.12. Size M. Needs M4 and M7.
 - A lead that arrives for a halted mapping is staged, not lost.
 - No portal page shows an account code or its health (§2.2, FR-9.14).
 
-> **CONFIRM Q24.** Defaults in use: staff mark an account disabled by hand
-> at first; the broker sees no change of state during a relaunch.
+> **DECIDED Q24 (2026-12-13).** Staff mark an account disabled by hand at
+> first; the broker sees no change of state during a relaunch.
 
-### M10. Developer metrics view
+**Status:** built 2026-12-13, with tests (`adops/tests.py`).
 
-SRS §2.1, §2.2. Size S. Needs M3, M5 and M7.
+- The `adops` app: `BusinessManager`, `AdAccount` (code `ACC-03` from its
+  id, health healthy or disabled) and `HealthChange`, a history that is
+  never changed. In the admin under "Ad accounts": buyers see them; Platform
+  Admin and the Media Buying Lead add and edit them, and mark one disabled or
+  healthy again (a confirmation page asks for the reason). Existing roles get
+  these permissions from `adops/migrations/0002_ad_account_permissions.py`.
+- `PlatformCampaign` and `CampaignPool` link to an `AdAccount` instead of a
+  typed ID. Migrations `campaigns` 0008 to 0010 copy the typed IDs into
+  accounts (healthy, without a Business Manager: staff add it).
+- Spreading (FR-6.11): "Create campaign" lists the healthy accounts of the
+  channel, least loaded first (running ad sets; a pool counts once; then the
+  Business Manager's load), and preselects the first. The queue and the
+  admin warn below 14 healthy Meta accounts or 3 Business Managers.
+- Disabling (FR-6.12, `adops.services.disable_account`): in one
+  transaction the running campaigns and pools on the account are halted
+  (`halted_at`); their leads wait in staging; one relaunch task per ad set
+  opens in the review queue, due in four hours, with its brief written at
+  once (a `relaunch` block: the disabled account, the suggested one, the
+  routing key replaced, a pool's members). Ended campaigns are left alone.
+- Relaunching: the buyer records the new ad set and a healthy account on the
+  task ("Record relaunch"). A `Relaunch` row keeps the old IDs, so leads that
+  waited, and any still sent to the old ad set, go to the relaunched
+  campaign. A pool moves as one.
+- Defaults used here, for the business to confirm with Q24: leads that
+  waited during a relaunch go to the relaunched campaign; a pool relaunches
+  as one task; marking an account healthy again doesn't undo relaunches
+  already open.
+- For the integration: `AdPlatformClient.account_health(account)` (a
+  schedule asks it every 15 minutes; it returns None until written) and
+  `launch(campaign, *, ad_account)` (docs/INTEGRATIONS.md).
+
+### M10. Developer offices and the projects view
+
+SRS §2.1, §2.2 (changed by Q31, decided 2026-12-13). Size M. Needs M3, M5
+and M7.
+
+**Status:** built 2026-12-13, with tests (`leadshub/tests.py`
+`ProjectsPageTests`, `DeveloperOfficeTests`; `accounts/tests.py`). The
+figures are in `leadshub/figures.py`; the pages are `ProjectsView` and
+`ProjectFiguresView` (`/back-office/projects/`). Not yet checked in a
+browser.
 
 **Delivers**
 
-- On `/developer/`, for the developer's own projects: the number of active
-  brokers, the number of live campaigns and leads by channel. Guarded by
-  `access_developer_view` and `view_project_metrics`.
+- A developer is a client-portal office (Q31): `BrokerOffice` gets an
+  optional link to its `catalog.Developer`, set by staff in the admin (one
+  office per developer). Its people use every broker page as they are.
+- A client role "Developer" with `view_project_metrics`, held by the owner
+  of a developer office besides Broker Owner.
+- The projects view at `/portal/projects/`, guarded by
+  `access_client_portal` and `view_project_metrics`, and only for an office
+  linked to a developer: for each of its projects, the number of active
+  brokers, live campaigns and leads by channel, over the last 30 days.
 - The same figures for internal roles in the back office.
+- The read-only developer audience is retired: `access_developer_view`, the
+  "Developer Read-Only View" role, `User.developer` and `/developer/`, with
+  a migration.
 
 **Done when**
 
-- A developer sees figures for their own projects only.
+- A developer office can do everything a broker office can, and runs
+  campaigns on any project.
+- It sees figures for its own developer's projects only; a broker office,
+  or a developer office looking at another developer's project, gets
+  nothing.
 - No response contains a broker's name, a campaign's settings or a
   customer's details. A test scans the page for them.
+- The role matrix and page-access tests have no developer audience left.
 
-> **CONFIRM Q25.** Defaults in use: "channel" is how the lead came in;
+> **DECIDED Q25, Q31 (2026-12-13).** "Channel" is how the lead came in;
 > figures cover the last 30 days; fewer than three brokers shows as "fewer
-> than 3".
+> than 3"; staff link the office to its developer; the owner holds the
+> Developer role besides Broker Owner; existing read-only developer accounts
+> lose access.
 
 ### MX. Project X
 
@@ -707,94 +842,18 @@ parallel or moved earlier.
 > **OPEN QUESTION Q5: Project X tax and fee rates.** Registration and
 > validation can be built first. Approving a sale waits for the rates.
 
-> **CONFIRM Q26, Q27.** Defaults in use: the Broker Owner registers a sale;
+> **DECIDED Q26, Q27 (2026-12-13).** The Broker Owner registers a sale;
 > Platform Admin and Finance Manager validate it; the voucher is a plain
 > printable page in Arabic and English.
 
 ## 5. Questions for the business
 
-Each question gives what the SRS says, what is unclear, and what the build
-does in the meantime. When an answer arrives, write it into
-[SRS.md](SRS.md) in a section marked "added during build" (as §2.3 was),
-update the milestone, and delete the question here.
+Each question gives what the SRS says, what was unclear, and the answer.
+When an answer arrives, write it into [SRS.md](SRS.md) in a section marked
+"added during build" (§2.3, §8), update the milestone, and mark the question
+decided here.
 
 ### 5.1 Open questions: the work waits for these
-
-#### Q1. The full original SRS
-
-> **OPEN QUESTION. Blocks M6.**
-
-- **Ask:** please share the complete original SRS, or at least its finance
-  section (§8).
-- **Why:** `SRS.md` is a shorter copy. It cites 46 requirement IDs and its
-  numbering has gaps. In the finance section FR-8.6 and FR-8.8 to FR-8.10 are
-  missing. Nothing from an original §10 appears, and Project X has no
-  requirement IDs at all. The decision that billing charges actual spend
-  daily (section 3) is not written anywhere in the copy, so code and tests
-  have no requirement to cite for it.
-- **It may also answer** Q2, Q3 and Q4 directly.
-
-#### Q2. What the daily budget caps
-
-> **OPEN QUESTION. Blocks the coverage check and estimates in M3, the brief
-> in M4, and M6.**
-
-- **The SRS says:** the broker sets a daily or lifetime budget (§3.1 step 5).
-  The wallet is charged actual spend × 1.26 (§4.4). The example brief hands
-  the broker's own figure, $30 a day, to the media buyer (§4.1).
-- **Unclear:** the daily budget is a cap (section 3), but a cap on what?
-- **Options**, for a $30 daily budget:
-  1. *A cap on ad spend.* Meta gets up to $30. The wallet is charged up to
-     $37.80 that day, and the statement shows a media cost of $34.80 against
-     a $30 budget.
-  2. *A cap on the media cost the broker sees.* Meta gets up to $25.86. The
-     statement shows a media cost of up to $30 plus a $2.59 service fee,
-     $32.59 in total.
-  3. *A cap on the total charged.* Meta gets up to $23.81. The wallet is
-     charged up to $30 in total.
-- **Under options 2 and 3** the brief must carry the lower figure for Meta,
-  not the broker's $30.
-- **No default.**
-
-#### Q3. How a pool's daily spend is divided between its brokers
-
-> **OPEN QUESTION. Blocks M6.**
-
-- **The SRS says:** brokers in a pool share one Meta ad set (FR-7.1). Leads
-  are given out by a draw weighted by budget share (FR-7.8). Meta reports one
-  spend figure per ad set per day.
-- **Unclear:** how that day's spend is divided between the brokers for
-  billing.
-- **Options**, using the §4.3 example pool (Cairo Homes $35, Nour Realty $30,
-  Delta Brokers $25):
-  1. *By budget share.* Each broker pays the same share of the day's spend
-     as their share of the pool's budget (38.89%, 33.33%, 27.78%), whatever
-     number of leads the draw gave them that day.
-  2. *By leads received.* The day's spend is spread over that day's leads,
-     and each broker pays for the leads they won.
-- **Note:** only option 1 keeps the daily budget a cap. Under option 2 a
-  broker who wins more draws than their share pays more than their share.
-- **No default.**
-
-#### Q4. What the per-lead amounts mean when charging is daily
-
-> **OPEN QUESTION. Blocks M6 and the last step of routing in M7.**
-
-- **The SRS ties money to each lead in four places:**
-  - §3.4 steps 2 to 4: the lead's USD price × the sign-up-day rate gives the
-    EGP charge, which is deducted from the wallet.
-  - §4.3 step 4: "deduct the fee" when the lead is delivered.
-  - §6.2: every lead stores a USD charge and the sign-up-day rate.
-  - §4.4: Finance can override "lead prices" for premium campaigns and
-    organic imports (FR-8.12, FR-9.7).
-- **Unclear**, now that billing charges actual spend daily:
-  1. Is anything deducted at the moment a lead is delivered?
-  2. What are the USD charge and the rate stored on a lead? For example, the
-     broker's charge for that day divided by the leads they received that
-     day, shown for information only.
-  3. What does a price override change?
-  4. What is charged for organic leads, which have no ad spend?
-- **No default.**
 
 #### Q5. Project X tax and fee rates
 
@@ -808,9 +867,117 @@ update the milestone, and delete the question here.
 - **No default.** The rates will be dated settings in the admin, and no sale
   can be approved until they are entered.
 
-### 5.2 Defaults to confirm: the build goes ahead with these
+### 5.2 Decided questions
 
-If the business agrees with a default, "yes" is a complete answer.
+On 2026-12-13 the business answered Q1, Q3 and Q4 and confirmed every
+default from Q7 to Q29, except Q16 and Q21(a), which it changed (marked
+**Changed** below). The rules are written into SRS §8.
+
+#### Q2. What the daily budget caps (M3, M4, M6) — decided 2026-11-21
+
+- **The SRS says:** the broker sets a daily or lifetime budget (§3.1 step 5).
+  The wallet is charged actual spend × 1.26 (§4.4). The example brief hands
+  the broker's own figure, $30 a day, to the media buyer (§4.1).
+- **Decided:** the budget caps the media cost the broker sees (option 2 of
+  three put to the business). In the business's words: the customer sees the
+  $30 plus the service fee; the media cost is secret. For a $30 daily budget:
+  - the broker sees a media cost of up to $30 and a service fee of up to
+    $2.59, so up to $32.59 is charged that day;
+  - Meta or Google get up to $25.86 (the budget ÷ 1.16). This actual ad
+    spend, and the margin, stay internal (§2.2, FR-9.14). Brokers and
+    developers never see them.
+- **Not chosen:** a cap on ad spend (Meta gets $30, the broker pays up to
+  $37.80) or a cap on the total charged (Meta gets $23.81, the broker pays up
+  to $30).
+- **What follows:**
+  - the brief hands the media buyer the platform cap, $25.86, not $30 (M4);
+  - the budget step shows the fee and the total beside the budget (M3);
+  - the most an office can be charged in a day is the budget × 1.26 ÷ 1.16
+    (Q9, M6).
+- **Assumed, to confirm:** a total (lifetime) budget caps the media cost the
+  same way.
+- **No requirement ID:** the SRS copy doesn't state this. Code and tests cite
+  ROADMAP Q2 until Q1 brings the original text.
+
+#### Q30. Who creates the campaign (M3, M4) — decided 2026-12-12
+
+- **Decided:** the broker sends a **campaign request**. The real **campaign**
+  is created by a Media Buyer.
+- **The request** (the broker's builder, M3) holds the type, target,
+  creative, audience and budget. The broker sees only the request and its
+  status.
+- **The campaign** (M4) is a separate, internal record linked to its
+  request. The Media Buyer creates it from the approved brief. It holds:
+  - the platform cap (the budget ÷ 1.16, Q2);
+  - the ad account;
+  - the platform's campaign and ad set ids;
+  - who created it and when.
+
+  Only internal staff see it. Brokers and developers never see its ad spend
+  or ad account details.
+- **Assumed, to confirm:**
+  - one campaign per request;
+  - "Mark deployed" becomes "Create campaign";
+  - the request goes Live when its campaign is created.
+
+#### Q31. What a developer can do (M10) — decided 2026-12-13
+
+- **Decided:** a developer works like a broker. It has an office in the
+  client portal and runs campaigns, works its leads, keeps a wallet and a
+  team, the same as any broker office. It has **one extra feature**: a view
+  of its own projects (from the catalog).
+- **Campaigns:** any project, like a broker: its own projects, other
+  developers' projects and category campaigns. It pays the same fees.
+- **The read-only Developer View is replaced.** The separate developer
+  audience (`access_developer_view`, `/developer/`, the "Developer Read-Only
+  View" role) is retired; developers are client-portal offices linked to
+  their developer in the catalog.
+- **The projects view shows totals only** (Q25): active brokers, live
+  campaigns and leads by channel on its projects, with no broker names;
+  fewer than three brokers shows as "fewer than 3".
+- **This changes SRS §2.1 and §2.2**, where the developer is a read-only
+  role in its own audience. The SRS matrix was updated when M10 was built.
+- **Assumed, to confirm:**
+  - staff link an office to its developer in the admin (one office per
+    developer); developers don't pick it themselves at sign-up;
+  - the projects view is a capability (`view_project_metrics`) given by a
+    client role "Developer" that the owner of a developer office holds
+    besides Broker Owner, so the owner can be given it or not like any role;
+  - existing Developer Read-Only View accounts lose their access when the
+    audience is retired (none are expected in production; checked before
+    the migration runs).
+
+#### Q1. The full original SRS (M6) — decided 2026-12-13
+
+- **Asked:** the complete original SRS, or its finance section (§8),
+  because the copy has gaps (FR-8.6, FR-8.8 to FR-8.10) and doesn't state
+  that billing charges actual spend daily.
+- **Decided:** no fuller version is needed. Build from `SRS.md` and the
+  answers recorded in SRS §8 (added during build), which code and tests
+  cite.
+
+#### Q3. How a pool's daily spend is divided between its brokers (M6) — decided 2026-12-13
+
+- **Decided: by budget share.** Each broker pays the same share of the
+  pool's day's spend as their share of the pool's daily budget (38.89%,
+  33.33% and 27.78% in the §4.3 example), whatever number of leads the draw
+  gave them that day. This keeps each daily budget a cap (Q2).
+- **Not chosen:** dividing the spend by the leads each broker received, or a
+  weekly adjustment by leads.
+
+#### Q4. What the per-lead amounts mean when charging is daily (M6, M7) — decided 2026-12-13
+
+- **(1) A charge on delivery:** none for an ordinary campaign. It pays its
+  daily spend charge (FR-8.7, Q2) and nothing per lead.
+- **(2) The USD price and rate stored on a lead (§6.2):** for information
+  only: the broker's charge for that day ÷ the leads they received that day,
+  with that day's rate.
+- **(3) A price override (FR-8.12, FR-9.7):** Finance sets a fixed USD
+  price per lead for a campaign. That campaign is then charged the price for
+  each lead on delivery, converted at the sign-up-day rate (§3.4 steps 2 to
+  4), **instead of** its ad spend.
+- **(4) Organic leads:** free, unless Finance sets a price per lead for the
+  batch (the "organic imports" override).
 
 #### Q6. How a new brokerage gets its account (M1) — decided 2026-11-14
 
@@ -819,7 +986,7 @@ If the business agrees with a default, "yes" is a complete answer.
   brokerage can sign up itself; it confirms its email and a Platform Admin
   approves it before the portal opens (see M1, "Self sign-up").
 
-#### Q7. What an owner can let a team member do (M1, M3)
+#### Q7. What an owner can let a team member do (M1, M3) — decided 2026-12-13
 
 - **The SRS says:** a team member can't change campaign budgets or top up the
   wallet "unless the Broker Owner grants explicit permission" (§2.1). The
@@ -829,8 +996,9 @@ If the business agrees with a default, "yes" is a complete answer.
   matrix. Team members without it can see the office's campaigns but not
   change them.
 - **Alternative:** the owner can also grant wallet top-up, as §2.1 reads.
+- **Decided 2026-12-13:** the default.
 
-#### Q8. Where the cost-per-lead and lead estimates come from (M3)
+#### Q8. Where the cost-per-lead and lead estimates come from (M3) — decided 2026-12-13
 
 - **The SRS says:** the builder shows "live CPL and daily lead estimates"
   (FR-4.6, FR-4.7). It names no source.
@@ -839,8 +1007,10 @@ If the business agrees with a default, "yes" is a complete answer.
   area. The builder shows a range and calls it an estimate. Later the
   figures can come from the platform's own history.
 - **Needed from the business:** the first set of numbers.
+- **Decided 2026-12-13:** the default. **Still needed:** the first set of
+  numbers.
 
-#### Q9. The wallet coverage rule (M3, M6)
+#### Q9. The wallet coverage rule (M3, M6) — decided 2026-12-13
 
 - **The SRS says:** the builder checks coverage before submission (§3.1).
   Campaigns pause when the wallet is "below the 24-hour minimum threshold"
@@ -853,23 +1023,26 @@ If the business agrees with a default, "yes" is a complete answer.
   - Wallet value = USD balance + EGP balance at the latest rate. This is for
     the estimate only; no money is converted.
   - The most the office can be charged in a day comes from the daily budgets
-    of its Live and AI Building campaigns, per the answer to Q2. A lifetime
-    budget counts as what is left ÷ the days left.
+    of its Live and AI Building campaigns: under Q2, each daily budget ×
+    1.26 ÷ 1.16 (the media cost plus the service fee, $32.59 for $30). A
+    lifetime budget counts as what is left ÷ the days left.
   - A campaign can be submitted, and paused campaigns resume, with at least
     one day of coverage. The warning shows below three days. Campaigns pause
     below one day.
   - "Zero coverage" and "24-hour minimum" are treated as the same rule.
 - **Alternative:** require three days of coverage to submit, so no campaign
   starts with the warning already showing.
+- **Decided 2026-12-13:** the default (one day of coverage to submit).
 
-#### Q10. How many creatives a campaign can have (M3, M7)
+#### Q10. How many creatives a campaign can have (M3, M7) — decided 2026-12-13
 
 - **The SRS says:** a pool has one creative (§6.2), but the brief lists
   "creatives" (§4.1).
 - **Default:** one creative for a dark-page campaign, so that it can pool. A
   connected-page campaign, which never pools, can have several.
+- **Decided 2026-12-13:** the default.
 
-#### Q11. How a broker's own page is connected (M3)
+#### Q11. How a broker's own page is connected (M3) — decided 2026-12-13
 
 - **The SRS says:** a campaign can run under the broker's connected Instagram
   or Facebook page (FR-4.3, FR-4.4). It doesn't say how the page is
@@ -877,8 +1050,9 @@ If the business agrees with a default, "yes" is a complete answer.
 - **Default:** the owner types the page handle and staff verify it during
   review. Connecting the page by signing in with Meta comes with the Meta
   integration.
+- **Decided 2026-12-13:** the default.
 
-#### Q12. When a campaign becomes Live (M4)
+#### Q12. When a campaign becomes Live (M4) — decided 2026-12-13
 
 - **The SRS says:** Live means "approved and delivering" (§3.1). The brief
   tells the agent to create the campaign paused, then activate it and report
@@ -886,8 +1060,9 @@ If the business agrees with a default, "yes" is a complete answer.
 - **Default:** approval alone doesn't make a campaign Live. It becomes Live
   when the media buyer records the Meta ad set ID. Until then the broker
   sees AI Building. The four-hour SLA covers the decision only.
+- **Decided 2026-12-13:** the default.
 
-#### Q13. Review queue details (M4, M8)
+#### Q13. Review queue details (M4, M8) — decided 2026-12-13
 
 - **(a) Broker media uploads.** The SRS says they need Content Manager
   approval (FR-5.8, FR-5.9) and enter the single review queue (FR-6.1), while
@@ -900,8 +1075,9 @@ If the business agrees with a default, "yes" is a complete answer.
 - **(c) Silver "priority AI launch queueing"** (§3.5). **Default:** tasks from
   Silver and higher offices are listed ahead of Bronze tasks. The four-hour
   limit stays the same for everyone.
+- **Decided 2026-12-13:** the default.
 
-#### Q14. Who in an office sees which leads (M5)
+#### Q14. Who in an office sees which leads (M5) — decided 2026-12-13
 
 - **The SRS says:** a team member "works assigned leads" (§2.1), but a lead
   is stored against the office only (§6.2).
@@ -910,16 +1086,18 @@ If the business agrees with a default, "yes" is a complete answer.
   can switch on automatic assignment in turn, so that a new lead doesn't
   wait for the owner.
 - **Alternative:** every member sees every lead of the office.
+- **Decided 2026-12-13:** the default.
 
-#### Q15. Organic lead batches (M5)
+#### Q15. Organic lead batches (M5) — decided 2026-12-13
 
 - **The SRS says:** media buyers upload organic lead batches (§2.1). It
   doesn't say who receives them.
 - **Default:** the media buyer picks the campaign or pool when uploading. A
   batch for a pool goes through the same weighted draw, lead by lead. What
   organic leads cost is part of Q4.
+- **Decided 2026-12-13:** the default.
 
-#### Q16. Spend above the budget (M6)
+#### Q16. Spend above the budget (M6) — decided 2026-12-13
 
 - **Background:** Meta treats an ad set's daily budget as an average over the
   week. Its published rule lets one day run up to 75% above the daily
@@ -934,15 +1112,21 @@ If the business agrees with a default, "yes" is a complete answer.
   the excess, and the internal finance page shows it.
 - **Alternative:** the excess is charged on later days of the same week when
   spend is under the cap.
+- **Changed 2026-12-13: the alternative.** Spend above a broker's cap is
+  charged on later days of the same week when spend is under the cap. What
+  is still above the week's caps at its end is borne by the platform and
+  shown on the internal finance page.
+- **Assumed, to confirm:** a week runs Monday to Sunday, Cairo time.
 
-#### Q17. Which wallet pays when an office holds both currencies (M6)
+#### Q17. Which wallet pays when an office holds both currencies (M6) — decided 2026-12-13
 
 - **The SRS says:** EGP and USD are kept separately and never converted on
   deposit (FR-8.1). It doesn't say which is charged first.
 - **Default:** EGP first, then USD for the rest. An office can switch the
   order.
+- **Decided 2026-12-13:** the default.
 
-#### Q18. The official exchange rate (M6)
+#### Q18. The official exchange rate (M6) — decided 2026-12-13
 
 - **The SRS says:** charges use "the official USD/EGP rate" of the day (§3.4,
   FR-8.13), and Finance manages daily rates (§2.1).
@@ -952,16 +1136,19 @@ If the business agrees with a default, "yes" is a complete answer.
 - **Needed from the business:** which published rate counts as official (for
   example the Central Bank of Egypt's), and whether it is the buy, sell or
   mid rate.
+- **Decided 2026-12-13:** the Central Bank of Egypt's USD **sell** rate,
+  entered daily by the Finance Manager.
 
-#### Q19. Refunds (M6)
+#### Q19. Refunds (M6) — decided 2026-12-13
 
 - **The SRS says:** the Finance Manager handles refunds (§2.1). Nothing
   else.
 - **Default:** Finance can credit the wallet to reverse a charge, or record
   a withdrawal when money is returned to the broker by bank transfer outside
   the system. Both need a reason.
+- **Decided 2026-12-13:** the default.
 
-#### Q20. Notifications (M4 onward)
+#### Q20. Notifications (M4 onward) — decided 2026-12-13
 
 - **The SRS says:** alerts and escalations exist (FR-8.11, FR-6.7), but it
   names no channel.
@@ -969,8 +1156,9 @@ If the business agrees with a default, "yes" is a complete answer.
   campaign that needs changes, low balance and paused campaigns, SLA
   escalation and payout maturity. SMS and WhatsApp are out of scope until
   asked for.
+- **Decided 2026-12-13:** the default.
 
-#### Q21. Pooling details (M7)
+#### Q21. Pooling details (M7) — decided 2026-12-13
 
 - **(a) Category campaigns.** The SRS defines a pool by creative, project
   and audience (FR-7.1), and a category campaign (FR-4.1) has no single
@@ -982,8 +1170,11 @@ If the business agrees with a default, "yes" is a complete answer.
 - **(c) The example brief.** The §4.1 example is a connected-page campaign
   that names a pool, while FR-7.2 says connected pages are never pooled.
   **Default:** follow FR-7.2; a brief for a connected page names no pool.
+- **Decided 2026-12-13:** (b) and (c) as the default. **(a) Changed: the
+  alternative.** Category campaigns on the dark page pool when they share
+  area, unit type, audience and creative.
 
-#### Q22. Feedback Score details (M8)
+#### Q22. Feedback Score details (M8) — decided 2026-12-13
 
 - **(a) Speed.** The SRS gives 25% for the average time to the first status
   update (FR-11.2), with no scale. **Default:** a lead scores 100 if it is
@@ -994,8 +1185,9 @@ If the business agrees with a default, "yes" is a complete answer.
 - **(c) Depth.** The SRS counts leads moved past Contacted into Serious,
   Site Visit or Not Interested. **Default:** a lead that reached Closed Won
   counts too.
+- **Decided 2026-12-13:** the defaults, including Closed Won for depth.
 
-#### Q23. Spend Tier details (M8)
+#### Q23. Spend Tier details (M8) — decided 2026-12-13
 
 - **(a) What counts as spend.** The SRS says "90-day spend (USD)".
   **Default:** what the wallet was charged in the last 90 days (displayed
@@ -1006,8 +1198,9 @@ If the business agrees with a default, "yes" is a complete answer.
   decides which service fee a Gold office pays.
 - **(c) Below the score gate.** The SRS requires a score of 70 for Silver
   and above. **Default:** an office under 70 is Bronze, whatever it spends.
+- **Decided 2026-12-13:** the defaults.
 
-#### Q24. Disabled ad accounts (M9)
+#### Q24. Disabled ad accounts (M9) — decided 2026-12-13
 
 - **The SRS says:** when Meta disables an account, the affected campaigns
   are flagged and relaunched on a healthy one (FR-6.12).
@@ -1015,8 +1208,9 @@ If the business agrees with a default, "yes" is a complete answer.
   automatic check through Meta can follow. The broker sees no change of
   state during the relaunch, because account health must not reach clients
   (§2.2). Their leads stop until the relaunch is done.
+- **Decided 2026-12-13:** the default.
 
-#### Q25. Developer metrics (M10)
+#### Q25. Developer metrics (M10) — decided 2026-12-13
 
 - **The SRS says:** active brokers, live campaigns and leads by channel,
   without broker identities (§2.1).
@@ -1024,16 +1218,18 @@ If the business agrees with a default, "yes" is a complete answer.
   own page or organic upload. Figures cover the last 30 days. A count of
   brokers below three shows as "fewer than 3", so that one broker can't be
   picked out.
+- **Decided 2026-12-13:** the default.
 
-#### Q26. Who registers and who validates a sale (MX)
+#### Q26. Who registers and who validates a sale (MX) — decided 2026-12-13
 
 - **The SRS says:** the broker registers the sale and "admins" verify it
   (§5.1). The Broker Owner controls Project X contracts (§2.1).
 - **Default:** the Broker Owner registers. Platform Admin and Finance
   Manager validate and approve. Both are new permissions, so other roles can
   be given them later.
+- **Decided 2026-12-13:** the default.
 
-#### Q27. The check collection voucher (MX)
+#### Q27. The check collection voucher (MX) — decided 2026-12-13
 
 - **The SRS says:** a voucher is generated at maturity (§5.1). It gives no
   content.
@@ -1042,8 +1238,9 @@ If the business agrees with a default, "yes" is a complete answer.
   and maturity date.
 - **Needed from the business:** an existing voucher, or its required
   wording, if there is one.
+- **Decided 2026-12-13:** the default (our own printable page).
 
-#### Q28. What an owner can do with their team (M1)
+#### Q28. What an owner can do with their team (M1) — decided 2026-12-13
 
 - **The SRS says:** the Broker Owner controls the organization and its team
   invitations (§2.1). It doesn't say whom an owner may invite or manage.
@@ -1058,8 +1255,9 @@ If the business agrees with a default, "yes" is a complete answer.
     one at any time.
   - A deactivated person is signed out on their next page load or live
     action, and their campaign access is kept for when they are reactivated.
+- **Decided 2026-12-13:** the default.
 
-#### Q29. The creative library (M2)
+#### Q29. The creative library (M2) — decided 2026-12-13
 
 - **The SRS says:** brokers get ready-made assets (FR-5.2), tagged by
   developer, project, area, unit type, language, aspect ratio and offer end
@@ -1074,6 +1272,7 @@ If the business agrees with a default, "yes" is a complete answer.
   - Files can be images, videos or zip bundles (carousels, landing pages), up
     to 100 MB. HTML and SVG files are refused, because they could run scripts
     on the site.
+- **Decided 2026-12-13:** the default.
 
 ### 5.3 To start now: long lead times
 

@@ -1,0 +1,133 @@
+{% extends "leadshub/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Leads" %} · LeadsHub{% endblock %}
+
+{% block content %}
+{% comment %}The office's pipeline (SRS §3.3). New leads appear without a reload
+(server push from leads.services). A table on laptops, cards on phones.{% endcomment %}
+<div dj-root dj-view="leads.views.LeadListView" class="space-y-5 sm:space-y-6">
+    <section>
+        <h1 class="text-2xl font-bold sm:text-3xl">{% translate "Leads" %}</h1>
+        <p class="mt-1 text-slate-500 dark:text-slate-400">{% if sees_all %}{% translate "Every lead your campaigns brought in. Assign them to your team and keep each one's stage up to date." %}{% else %}{% translate "The leads assigned to you. Keep each one's stage up to date." %}{% endif %}</p>
+        {% if arrived %}
+        <p role="status" class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{% blocktranslate count counter=arrived %}{{ counter }} new lead arrived while you were here.{% plural %}{{ counter }} new leads arrived while you were here.{% endblocktranslate %}</p>
+        {% endif %}
+    </section>
+
+    <section aria-label="{% translate 'Stages' %}" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {% for item in stages %}
+        <button type="button" dj-click="set_filter" data-field="stage" data-value="{% if item.value == stage %}{% else %}{{ item.value }}{% endif %}" aria-pressed="{% if item.value == stage %}true{% else %}false{% endif %}"
+                class="rounded-xl border px-3 py-2 text-start shadow-sm transition {% if item.value == stage %}border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-950{% else %}border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700{% endif %}">
+            <span class="block text-xs text-slate-500 dark:text-slate-400">{{ item.label }}</span>
+            <span class="block text-xl font-bold tabular-nums" dir="ltr">{{ item.count }}</span>
+        </button>
+        {% endfor %}
+    </section>
+
+    <section aria-label="{% translate 'Search and filters' %}" class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
+            <div class="relative col-span-2 sm:col-span-3 lg:min-w-56 lg:flex-1">
+                <label for="lead-search" class="sr-only">{% translate "Search leads" %}</label>
+                <svg class="pointer-events-none absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-400 dark:text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+                <input id="lead-search" type="search" name="q" value="{{ q }}" maxlength="100" autocomplete="off"
+                       placeholder="{% translate 'Search by name, phone, email or code' %}"
+                       dj-input="search" dj-debounce="300" class="filter-control w-full ps-9">
+            </div>
+            <label for="filter-source" class="sr-only">{% translate "Source" %}</label>
+            <select id="filter-source" name="source" class="filter-control" dj-change="set_filter" data-field="source">
+                <option value="">{% translate "All sources" %}</option>
+                {% for value, label in source_choices %}
+                <option value="{{ value }}"{% if value == source %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% if sees_all %}
+            <label for="filter-assignee" class="sr-only">{% translate "Assigned to" %}</label>
+            <select id="filter-assignee" name="assignee" class="filter-control" dj-change="set_filter" data-field="assignee">
+                <option value="">{% translate "Anyone" %}</option>
+                <option value="none"{% if assignee == 'none' %} selected{% endif %}>{% translate "Not assigned" %}</option>
+                {% for person in people %}
+                <option value="{{ person.pk }}"{% if assignee == person.pk|stringformat:"s" %} selected{% endif %}>{{ person.get_full_name|default:person.email }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+        </div>
+        {% if filtered %}
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+            <span>{% blocktranslate count counter=total %}{{ counter }} lead matches.{% plural %}{{ counter }} leads match.{% endblocktranslate %}</span>
+            <button type="button" dj-click="clear_filters" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "Clear search and filters" %}</button>
+        </p>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="leads-heading">
+        <h2 id="leads-heading" class="sr-only">{% translate "Lead list" %}</h2>
+        {% if leads %}
+        <div class="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:block dark:border-slate-800 dark:bg-slate-900">
+            <table class="w-full text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <tr>
+                        <th scope="col" class="px-4 py-3 text-start">{% translate "Lead" %}</th>
+                        <th scope="col" class="px-2.5 py-3 text-start">{% translate "Phone" %}</th>
+                        <th scope="col" class="px-2.5 py-3 text-start">{% translate "Campaign request" %}</th>
+                        <th scope="col" class="px-2.5 py-3 text-start">{% translate "Stage" %}</th>
+                        {% if sees_all %}<th scope="col" class="px-2.5 py-3 text-start">{% translate "Assigned to" %}</th>{% endif %}
+                        <th scope="col" class="px-4 py-3 text-end">{% translate "Received" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for lead in leads %}
+                    <tr data-key="row-{{ lead.pk }}" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td class="px-4 py-3">
+                            <a href="{% url 'lead' lead.pk %}" dj-navigate="{% url 'lead' lead.pk %}" class="block font-semibold text-slate-900 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-indigo-400" dir="auto">{{ lead.full_name|default:"—" }}</a>
+                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"><span dir="ltr">{{ lead.code }}</span> · {{ lead.get_source_display }}</p>
+                        </td>
+                        <td class="px-2.5 py-3"><span dir="ltr" class="tabular-nums">{{ lead.phone_number|default:"—" }}</span></td>
+                        <td class="px-2.5 py-3"><span dir="auto">{{ lead.request_label|default:"—" }}</span>{% if lead.request_code %}<span class="block text-xs text-slate-500 dark:text-slate-400" dir="ltr">{{ lead.request_code }}</span>{% endif %}</td>
+                        <td class="px-2.5 py-3">{% with stage=lead.stage label=lead.get_stage_display %}{% include "leads/_stage.html" %}{% endwith %}</td>
+                        {% if sees_all %}<td class="px-2.5 py-3">{% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.email }}{% else %}<span class="text-slate-400 dark:text-slate-500">{% translate "Not assigned" %}</span>{% endif %}</td>{% endif %}
+                        <td class="px-4 py-3 text-end text-slate-500 dark:text-slate-400"><span dir="ltr" class="tabular-nums">{{ lead.created_at|date:"Y-m-d H:i" }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <ul class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden">
+            {% for lead in leads %}
+            <li data-key="card-{{ lead.pk }}" class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <a href="{% url 'lead' lead.pk %}" dj-navigate="{% url 'lead' lead.pk %}" class="block truncate font-semibold text-slate-900 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-indigo-400" dir="auto">{{ lead.full_name|default:"—" }}</a>
+                        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"><span dir="ltr">{{ lead.code }}</span> · {{ lead.get_source_display }}</p>
+                    </div>
+                    {% with stage=lead.stage label=lead.get_stage_display %}{% include "leads/_stage.html" %}{% endwith %}
+                </div>
+                <p class="text-sm"><span dir="ltr" class="tabular-nums">{{ lead.phone_number|default:"—" }}</span></p>
+                <p class="truncate text-xs text-slate-500 dark:text-slate-400"><span dir="auto">{{ lead.request_label|default:"—" }}</span> · <span dir="ltr">{{ lead.created_at|date:"Y-m-d H:i" }}</span></p>
+                {% if sees_all %}<p class="text-xs text-slate-500 dark:text-slate-400">{% translate "Assigned to" %}: {% if lead.assigned_to %}{{ lead.assigned_to.get_full_name|default:lead.assigned_to.email }}{% else %}{% translate "Not assigned" %}{% endif %}</p>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+
+        {% if page_count > 1 %}
+        <nav aria-label="{% translate 'Pages' %}" class="mt-6 flex items-center justify-between gap-3">
+            {% if previous_query %}<a href="?{{ previous_query }}" dj-patch="?{{ previous_query }}" class="btn-secondary">{% translate "Previous" %}</a>{% else %}<span></span>{% endif %}
+            <span class="text-sm text-slate-500 dark:text-slate-400">{% blocktranslate with number=page count=page_count %}Page {{ number }} of {{ count }}{% endblocktranslate %}</span>
+            {% if next_query %}<a href="?{{ next_query }}" dj-patch="?{{ next_query }}" class="btn-secondary">{% translate "Next" %}</a>{% else %}<span></span>{% endif %}
+        </nav>
+        {% endif %}
+        {% elif filtered %}
+        <div class="card text-center">
+            <p class="text-slate-500 dark:text-slate-400">{% translate "No leads match this search and these filters." %}</p>
+            <button type="button" dj-click="clear_filters" class="mt-3 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">{% translate "Clear search and filters" %}</button>
+        </div>
+        {% else %}
+        <div class="card text-center">
+            <p class="font-medium">{% translate "No leads yet." %}</p>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% if sees_all %}{% translate "Leads appear here as soon as a live campaign brings them in." %}{% else %}{% translate "Leads appear here when your office owner assigns them to you." %}{% endif %}</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

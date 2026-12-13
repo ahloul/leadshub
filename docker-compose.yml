@@ -78,11 +78,13 @@ services:
       - .:/app
     # Restart on Python, template and compiled-translation changes. Migrations
     # aren't run here: `make docker-up` and `make docker-migrate` run them.
+    # Every app folder must be listed, like `make dev`'s RELOAD_DIRS
+    # (leadshub.tests.ReloadFoldersTests checks both).
     command: >-
       uvicorn leadshub.asgi:application --host 0.0.0.0 --port 8000
       --reload
       --reload-dir accounts --reload-dir catalog --reload-dir creatives
-      --reload-dir campaigns --reload-dir reviews
+      --reload-dir campaigns --reload-dir reviews --reload-dir leads --reload-dir adops
       --reload-dir leadshub --reload-dir templates --reload-dir locale
       --reload-include "*.html" --reload-include "*.mo"
     ports:

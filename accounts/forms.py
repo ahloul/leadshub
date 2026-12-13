@@ -85,7 +85,7 @@ class NewOfficeForm(forms.ModelForm):
 
     class Meta:
         model = BrokerOffice
-        fields = ["company_name"]
+        fields = ["company_name", "developer"]
 
     def clean_owner_email(self):
         return clean_sign_in_email(self.cleaned_data["owner_email"])

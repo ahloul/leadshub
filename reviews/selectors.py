@@ -7,6 +7,8 @@ from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 
 from accounts import selectors as account_selectors
+from adops import selectors as adops_selectors
+from campaigns import selectors as campaign_selectors
 
 from .models import NEAR_BREACH, Brief, ReviewTask, TaskStatus
 
@@ -26,7 +28,7 @@ class Show:
 def _with_campaign(tasks):
     return tasks.select_related(
         "campaign__office", "campaign__project", "campaign__developer", "campaign__area",
-        "campaign__unit_type", "assigned_to",
+        "campaign__unit_type", "assigned_to", "pool", "relaunch_from",
     )
 
 
@@ -97,7 +99,9 @@ def task(task_id):
         ReviewTask.objects.select_related(
             "campaign__office", "campaign__project__developer", "campaign__project__area",
             "campaign__developer", "campaign__area", "campaign__unit_type", "campaign__audience",
-            "campaign__connected_account", "assigned_to", "decided_by", "deployed_by",
+            "campaign__connected_account", "campaign__platform_campaign__created_by",
+            "campaign__platform_campaign__pool", "campaign__platform_campaign__ad_account",
+            "assigned_to", "decided_by", "deployed_by", "pool", "relaunch_from",
         )
         .filter(pk=task_id)
         .first()
@@ -121,3 +125,28 @@ def brief_of(task):
 def reviewers():
     """Who a task can be assigned to: active internal staff who may decide tasks."""
     return account_selectors.staff_with(REVIEW)
+
+
+def matching_pools(campaign):
+    """Active pools the request may join on its campaign (FR-7.1), through the campaigns app."""
+    return campaign_selectors.matching_pools(campaign)
+
+
+def pool_choices(campaign):
+    """The pools the task page offers, with their member counts."""
+    return campaign_selectors.pool_choices(campaign)
+
+
+def account_choices(channel):
+    """The healthy ad accounts the task page offers, least loaded first (FR-6.11), through adops."""
+    return adops_selectors.account_choices(channel)
+
+
+def account_spread():
+    """Whether the Meta accounts meet FR-6.11's minimum, for the queue's warning."""
+    return adops_selectors.spread()
+
+
+def pool_members(pool_id):
+    """A pool's campaigns, for a pool's relaunch task."""
+    return campaign_selectors.pool_members(pool_id)

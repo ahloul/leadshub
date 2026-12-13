@@ -1,0 +1,16 @@
+{% load i18n %}{% comment %}The platform's healthy ad accounts, least loaded first; the first is suggested
+(FR-6.11, ROADMAP M9). Context: accounts, chosen_account, field_errors.{% endcomment %}
+<div class="field">
+    <label for="ad_account" class="field-label">{% translate "Ad account" %}</label>
+    {% if accounts %}
+    <select id="ad_account" name="ad_account" class="input">
+        {% for item in accounts %}
+        <option value="{{ item.pk }}"{% if chosen_account == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.code }} · {{ item.external_id }}{% if item.business_manager %} · {{ item.business_manager }}{% endif %} · {% blocktranslate count counter=item.load %}{{ counter }} running{% plural %}{{ counter }} running{% endblocktranslate %}{% if item.suggested %} · {% translate "suggested" %}{% endif %}</option>
+        {% endfor %}
+    </select>
+    <p class="field-help">{% translate "Healthy accounts only, least busy first. Spreading campaigns keeps one disabled account from stopping many." %}</p>
+    {% else %}
+    <p class="field-error">{% translate "No healthy ad account for this channel. Ask the lead to add one in the admin (Ad accounts)." %}</p>
+    {% endif %}
+    {% if field_errors.ad_account %}<p class="field-error">{{ field_errors.ad_account }}</p>{% endif %}
+</div>

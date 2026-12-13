@@ -31,6 +31,14 @@ SCHEDULES = {
         "schedule_type": "I",
         "minutes": 1,
     },
+    # FR-6.12, ROADMAP Q24: ask the networks whether an ad account was
+    # disabled. Changes nothing until the integration fills in
+    # AdPlatformClient.account_health.
+    "ad account health": {
+        "func": "adops.services.check_health",
+        "schedule_type": "I",
+        "minutes": 15,
+    },
 }
 
 

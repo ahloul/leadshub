@@ -6,7 +6,7 @@ from django.utils import translation
 from creatives.test_utils import TemporaryUploadsMixin
 
 from .models import Membership, RoleProfile, User
-from .roles import INTERNAL_ROLES, Role, role_errors, role_permissions, sync_role_groups
+from .roles import CAPABILITIES, INTERNAL_ROLES, Role, role_errors, role_permissions, sync_role_groups
 from .tenancy import resolve_office
 from .test_utils import make_office, make_user
 
@@ -55,8 +55,23 @@ class RoleMatrixTests(TestCase):
             "accounts.work_leads": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER},
             "accounts.view_project_metrics": {
                 Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER,
-                Role.FINANCE_MANAGER, Role.DEVELOPER_VIEW,
+                Role.FINANCE_MANAGER, Role.DEVELOPER,
             },
+            # Added during build: ROADMAP Q14 (the owner assigns leads) and Q15
+            # (media buyers upload organic batches, SRS §2.1).
+            "accounts.assign_leads": {Role.BROKER_OWNER},
+            "accounts.upload_lead_batches": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
+            # Pools and routing in the admin (FR-7.1, FR-7.6, FR-7.9).
+            "campaigns.view_campaignpool": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
+            "campaigns.change_campaignpool": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "leads.view_inboundlead": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "leads.view_routingdrawlog": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            # The platform's ad accounts (FR-6.10 to FR-6.12, ROADMAP M9).
+            "adops.view_adaccount": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
+            "adops.change_adaccount": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "adops.add_businessmanager": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "adops.view_healthchange": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "campaigns.view_relaunch": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
         }
         for perm, roles in allowed.items():
             for role in Role:
@@ -64,7 +79,7 @@ class RoleMatrixTests(TestCase):
                     self.assertEqual(perm in self.perms(role), role in roles)
 
     def test_internal_financials_never_reach_client_roles(self):
-        for role in (Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER, Role.DEVELOPER_VIEW):
+        for role in (Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER, Role.DEVELOPER):
             user = make_user(f"u-{role.name}", role)
             self.assertFalse(user.has_perm("accounts.view_internal_financials"))
 
@@ -130,15 +145,14 @@ class RoleMatrixTests(TestCase):
 
 
 class AudienceTests(TestCase):
-    """Internal, broker and developer users each have their own entry capability."""
+    """Internal and broker users each have their own entry capability (ROADMAP Q31: no developer audience)."""
 
     ENTRY = {
         "accounts.access_back_office": {
             Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER,
             Role.CONTENT_MANAGER, Role.FINANCE_MANAGER,
         },
-        "accounts.access_client_portal": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER},
-        "accounts.access_developer_view": {Role.DEVELOPER_VIEW},
+        "accounts.access_client_portal": {Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER, Role.DEVELOPER},
     }
 
     def test_every_role_opens_exactly_one_audience(self):
@@ -156,16 +170,16 @@ class AudienceTests(TestCase):
 
     def test_mixed_audiences_are_refused(self):
         self.assertTrue(role_errors([Role.MEDIA_BUYER, Role.BROKER_OWNER]))
-        self.assertTrue(role_errors([Role.FINANCE_MANAGER, Role.DEVELOPER_VIEW], developer=object()))
+        self.assertTrue(role_errors([Role.FINANCE_MANAGER, Role.DEVELOPER]))
         # Several roles from one audience are fine.
         self.assertEqual(role_errors([Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER]), [])
         self.assertEqual(role_errors([Role.MEDIA_BUYER, Role.MEDIA_BUYING_LEAD]), [])
         self.assertEqual(role_errors([]), [])
 
-    def test_developer_view_needs_its_developer(self):
-        self.assertTrue(role_errors([Role.DEVELOPER_VIEW]))
-        self.assertEqual(role_errors([Role.DEVELOPER_VIEW], developer=object()), [])
-        self.assertTrue(role_errors([Role.MEDIA_BUYER], developer=object()))
+    def test_developer_is_a_broker_role(self):
+        """ROADMAP Q31: a developer's office owner holds Broker Owner and Developer."""
+        self.assertEqual(role_errors([Role.BROKER_OWNER, Role.DEVELOPER]), [])
+        self.assertNotIn("accounts.access_developer_view", {f"accounts.{c}" for c, _l in CAPABILITIES})
 
 
 class TeamLeaderTests(TestCase):
@@ -560,6 +574,10 @@ class SeedDemoCommandTests(TemporaryUploadsMixin, TestCase):
             with self.subTest(campaign=campaign.code):
                 self.assertEqual(campaign.missing_steps(), [])
         self.assertTrue(campaigns.get(status=Status.NEEDS_CHANGES).change_reasons)
+        # ROADMAP Q30: each request that went Live has the campaign a buyer created.
+        launched = campaigns.filter(status__in=[Status.LIVE, Status.PAUSED_LOW_BALANCE, Status.ENDED])
+        self.assertEqual(launched.filter(platform_campaign__isnull=False).count(), launched.count())
+        self.assertFalse(campaigns.filter(status=Status.AI_BUILDING, platform_campaign__isnull=False).exists())
 
 
 class AdminLookTests(TestCase):
@@ -824,6 +842,10 @@ class InvitationTests(TestCase):
         _form_page, response = self.accept(_link_path(message), password="12345678")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'class="mt-1 text-sm text-red-600 dark:text-red-400"')
+        # Django's own messages, not djust 1.3's generic "Enter a valid value."
+        self.assertContains(response, "This password is too common.")
+        self.assertContains(response, "This password is entirely numeric.")
+        self.assertNotContains(response, "Enter a valid value.")
         self.assertFalse(_fresh_user(hana).has_usable_password())
 
     def test_arabic_invitation(self):
@@ -1245,3 +1267,33 @@ class BrokerRegistrationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         office.refresh_from_db()
         self.assertEqual((office.company_name, office.status), ("Delta Brokers Group", OfficeStatus.PENDING))
+
+
+class RetireDeveloperViewMigrationTests(TestCase):
+    """ROADMAP Q31: accounts 0011 removes what the old developer audience left behind."""
+
+    def test_old_roles_and_permission_are_removed(self):
+        import importlib
+
+        from django.apps import apps
+        from django.contrib.contenttypes.models import ContentType
+
+        from .models import RoleProfile
+
+        migration = importlib.import_module("accounts.migrations.0011_retire_developer_view")
+        content_type = ContentType.objects.get(app_label="accounts", model="capability")
+        Permission.objects.create(
+            content_type=content_type, codename="access_developer_view", name="Open the developer view"
+        )
+        old = Group.objects.create(name="Developer View")
+        custom = Group.objects.create(name="Developer auditor")
+        RoleProfile.objects.create(group=custom, name_en="Developer auditor", name_ar="مدقق", audience="developer")
+        viewer = make_user("viewer")
+        viewer.groups.add(old, custom)
+
+        migration.retire(apps, None)
+
+        self.assertFalse(Group.objects.filter(name__in=["Developer View", "Developer auditor"]).exists())
+        self.assertFalse(Permission.objects.filter(codename="access_developer_view").exists())
+        self.assertTrue(type(viewer).objects.filter(pk=viewer.pk).exists())  # the account stays
+        self.assertTrue(Group.objects.filter(name=Role.DEVELOPER).exists())

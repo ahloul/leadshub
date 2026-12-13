@@ -12,8 +12,9 @@ from djust.frameworks import TailwindAdapter
 class PageLanguageMixin:
     """Render live updates and run event handlers in the page's language (/en/ or /ar/).
 
-    Workaround for a djust 1.2.8 gap: Django's LocaleMiddleware only runs for
-    HTTP requests, so work done over the WebSocket used the default language.
+    Workaround for a djust gap, found in 1.2.8 and still in 1.3.6 (its
+    WebSocket consumer never activates a language): Django's LocaleMiddleware
+    only runs for HTTP requests, so work done over the WebSocket used the default language.
     An Arabic page switched back to English after the live mount, and text made
     by event handlers (form errors, messages, emails) came out in English.
     Covered by ``leadshub.tests.PageLanguageMixinTests``.
@@ -90,7 +91,8 @@ def _url_kwargs(request):
 def _with_url_kwargs(mount):
     """Give ``mount`` the page URL's parameters that djust left out.
 
-    Workaround for a djust 1.2.8 gap: for the WebSocket mount it resolves the
+    Workaround for a djust gap, found in 1.2.8 and still in 1.3.6 (checked by
+    switching this off: the Arabic socket test fails). For the WebSocket mount it resolves the
     page URL in the default language, so on an /ar/ page the language prefix
     doesn't match, the error is swallowed and mount() gets no URL parameters.
     /ar/portal/campaigns/5/target/ mounted without its campaign. Parameters
@@ -112,13 +114,14 @@ def _login_url_in_page_language(view):
 
     djust sends a person whose session ended a ``navigate`` frame to
     ``login_url``, falling back to ``settings.LOGIN_URL``. That setting is
-    ``reverse_lazy("login")``, which djust 1.2.8 can't put in a frame: the
+    ``reverse_lazy("login")``, which djust 1.2.8 couldn't put in a frame: the
     live mount failed with a server error. With this, the frame is sent and
     names the page's own language.
 
-    djust 1.2.8's WebSocket client doesn't act on ``navigate`` frames yet, so
-    the browser shows "reconnecting" until the person reloads (ROADMAP M1,
-    known issues). Covered by ``TeamPageOverTheSocketTests``.
+    djust 1.2.8's WebSocket client didn't act on ``navigate`` frames, so
+    the browser showed "reconnecting" until the person reloaded (ROADMAP M1,
+    known issues; not rechecked in a browser on 1.3.6). Covered by
+    ``TeamPageOverTheSocketTests``.
     """
     language = getattr(view, "_page_language", None)
     request = getattr(view, "request", None)
@@ -156,35 +159,15 @@ def _in_page_language(handler):
 class LiveFormAdapter(TailwindAdapter):
     """How ``{% live_form %}`` draws fields: the project's classes, for RTL and dark mode.
 
-    The field, label and error classes come from ``LIVEVIEW_CONFIG["leadshub"]``
-    (component classes in static/css/input.css). djust 1.2.8 hard-codes the
-    required-field marker and the help-text classes in its adapters, without
-    dark-mode colours, so this subclass sets those two. Registered as the
-    "leadshub" framework in ``leadshub.apps``.
+    The field, label, help and error classes come from
+    ``LIVEVIEW_CONFIG["leadshub"]`` (component classes in static/css/input.css).
+    djust 1.3 reads them from the section named by ``framework_name``, which
+    ``TailwindAdapter`` sets to "tailwind", so this names its own. The
+    required-field marker is still hard-coded in djust's adapters, without a
+    dark-mode colour, so it is set here. Registered as the "leadshub"
+    framework in ``leadshub.apps``.
     """
 
+    framework_name = "leadshub"
     required_marker = ' <span class="field-required" aria-hidden="true">*</span>'
     help_text_class = "field-help"
-
-    def _render_select(self, field, field_name, value, has_errors, attrs):
-        """A select with one blank choice, not two.
-
-        djust 1.2.8 adds a "---------" option to every optional select, and a
-        Django ``ModelChoiceField`` already starts its choices with its own
-        ``empty_label``, so model selects showed two blank options. When the
-        field's choices already begin with a blank, that one is kept (it can
-        carry a label such as "Every kind of unit").
-        """
-        from django.utils.html import escape
-
-        choices = list(field.choices)
-        if field.required or (choices and str(choices[0][0]) == ""):
-            options = ""
-        else:
-            options = '<option value="">---------</option>'
-        for choice_value, choice_label in choices:
-            selected = " selected" if str(value) == str(choice_value) else ""
-            options += (
-                f'<option value="{escape(str(choice_value))}"{selected}>{escape(str(choice_label))}</option>'
-            )
-        return self._build_tag("select", attrs, options)

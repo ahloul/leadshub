@@ -2,8 +2,9 @@
 
 Subclass ``AdPlatformClient`` once per network (``MetaClient``,
 ``GoogleClient``) and name the class in ``settings.AD_PLATFORM_CLIENTS``.
-Each method gets LeadsHub's own objects; the client keeps the network's ids
-in ``external_id`` and anything else it needs in ``Campaign.platform_data``.
+Each method gets LeadsHub's own objects. The broker's ``Campaign`` is a
+request (ROADMAP Q30); the campaign created on the network is recorded as a
+``PlatformCampaign``, whose ``external_id`` is the routing key.
 
 Rules for implementations:
 
@@ -45,12 +46,21 @@ class AdPlatformClient:
     # A campaign's life on the network (called by the review queue and jobs,
     # ROADMAP M4 and M6)
 
-    def launch(self, campaign):
+    def launch(self, campaign, *, ad_account):
         """Create the campaign on the network, after review approves it.
 
-        Return the network's campaign id; the caller stores it in
-        ``campaign.external_id`` and calls ``campaign.go_live()``. An empty
-        string means it was set up by hand.
+        Run it on ``ad_account`` (an ``adops.AdAccount``: use its
+        ``external_id``), the healthy account the media buyer chose; the
+        task page suggests one by the spreading rule (FR-6.11). Spend at most
+        ``campaign.platform_budget_usd`` (the broker's budget ÷ 1.16,
+        ROADMAP Q2). Return the routing id (the Meta ad set id or the Google
+        Ads campaign id); the caller records it with
+        ``campaigns.services.record_platform_campaign``, which makes the
+        request Live. An empty string means it was set up by hand.
+
+        A relaunch after an account was disabled (FR-6.12) is the same call
+        with the new account; the caller records it with
+        ``campaigns.services.relaunch``.
         """
         return ""
 
@@ -62,3 +72,33 @@ class AdPlatformClient:
 
     def end(self, campaign):
         """Stop for good (the schedule is complete)."""
+
+    # The platform's ad accounts (ROADMAP M9; called by adops.services.check_health)
+
+    def account_health(self, account):
+        """Whether the network still lets ``account`` (an ``adops.AdAccount``) run ads.
+
+        Return ``"healthy"`` or ``"disabled"``, or None when this client can't
+        tell. A scheduled job asks every few minutes about each healthy
+        account; ``"disabled"`` halts its campaigns and opens their relaunch
+        tasks, as when staff mark it in the admin (FR-6.12). Meta: the ad
+        account's ``account_status`` (1 is active; 2, disabled, and the other
+        closed states mean disabled). Raise ``IntegrationError`` when the
+        network fails; the account is then left as it is.
+        """
+        return None
+
+    # Leads (ROADMAP M7; called by leads.services.process)
+
+    def fetch_lead(self, lead_id):
+        """The network's details for one lead, as the network returns them.
+
+        Meta: the JSON of ``GET /{leadgen_id}`` (SRS §6.1), with ``adset_id``
+        and ``field_data``; ``leads.parsers.meta_details`` reads it. Google
+        sends everything in its webhook, so it is never asked. Raise
+        ``IntegrationError`` when the network fails: the lead stays stored
+        and the task is tried again.
+        """
+        raise IntegrationError(
+            "Fetching leads from %s is not connected yet (settings.AD_PLATFORM_CLIENTS)." % self.channel
+        )

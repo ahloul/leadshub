@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from accounts.models import BrokerOffice, Membership, OfficeRegistration, OfficeStatus, User
 from accounts.roles import Role
+from adops.demo import seed_ad_accounts
 from campaigns.demo import seed_campaigns
 from campaigns.models import Campaign
 from catalog.demo import seed_catalog
@@ -75,8 +76,18 @@ class Command(BaseCommand):
             )
 
         projects = seed_catalog()
+        # A developer's own office (ROADMAP Q31): it runs campaigns like any
+        # broker and also sees its projects' figures (/portal/projects/).
+        developer_office, _ = BrokerOffice.objects.get_or_create(
+            company_name="Orascom Sales",
+            defaults={"developer": projects["o_west"].developer, "wallet_balance_egp": 100000},
+        )
+        developer = self.demo_user("developer", "Yasmin", "Farouk", [Role.BROKER_OWNER, Role.DEVELOPER])
+        Membership.objects.get_or_create(user=developer, defaults={"office": developer_office})
         seed_library(projects)
         seed_campaigns(office, brokers["demo"], projects)
+        # The platform's ad accounts (ROADMAP M9): 14 Meta accounts across 3 Business Managers.
+        seed_ad_accounts()
         # The review queue (ROADMAP M4): the tasks behind each campaign's status.
         seed_reviews(Campaign.objects.filter(office=office), staff["buyer"])
 
@@ -85,6 +96,7 @@ class Command(BaseCommand):
                 "Demo ready. Password for every demo login: "
                 f"{DEMO_PASSWORD}\n"
                 "  brokers:  demo (owner), sara (team member)\n"
+                "  developer office: developer (owner, sees its projects)\n"
                 "  sign-up waiting for review: applicant\n"
                 "  internal: platform, lead, buyer, content, finance"
             )

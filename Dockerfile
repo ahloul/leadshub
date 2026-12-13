@@ -11,6 +11,7 @@ COPY leadshub/templates ./leadshub/templates
 COPY accounts/templates ./accounts/templates
 COPY campaigns/templates ./campaigns/templates
 COPY reviews/templates ./reviews/templates
+COPY leads/templates ./leads/templates
 COPY templates ./templates
 RUN npm run css
 

@@ -19,15 +19,25 @@ from accounts.views import (
 )
 
 from campaigns import views as campaign_views
+from leads import views as lead_views
+from leads import webhooks as lead_webhooks
 from reviews import views as review_views
 
 from .files import PrivateFileView
-from .views import BackOfficeView, DashboardView, DeveloperHomeView, LibraryView, TeamView
+from .views import BackOfficeView, DashboardView, LibraryView, ProjectFiguresView, ProjectsView, TeamView
 
 urlpatterns = [
     path("i18n/", include("django.conf.urls.i18n")),
     # Private uploads; the app that owns each file decides who may open it.
     path("files/<path:name>", PrivateFileView.as_view(), name="private_file"),
+    # The networks' lead webhooks (SRS §6.1). Public: each checks the
+    # network's own secret (leads.webhooks), and has no language prefix.
+    path("api/v1/webhooks/meta/leadgen", lead_webhooks.MetaLeadgenWebhook.as_view(), name="meta_leadgen_webhook"),
+    path(
+        "api/v1/webhooks/google/leadform",
+        lead_webhooks.GoogleLeadFormWebhook.as_view(),
+        name="google_leadform_webhook",
+    ),
 ]
 
 urlpatterns += i18n_patterns(
@@ -49,14 +59,19 @@ urlpatterns += i18n_patterns(
          name="campaign_audience"),
     path("portal/campaigns/<int:pk>/budget/", campaign_views.BudgetStepView.as_view(), name="campaign_budget"),
     # The office's own Instagram, Facebook and Google accounts (FR-4.4).
+    path("portal/leads/", lead_views.LeadListView.as_view(), name="leads"),
+    path("portal/leads/<int:pk>/", lead_views.LeadDetailView.as_view(), name="lead"),
     path("portal/pages/", campaign_views.ConnectedAccountsView.as_view(), name="connected_accounts"),
+    # A developer's own office: its projects' figures (ROADMAP Q31).
+    path("portal/projects/", ProjectsView.as_view(), name="projects"),
     path("back-office/", BackOfficeView.as_view(), name="back_office"),
     # The review queue for media buyers and their lead (reviews/views.py, ROADMAP M4).
     path("back-office/queue/", review_views.ReviewQueueView.as_view(), name="review_queue"),
     path("back-office/queue/<int:pk>/", review_views.ReviewTaskView.as_view(), name="review_task"),
     path("back-office/queue/<int:pk>/brief.json", review_views.BriefDownloadView.as_view(),
          name="review_brief"),
-    path("developer/", DeveloperHomeView.as_view(), name="developer_home"),
+    path("back-office/leads/upload/", lead_views.LeadUploadView.as_view(), name="lead_upload"),
+    path("back-office/projects/", ProjectFiguresView.as_view(), name="project_figures"),
     path("login/", LoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     # Public, protected by the token in the link (accounts.services.send_invitation).

@@ -166,10 +166,6 @@ class FileAccessTests(TemporaryUploadsMixin, TestCase):
         self.assertEqual(self.open_as(make_user("content", Role.CONTENT_MANAGER)).status_code, 200)
 
     def test_other_audiences_are_refused(self):
-        from catalog.models import Developer
-
-        viewer = make_user("dev", Role.DEVELOPER_VIEW, developer=Developer.objects.create(name_en="X"))
-        self.assertEqual(self.open_as(viewer).status_code, 404)
         self.assertEqual(self.open_as(make_user("finance", Role.FINANCE_MANAGER)).status_code, 404)
 
     def test_media_buyers_open_any_asset(self):

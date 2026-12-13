@@ -53,14 +53,14 @@ class RoleCheckedUserChangeForm(UserChangeForm):
         required=False,
         widget=UnfoldAdminCheckboxSelectMultipleWidget,
         label=_("roles"),
-        help_text=_("A user can have several roles, all internal, all broker, or all developer."),
+        help_text=_("A user can have several roles, all internal or all broker."),
     )
 
     def clean(self):
         cleaned = super().clean()
         groups = cleaned.get("groups")
         if groups is not None:
-            errors = role_errors(list(groups), developer=cleaned.get("developer"))
+            errors = role_errors(list(groups))
             if errors:
                 raise ValidationError(errors)
         return cleaned
@@ -78,14 +78,13 @@ class UserAdmin(DjangoUserAdmin, ModelAdmin):
         (_("Personal info"), {"fields": ("first_name", "last_name", "email")}),
         (
             _("Roles and permissions"),
-            {"fields": ("is_active", "groups", "developer", "is_superuser", "user_permissions")},
+            {"fields": ("is_active", "groups", "is_superuser", "user_permissions")},
         ),
         (_("Important dates"), {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = DjangoUserAdmin.add_fieldsets + ((None, {"fields": ["email"]}),)
     list_display = ["username", "email", "first_name", "last_name", "role_names", "is_active"]
     list_filter = ["groups__role_profile__audience", "groups", "is_active"]
-    autocomplete_fields = ["developer"]
     inlines = [MembershipInline]
     actions = ["send_new_invitation"]
 
@@ -161,7 +160,7 @@ class RoleForm(forms.ModelForm):
         field.label_from_instance = self._permission_label
         field.help_text = _(
             "Internal roles may use any of these. Broker roles: create and run campaigns, "
-            "wallet, leads, team. Developer roles: aggregate project metrics."
+            "wallet, leads, team, and a developer office's project figures."
         )
         if self.instance.pk:
             entries = set(AUDIENCE_ENTRY.values())
@@ -326,9 +325,12 @@ class BrokerOfficeAdmin(ModelAdmin):
     only that way.
     """
 
-    list_display = ["company_name", "status", "email_confirmed", "spend_tier", "created_at"]
-    list_filter = ["status", "spend_tier"]
+    list_display = ["company_name", "status", "developer", "email_confirmed", "spend_tier", "created_at"]
+    list_filter = ["status", "spend_tier", ("developer", admin.EmptyFieldListFilter)]
+    list_select_related = ["developer"]
     search_fields = ["company_name", "registration__applicant__email"]
+    # ROADMAP Q31: a developer's own office; its owners get the Developer role.
+    autocomplete_fields = ["developer"]
     readonly_fields = [
         "status",
         "wallet_balance_egp",
@@ -399,7 +401,7 @@ class BrokerOfficeAdmin(ModelAdmin):
                 level=messages.WARNING,
             )
     add_fieldsets = (
-        (None, {"fields": ["company_name"]}),
+        (None, {"fields": ["company_name", "developer"]}),
         (_("Owner"), {"fields": ["owner_first_name", "owner_last_name", "owner_email"]}),
     )
 
@@ -423,7 +425,11 @@ class BrokerOfficeAdmin(ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if change:
-            return super().save_model(request, obj, form, change)
+            super().save_model(request, obj, form, change)
+            if "developer" in form.changed_data:
+                # Gives or takes the owners' Developer role (ROADMAP Q31).
+                services.link_developer(actor=request.user, office=obj, developer_id=obj.developer_id)
+            return
         data = form.cleaned_data
         services.open_office(
             office=obj,

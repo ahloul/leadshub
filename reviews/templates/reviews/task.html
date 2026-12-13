@@ -6,7 +6,8 @@
 {% block content %}
 {% comment %}One review task (SRS §4.1): everything the broker chose, with the internal
 targeting, then assign, take, approve or ask for changes; once approved, the brief
-and "Mark deployed" (ROADMAP Q12).{% endcomment %}
+and "Create campaign", which records the campaign made on the network
+(ROADMAP Q12, Q30).{% endcomment %}
 <div dj-root dj-view="reviews.views.ReviewTaskView" class="space-y-6">
     <section class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
@@ -22,7 +23,7 @@ and "Mark deployed" (ROADMAP Q12).{% endcomment %}
             <span class="sr-only">{% translate "left before the 4-hour limit" %}</span>
         </span>
         {% else %}
-        <span class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1 text-sm font-semibold {% if rejected %}bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300{% elif task.awaiting_deployment %}bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300{% else %}bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300{% endif %}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{% if task.awaiting_deployment %}{% translate "Approved, waiting for launch" %}{% elif task.deployed_at %}{% translate "Deployed" %}{% else %}{{ task.get_status_display }}{% endif %}</span>
+        <span class="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-3 py-1 text-sm font-semibold {% if rejected %}bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300{% elif task.awaiting_deployment %}bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300{% else %}bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300{% endif %}"><span class="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true"></span>{% if task.awaiting_deployment %}{% translate "Approved, waiting for its campaign" %}{% elif task.is_relaunch %}{{ task.get_status_display }}{% elif task.deployed_at %}{% translate "Campaign created" %}{% else %}{{ task.get_status_display }}{% endif %}</span>
         {% endif %}
     </section>
 
@@ -31,6 +32,21 @@ and "Mark deployed" (ROADMAP Q12).{% endcomment %}
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
+            {% if task.is_relaunch %}
+            <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                <p class="font-semibold">{% translate "Its ad account was disabled" %}{% if task.relaunch_from %}: <span dir="ltr">{{ task.relaunch_from.code }} · {{ task.relaunch_from.external_id }}</span>{% endif %}</p>
+                <p class="mt-1">{% translate "The campaign is halted and its leads wait in staging. Recreate it on a healthy account from the brief below. There is nothing to approve." %}</p>
+                {% if task.pool %}
+                <p class="mt-3 font-medium">{% blocktranslate with code=task.pool.code %}The whole pool {{ code }} moves to the new ad set:{% endblocktranslate %}</p>
+                <ul class="mt-1 list-disc space-y-0.5 ps-5">
+                    {% for member in pool_members %}
+                    <li data-key="member-{{ member.pk }}"><span dir="ltr">{{ member.request.code }}</span> · <span dir="auto">{{ member.request.office.company_name }}</span> · {{ member.request.get_status_display }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+            {% endif %}
+
             {% if is_resent and earlier %}
             <div class="tip">
                 <svg class="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>
@@ -52,7 +68,8 @@ and "Mark deployed" (ROADMAP Q12).{% endcomment %}
                         <dd class="mt-0.5 font-medium">{{ campaign.get_destination_display }}{% if account %} · <span dir="ltr">{{ account.handle }}</span> <span class="ms-1 rounded-full px-2 py-0.5 text-xs font-semibold {% if account.status == 'verified' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300{% else %}bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300{% endif %}">{{ account.get_status_display }}</span>{% endif %}</dd>
                     </div>
                     <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Optimization goal" %}</dt><dd class="mt-0.5 font-medium">{{ campaign.get_goal_display }}</dd></div>
-                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Budget" %}</dt><dd class="mt-0.5 font-medium"><span dir="ltr">{{ campaign.budget_text }}</span> {% if campaign.budget_kind == 'daily' %}{% translate "a day" %}{% else %}{% translate "in total" %}{% endif %}</dd></div>
+                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Broker's budget (media cost)" %}</dt><dd class="mt-0.5 font-medium"><span dir="ltr">{{ campaign.budget_text }}</span> {% if campaign.budget_kind == 'daily' %}{% translate "a day" %}{% else %}{% translate "in total" %}{% endif %}</dd></div>
+                    <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Ad spend cap on the network" %}</dt><dd class="mt-0.5 font-medium"><span dir="ltr">{{ platform_budget|default:"—" }}</span> {% if campaign.budget_kind == 'daily' %}{% translate "a day" %}{% else %}{% translate "in total" %}{% endif %}<span class="block text-xs font-normal text-slate-500 dark:text-slate-400">{% translate "The budget ÷ 1.16. Internal: never tell the broker." %}</span></dd></div>
                     <div><dt class="text-slate-500 dark:text-slate-400">{% translate "Start date" %}</dt><dd class="mt-0.5 font-medium" dir="ltr">{{ campaign.starts_on|date:"Y-m-d" }}</dd></div>
                     <div><dt class="text-slate-500 dark:text-slate-400">{% translate "End date" %}</dt><dd class="mt-0.5 font-medium">{% if campaign.ends_on %}<span dir="ltr">{{ campaign.ends_on|date:"Y-m-d" }}</span>{% else %}{% translate "until stopped" %}{% endif %}</dd></div>
                     <div class="sm:col-span-2">
@@ -182,27 +199,74 @@ and "Mark deployed" (ROADMAP Q12).{% endcomment %}
                 {% endif %}
 
                 {% if can_deploy %}
-                <form dj-submit="mark_deployed" class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-                    <p class="text-sm text-slate-600 dark:text-slate-300">{% translate "Launch the campaign from the brief, then record what the network gave. The broker sees it Live." %}</p>
+                <form dj-submit="create_campaign" class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <p class="text-sm text-slate-600 dark:text-slate-300">{% blocktranslate with cap=platform_budget %}Create the campaign on the network from the brief, with an ad spend cap of {{ cap }}, then record it here. The broker's request goes Live.{% endblocktranslate %}</p>
+                    {% if poolable %}
+                    <fieldset class="field">
+                        <legend class="field-label">{% translate "Pool" %}</legend>
+                        <p class="field-help">{% translate "A dark-page request with the same project, audience and creative shares a pool's ad set. Its leads are shared out by daily budget." %}</p>
+                        <div class="mt-2 space-y-2">
+                            {% for item in pools %}
+                            <label data-key="pool-{{ item.pk }}" class="flex items-start gap-2 rounded-md border border-slate-200 p-2 text-sm dark:border-slate-700">
+                                <input type="radio" name="pool" value="{{ item.pk }}" class="mt-1"{% if pool == item.pk|stringformat:"s" %} checked{% endif %}>
+                                <span><span class="font-medium" dir="ltr">{{ item.code }}</span> · {% translate "ad set" %} <span dir="ltr">{{ item.external_id }}</span><span class="block text-xs text-slate-500 dark:text-slate-400">{% blocktranslate count counter=item.member_count %}{{ counter }} campaign{% plural %}{{ counter }} campaigns{% endblocktranslate %}</span></span>
+                            </label>
+                            {% endfor %}
+                            <label class="flex items-start gap-2 rounded-md border border-slate-200 p-2 text-sm dark:border-slate-700">
+                                <input type="radio" name="pool" value="" class="mt-1"{% if not pool %} checked{% endif %}>
+                                <span>{% translate "Open a new pool on a new ad set (enter it below)" %}</span>
+                            </label>
+                        </div>
+                        {% if field_errors.pool %}<p class="field-error">{{ field_errors.pool }}</p>{% endif %}
+                    </fieldset>
+                    {% endif %}
                     <div class="field">
-                        <label for="network_id" class="field-label">{% if is_meta %}{% translate "Meta ad set ID" %}{% else %}{% translate "Google Ads campaign ID" %}{% endif %}</label>
-                        <input id="network_id" name="network_id" value="{{ network_id }}" inputmode="numeric" autocomplete="off" dir="ltr" class="input" maxlength="40">
-                        {% if field_errors.network_id %}<p class="field-error">{{ field_errors.network_id }}</p>{% endif %}
+                        <label for="external_id" class="field-label">{% if is_meta %}{% translate "Meta ad set ID" %}{% else %}{% translate "Google Ads campaign ID" %}{% endif %}</label>
+                        <input id="external_id" name="external_id" value="{{ external_id }}" inputmode="numeric" autocomplete="off" dir="ltr" class="input" maxlength="40">
+                        {% if field_errors.external_id %}<p class="field-error">{{ field_errors.external_id }}</p>{% endif %}
                     </div>
+                    {% if is_meta %}
                     <div class="field">
-                        <label for="ad_account" class="field-label">{% translate "Ad account" %}</label>
-                        <input id="ad_account" name="ad_account" value="{{ ad_account }}" autocomplete="off" dir="ltr" class="input" maxlength="40" placeholder="{% if is_meta %}act_1234567890{% else %}123-456-7890{% endif %}">
-                        {% if field_errors.ad_account %}<p class="field-error">{{ field_errors.ad_account }}</p>{% endif %}
+                        <label for="network_campaign_id" class="field-label">{% translate "Meta campaign ID (optional)" %}</label>
+                        <input id="network_campaign_id" name="network_campaign_id" value="{{ network_campaign_id }}" inputmode="numeric" autocomplete="off" dir="ltr" class="input" maxlength="40">
+                        {% if field_errors.network_campaign_id %}<p class="field-error">{{ field_errors.network_campaign_id }}</p>{% endif %}
                     </div>
-                    <button type="submit" class="btn-primary w-full">{% translate "Mark deployed" %}</button>
+                    {% endif %}
+                    {% include "reviews/_account_field.html" %}
+                    {% if poolable %}<p class="-mt-1 text-xs text-slate-500 dark:text-slate-400">{% translate "Joining a pool uses the pool's ad set and account." %}</p>{% endif %}
+                    <button type="submit" class="btn-primary w-full">{% translate "Create campaign" %}</button>
                 </form>
                 {% endif %}
 
-                {% if task.deployed_at %}
+                {% if platform_campaign %}
                 <dl class="space-y-3 border-t border-slate-200 pt-4 text-sm dark:border-slate-800">
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Deployed" %}</dt><dd class="text-end font-medium"><span dir="ltr">{{ task.deployed_text }}</span>{% if task.deployed_by %}<span class="block text-xs font-normal text-slate-500 dark:text-slate-400">{{ task.deployed_by.get_full_name|default:task.deployed_by.username }}</span>{% endif %}</dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% if is_meta %}{% translate "Meta ad set ID" %}{% else %}{% translate "Google Ads campaign ID" %}{% endif %}</dt><dd class="font-medium" dir="ltr">{{ campaign.external_id|default:"—" }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Campaign created" %}</dt><dd class="text-end font-medium"><span dir="ltr">{{ task.deployed_text }}</span>{% if platform_campaign.created_by %}<span class="block text-xs font-normal text-slate-500 dark:text-slate-400">{{ platform_campaign.created_by.get_full_name|default:platform_campaign.created_by.username }}</span>{% endif %}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% if is_meta %}{% translate "Meta ad set ID" %}{% else %}{% translate "Google Ads campaign ID" %}{% endif %}</dt><dd class="font-medium" dir="ltr">{{ platform_campaign.external_id }}</dd></div>
+                    {% if platform_campaign.network_campaign_id %}<div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Meta campaign ID" %}</dt><dd class="font-medium" dir="ltr">{{ platform_campaign.network_campaign_id }}</dd></div>{% endif %}
+                    <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Ad account" %}</dt><dd class="font-medium" dir="ltr">{{ platform_campaign.ad_account.code }} · {{ platform_campaign.ad_account.external_id }}</dd></div>
+                    {% if platform_campaign.pool %}<div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Pool" %}</dt><dd class="font-medium" dir="ltr">{{ platform_campaign.pool.code }}</dd></div>{% endif %}
+                    {% if platform_campaign.is_halted %}<div class="rounded-lg bg-amber-50 p-3 text-amber-800 dark:bg-amber-950 dark:text-amber-200">{% translate "Halted: its ad account was disabled. Leads wait in staging until it is relaunched." %}</div>{% endif %}
                 </dl>
+                {% endif %}
+
+                {% if can_relaunch %}
+                <form dj-submit="relaunch" class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+                    <p class="text-sm text-slate-600 dark:text-slate-300">{% translate "Recreate the campaign from the brief on a healthy account, then record the new IDs here. The broker sees no change, and the leads that waited go to the new campaign." %}</p>
+                    <div class="field">
+                        <label for="external_id" class="field-label">{% if is_meta %}{% translate "New Meta ad set ID" %}{% else %}{% translate "New Google Ads campaign ID" %}{% endif %}</label>
+                        <input id="external_id" name="external_id" value="{{ external_id }}" inputmode="numeric" autocomplete="off" dir="ltr" class="input" maxlength="40">
+                        {% if field_errors.external_id %}<p class="field-error">{{ field_errors.external_id }}</p>{% endif %}
+                    </div>
+                    {% if is_meta %}
+                    <div class="field">
+                        <label for="network_campaign_id" class="field-label">{% translate "New Meta campaign ID (optional)" %}</label>
+                        <input id="network_campaign_id" name="network_campaign_id" value="{{ network_campaign_id }}" inputmode="numeric" autocomplete="off" dir="ltr" class="input" maxlength="40">
+                        {% if field_errors.network_campaign_id %}<p class="field-error">{{ field_errors.network_campaign_id }}</p>{% endif %}
+                    </div>
+                    {% endif %}
+                    {% include "reviews/_account_field.html" %}
+                    <button type="submit" class="btn-primary w-full">{% translate "Record relaunch" %}</button>
+                </form>
                 {% endif %}
             </section>
 

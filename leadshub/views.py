@@ -1,12 +1,12 @@
-"""Live pages: one home per audience (SRS §2.1) and the office team page.
+"""Live pages: one home per audience (SRS §2.1), the office team page, the
+creative library and the projects view (ROADMAP Q31).
 
 Every page names the capabilities it needs in ``permission_required``, often
 a list: its audience's entry capability and its own. Django's
 ``PermissionRequiredMixin`` checks them on the HTTP request, before
 ``TenantMixin`` so other audiences get 403, not 404. djust checks the same
 list on the WebSocket mount and, with ``LIVEVIEW_CONFIG["reauth_on_event"]``,
-on every event. (djust 1.2.8's ``PermissionRequiredLiveViewMixin`` accepts
-only one permission over HTTP.) Handlers that change data also carry
+on every event. (AGENTS.md says why Django's mixin is kept over djust's.) Handlers that change data also carry
 ``@permission_required``. See accounts/roles.py.
 
 Views stay thin: business rules live in ``accounts.services`` and reads in
@@ -17,6 +17,7 @@ from django.contrib import admin
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.http import Http404
 from django.utils.translation import gettext as _
 from djust import LiveView
 # Handler decorators are written live.permission_required(...): inside a view
@@ -28,10 +29,12 @@ from djust.forms import FormMixin
 from djust.tenants import TenantMixin
 
 from accounts import selectors, services
+from catalog import selectors as catalog_selectors
 from creatives import selectors as creative_selectors
 from accounts.forms import InviteMemberForm
 from accounts.roles import CAPABILITIES
 
+from . import figures as project_figures
 from .live import PageLanguageMixin
 
 
@@ -291,9 +294,9 @@ class LibraryView(
         self._apply(params)
         self.live_patch(params=self._params())
 
-    # Clearing filters goes through a handler, not a dj-patch link: djust
-    # 1.2.8's dj-patch only adds parameters to the URL and can't remove one,
-    # while live_patch sets them exactly. (Page links can use dj-patch: they
+    # Clearing filters goes through a handler, not a dj-patch link: djust's
+    # dj-patch (1.2.8; not rechecked on 1.3.6) only adds parameters to the URL
+    # and can't remove one, while live_patch sets them exactly. (Page links can use dj-patch: they
     # always state the page.)
     @live.permission_required("accounts.access_client_portal")
     @live.event_handler()
@@ -331,24 +334,90 @@ class BackOfficeView(
         return context
 
 
-class DeveloperHomeView(
+# --- The projects view (ROADMAP Q31, M10; SRS §2.2 Q25) ----------------------
+
+VIEW_PROJECT_METRICS = "accounts.view_project_metrics"
+
+
+def _figures_context(figures):
+    return {
+        "figures": figures,
+        "totals": project_figures.totals(figures),
+        "window_days": project_figures.WINDOW_DAYS,
+        "min_brokers": project_figures.MIN_BROKERS_SHOWN,
+    }
+
+
+class ProjectsView(
+    LoginRequiredLiveViewMixin,
+    PermissionRequiredMixin,
+    TenantMixin,
+    PageLanguageMixin,
+    LiveView,
+):
+    """A developer's own office sees its projects' figures (ROADMAP Q31).
+
+    Totals only (Q25): active brokers (fewer than three is not counted out),
+    live campaigns and leads by channel. Never a broker's name, a customer or
+    spend. An office not linked to a developer gets 404.
+    """
+
+    template_name = "leadshub/projects.html"
+    permission_required = ["accounts.access_client_portal", VIEW_PROJECT_METRICS]
+    tenant_required = True
+
+    def mount(self, request, **kwargs):
+        super().mount(request, **kwargs)
+        self._developer_id = selectors.office_developer_id(self.tenant.id)
+        if self._developer_id is None:
+            raise Http404
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(_figures_context(project_figures.project_figures(developer_id=self._developer_id)))
+        context["developer_name"] = catalog_selectors.developers(
+            ids=[self._developer_id], active_only=False
+        ).first().display_name
+        return context
+
+
+class ProjectFiguresView(
     LoginRequiredLiveViewMixin,
     PermissionRequiredMixin,
     PageLanguageMixin,
     LiveView,
 ):
-    """Developer read-only home. Shows only the developer's own name for now."""
+    """The same figures for staff, for every developer's projects (ROADMAP Q31).
 
-    template_name = "leadshub/developer_home.html"
-    permission_required = "accounts.access_developer_view"
+    Exact broker counts: staff see who runs what anyway. The developer
+    filter is in the URL (?developer=).
+    """
+
+    template_name = "leadshub/project_figures.html"
+    permission_required = ["accounts.access_back_office", VIEW_PROJECT_METRICS]
 
     def mount(self, request, **kwargs):
         super().mount(request, **kwargs)
-        self._developer_id = request.user.developer_id
+        self._apply(request.GET)
+
+    def handle_params(self, params, uri):
+        self._apply(params)
+
+    def _apply(self, params):
+        self.developer = _positive_int(_param(params, "developer"))
 
     def get_context_data(self, **kwargs):
-        from catalog.models import Developer
-
         context = super().get_context_data(**kwargs)
-        context["developer"] = Developer.objects.filter(pk=self._developer_id).first()
+        figures = project_figures.project_figures(developer_id=self.developer or None, hide_small=False)
+        context.update(_figures_context(figures))
+        context["developers"] = catalog_selectors.developers()
+        context["show_developer"] = True
         return context
+
+    @live.permission_required(VIEW_PROJECT_METRICS)
+    @live.event_handler()
+    def set_developer(self, value: str = "", **kwargs):
+        """The developer filter changed (an empty value shows every developer)."""
+        self._apply({"developer": value})
+        # live_patch sets the parameters exactly, so "every developer" removes it.
+        self.live_patch(params={"developer": str(self.developer)} if self.developer else {})

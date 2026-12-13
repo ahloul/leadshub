@@ -32,14 +32,28 @@
                     {% live_field view "starts_on" %}
                     {% live_field view "ends_on" %}
                 </div>
+                {% comment %}ROADMAP Q2: the budget caps the media cost; the service fee comes
+                   on top. Never the actual ad spend (SRS §2.2).{% endcomment %}
+                <div class="rounded-lg bg-slate-50 p-4 text-sm dark:bg-slate-800/60" aria-live="polite">
+                    {% if budget_figures %}
+                    <dl class="space-y-1.5">
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Media cost, at most" %}</dt><dd class="font-medium tabular-nums" dir="ltr">{{ budget_figures.media_cost }}</dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">{% translate "Service fee, at most" %}</dt><dd class="font-medium tabular-nums" dir="ltr">{{ budget_figures.fee }}</dd></div>
+                        <div class="flex justify-between gap-3 border-t border-slate-200 pt-1.5 dark:border-slate-700"><dt class="font-semibold">{% translate "Most charged" %}</dt><dd class="font-semibold"><span class="tabular-nums" dir="ltr">{{ budget_figures.total }}</span> {{ budget_figures.per }}</dd></div>
+                    </dl>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{% translate "Your budget caps the media cost. The service fee comes on top. You're charged for what actually runs, so it is often less." %}</p>
+                    {% else %}
+                    <p class="text-slate-500 dark:text-slate-400">{% translate "Enter an amount to see the service fee and the most you can be charged." %}</p>
+                    {% endif %}
+                </div>
             </section>
 
             <section class="card" aria-labelledby="run-heading">
-                <h2 id="run-heading" class="section-title">{% translate "What happens when you press Run" %}</h2>
+                <h2 id="run-heading" class="section-title">{% translate "What happens when you send the request" %}</h2>
                 <ol class="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-                    <li class="flex gap-2"><span class="font-semibold text-indigo-600 dark:text-indigo-400">1.</span>{% translate "The campaign goes to our media team as AI Building. They usually review it within 4 hours." %}</li>
-                    <li class="flex gap-2"><span class="font-semibold text-indigo-600 dark:text-indigo-400">2.</span>{% translate "Once approved, it goes Live and leads start arriving in your CRM." %}</li>
-                    <li class="flex gap-2"><span class="font-semibold text-indigo-600 dark:text-indigo-400">3.</span>{% translate "If something needs fixing, it comes back as Needs Changes with the reason." %}</li>
+                    <li class="flex gap-2"><span class="font-semibold text-indigo-600 dark:text-indigo-400">1.</span>{% translate "Your request goes to our media team as AI Building. They usually review it within 4 hours." %}</li>
+                    <li class="flex gap-2"><span class="font-semibold text-indigo-600 dark:text-indigo-400">2.</span>{% translate "Once approved, our media team creates the campaign. It goes Live and leads start arriving in your CRM." %}</li>
+                    <li class="flex gap-2"><span class="font-semibold text-indigo-600 dark:text-indigo-400">3.</span>{% translate "If something needs fixing, the request comes back as Needs Changes with the reason." %}</li>
                 </ol>
             </section>
 
@@ -49,7 +63,7 @@
                     <a href="{{ previous_url }}" dj-navigate="{{ previous_url }}" class="btn-secondary gap-1.5"><span aria-hidden="true" class="inline-block rtl:-scale-x-100">←</span> {% translate "Back" %}</a>
                     <div class="flex flex-col-reverse gap-3 sm:flex-row">
                         <button type="submit" name="save_draft" class="btn-secondary" dj-disable-with="{% translate 'Saving…' %}">{% translate "Save draft" %}</button>
-                        <button type="submit" name="run" class="btn-primary" dj-disable-with="{% translate 'Sending…' %}">{% translate "Run campaign" %}</button>
+                        <button type="submit" name="run" class="btn-primary" dj-disable-with="{% translate 'Sending…' %}">{% translate "Send request" %}</button>
                     </div>
                 </div>
             </div>

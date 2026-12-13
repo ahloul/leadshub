@@ -14,8 +14,10 @@ Every page declares the capability it needs (``permission_required``), and
 each audience has its own entry capability:
 
 - internal staff: ``access_back_office`` (back office and Django admin)
-- broker offices: ``access_client_portal``
-- developers: ``access_developer_view``
+- broker offices: ``access_client_portal``. A developer's office is one of
+  them (ROADMAP Q31, decided 2026-12-13): its owner also holds the
+  "Developer" role, which adds the view of the developer's own projects
+  (``view_project_metrics``).
 
 A user may hold any number of roles, all from one audience (``role_errors``),
 so internal staff never reach client pages and clients never reach the back
@@ -54,10 +56,11 @@ CAPABILITIES = [
     ("manage_team", _("Invite and manage office team members")),
     ("assign_campaign_tasks", _("Assign campaign tasks to media buyers")),
     ("manage_connected_accounts", _("Connect the office's own pages and ad accounts")),
+    ("assign_leads", _("See all of the office's leads and assign them")),
+    ("upload_lead_batches", _("Upload organic lead batches")),
     # Entry to each audience's pages.
     ("access_back_office", _("Open the internal back office")),
     ("access_client_portal", _("Open the broker client portal")),
-    ("access_developer_view", _("Open the developer read-only view")),
 ]
 
 
@@ -71,7 +74,8 @@ class Role(models.TextChoices):
     FINANCE_MANAGER = "Finance Manager", _("Finance Manager")
     BROKER_OWNER = "Broker Owner", _("Broker Owner")
     BROKER_TEAM_MEMBER = "Broker Team Member", _("Broker Team Member")
-    DEVELOPER_VIEW = "Developer View", _("Developer Read-Only View")
+    # ROADMAP Q31: held by the owner of a developer's office, besides Broker Owner.
+    DEVELOPER = "Developer", _("Developer")
 
 
 class Audience(models.TextChoices):
@@ -79,14 +83,12 @@ class Audience(models.TextChoices):
 
     INTERNAL = "internal", _("Internal staff")
     CLIENT = "client", _("Broker office")
-    DEVELOPER = "developer", _("Developer")
 
 
 # The capability every role of an audience gets, which opens its pages.
 AUDIENCE_ENTRY = {
     Audience.INTERNAL: "accounts.access_back_office",
     Audience.CLIENT: "accounts.access_client_portal",
-    Audience.DEVELOPER: "accounts.access_developer_view",
 }
 
 INTERNAL_ROLES = frozenset(
@@ -98,13 +100,11 @@ INTERNAL_ROLES = frozenset(
         Role.FINANCE_MANAGER,
     }
 )
-CLIENT_ROLES = frozenset({Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER})
-DEVELOPER_ROLES = frozenset({Role.DEVELOPER_VIEW})
+CLIENT_ROLES = frozenset({Role.BROKER_OWNER, Role.BROKER_TEAM_MEMBER, Role.DEVELOPER})
 
 SYSTEM_ROLE_AUDIENCE = {
     **{role: Audience.INTERNAL for role in INTERNAL_ROLES},
     **{role: Audience.CLIENT for role in CLIENT_ROLES},
-    **{role: Audience.DEVELOPER for role in DEVELOPER_ROLES},
 }
 
 _CATALOG_ADMIN = [
@@ -122,6 +122,39 @@ _CREATIVE_LIBRARY = [
 # "Manage master data & ad accounts").
 _CONNECTED_ACCOUNTS_ADMIN = [
     f"campaigns.{action}_connectedaccount" for action in ("view", "change")
+]
+
+# The campaigns media buyers create from brokers' requests, in the admin
+# (ROADMAP Q30). Read only: they are created from the review task page. They
+# show the ad spend cap and ad account, so only roles that may see actual ad
+# spend get them (SRS §2.2).
+_PLATFORM_CAMPAIGNS_ADMIN = ["campaigns.view_platformcampaign"]
+
+# Campaign pools in the admin (FR-7.1, FR-7.3): buyers see them; pausing or
+# ending one is for the lead and the admin.
+_POOLS_VIEW = ["campaigns.view_campaignpool"]
+_POOLS_CHANGE = ["campaigns.change_campaignpool"]
+
+# The platform's ad accounts in the admin (FR-6.10 to FR-6.12; ROADMAP M9).
+# Buyers see them; adding and editing them, and their health history, is for
+# whoever manages master data. Marking one disabled also needs
+# manage_master_data (adops.services). Relaunches are read only.
+_AD_ACCOUNTS_VIEW = ["adops.view_adaccount", "adops.view_businessmanager", "campaigns.view_relaunch"]
+_AD_ACCOUNTS_CHANGE = [
+    "adops.add_adaccount",
+    "adops.change_adaccount",
+    "adops.add_businessmanager",
+    "adops.change_businessmanager",
+    "adops.view_healthchange",
+]
+
+# Lead routing in the admin (FR-7.6, FR-7.9): leads waiting for their
+# campaign, the draw log and the organic batches. Read only; "route again"
+# also needs manage_master_data (leads.services.route_again).
+_ROUTING_ADMIN = [
+    "leads.view_inboundlead",
+    "leads.view_routingdrawlog",
+    "leads.view_leadbatch",
 ]
 
 # Background jobs in the admin (leadshub/admin.py): schedules, finished and
@@ -149,8 +182,8 @@ _ROLE_ADMIN = [
     "accounts.change_brokeroffice",
 ]
 
-# What a role of each audience may be given. Client and developer roles can
-# never get internal capabilities such as actual ad spend (SRS §2.2).
+# What a role of each audience may be given. Client roles can never get
+# internal capabilities such as actual ad spend (SRS §2.2).
 AUDIENCE_PERMISSIONS = {
     Audience.INTERNAL: frozenset(
         {
@@ -163,9 +196,16 @@ AUDIENCE_PERMISSIONS = {
             "accounts.manage_wallet",
             "accounts.view_project_metrics",
             "accounts.manage_creative_library",
+            "accounts.upload_lead_batches",
             *_CATALOG_ADMIN,
             *_CREATIVE_LIBRARY,
             *_CONNECTED_ACCOUNTS_ADMIN,
+            *_PLATFORM_CAMPAIGNS_ADMIN,
+            *_POOLS_VIEW,
+            *_POOLS_CHANGE,
+            *_AD_ACCOUNTS_VIEW,
+            *_AD_ACCOUNTS_CHANGE,
+            *_ROUTING_ADMIN,
             *_ROLE_ADMIN,
             *_BACKGROUND_JOBS,
         }
@@ -175,11 +215,13 @@ AUDIENCE_PERMISSIONS = {
             "accounts.run_campaigns",
             "accounts.manage_wallet",
             "accounts.work_leads",
+            "accounts.assign_leads",
             "accounts.manage_team",
             "accounts.manage_connected_accounts",
+            # ROADMAP Q31: a developer's office sees its own projects' figures.
+            "accounts.view_project_metrics",
         }
     ),
-    Audience.DEVELOPER: frozenset({"accounts.view_project_metrics"}),
 }
 
 # The essential roles. Their permissions are fixed here; custom roles are
@@ -195,9 +237,16 @@ ROLE_PERMISSIONS = {
         "accounts.view_project_metrics",
         "accounts.manage_creative_library",
         "accounts.assign_campaign_tasks",
+        "accounts.upload_lead_batches",
         *_CATALOG_ADMIN,
         *_CREATIVE_LIBRARY,
         *_CONNECTED_ACCOUNTS_ADMIN,
+        *_PLATFORM_CAMPAIGNS_ADMIN,
+        *_POOLS_VIEW,
+        *_POOLS_CHANGE,
+        *_AD_ACCOUNTS_VIEW,
+        *_AD_ACCOUNTS_CHANGE,
+        *_ROUTING_ADMIN,
         *_ROLE_ADMIN,
         *_BACKGROUND_JOBS,
     ],
@@ -207,11 +256,18 @@ ROLE_PERMISSIONS = {
         "accounts.assign_campaign_tasks",
         *_CATALOG_ADMIN,
         *_CONNECTED_ACCOUNTS_ADMIN,
+        *_POOLS_CHANGE,
+        *_AD_ACCOUNTS_CHANGE,
+        *_ROUTING_ADMIN,
     ],
     Role.MEDIA_BUYER: [
         "accounts.view_internal_financials",
         "accounts.review_campaign_tasks",
         "accounts.view_project_metrics",
+        "accounts.upload_lead_batches",
+        *_PLATFORM_CAMPAIGNS_ADMIN,
+        *_POOLS_VIEW,
+        *_AD_ACCOUNTS_VIEW,
     ],
     Role.CONTENT_MANAGER: [
         "accounts.manage_creative_library",
@@ -222,11 +278,14 @@ ROLE_PERMISSIONS = {
         "accounts.manage_fx_and_pricing",
         "accounts.manage_wallet",
         "accounts.view_project_metrics",
+        *_PLATFORM_CAMPAIGNS_ADMIN,
     ],
     Role.BROKER_OWNER: [
         "accounts.run_campaigns",
         "accounts.manage_wallet",
         "accounts.work_leads",
+        # ROADMAP Q14 (CONFIRM): the owner sees every lead and assigns them.
+        "accounts.assign_leads",
         "accounts.manage_team",
         # SRS §2.1: the owner controls the office's connected social pages.
         "accounts.manage_connected_accounts",
@@ -234,7 +293,9 @@ ROLE_PERMISSIONS = {
     Role.BROKER_TEAM_MEMBER: [
         "accounts.work_leads",
     ],
-    Role.DEVELOPER_VIEW: [
+    # ROADMAP Q31: the projects view of a developer's office. The pages also
+    # need the office to be linked to its developer (accounts.selectors).
+    Role.DEVELOPER: [
         "accounts.view_project_metrics",
     ],
 }
@@ -264,23 +325,16 @@ def _audience_of(role):
     return profile.audience if profile is not None else None
 
 
-def role_errors(roles, *, developer=None):
+def role_errors(roles):
     """Why these roles can't be given to one user (empty list if they can).
 
     ``roles`` are essential ``Role`` values or role ``Group`` objects. A user
     may hold any number of roles, all from one audience.
     """
     audiences = {_audience_of(role) for role in roles} - {None}
-    errors = []
     if len(audiences) > 1:
-        errors.append(
-            _("A user's roles must all be internal, all broker, or all developer roles.")
-        )
-    if Audience.DEVELOPER in audiences and developer is None:
-        errors.append(_("Choose the developer this read-only account belongs to."))
-    if developer is not None and Audience.DEVELOPER not in audiences:
-        errors.append(_("Only developer accounts are linked to a developer."))
-    return errors
+        return [_("A user's roles must all be internal or all broker roles.")]
+    return []
 
 
 def permissions_for(names):

@@ -23,6 +23,8 @@ djust's ``WizardMixin`` isn't used: it keeps the answers in the live view
 rather than in a saved draft, and the step isn't in the URL.
 """
 
+from decimal import Decimal, InvalidOperation
+
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -38,7 +40,7 @@ from djust.tenants import TenantMixin
 
 from leadshub.live import PageLanguageMixin
 
-from . import integrations, selectors, services
+from . import integrations, pricing, selectors, services
 from .forms import ACCOUNT_PREFIX, AccountForm, AudienceForm, BudgetForm, TargetForm, TypeForm, identity_of
 from .models import (
     CHANNEL_NAMES,
@@ -72,6 +74,17 @@ def _positive_int(text, default=0):
 
 def _messages(error):
     return " ".join(error.messages)
+
+
+def _amount(value):
+    """The broker's view of a typed budget (``pricing.breakdown``), or None if it isn't a valid amount."""
+    try:
+        amount = Decimal(_text(value).replace(",", "").strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if not amount.is_finite() or amount < 1 or amount >= Decimal("1e8"):
+        return None
+    return pricing.breakdown(amount)
 
 
 def _text(value):
@@ -108,14 +121,30 @@ def step_links(campaign, current):
     return links
 
 
+def _budget_figures(breakdown, budget_kind):
+    """The fee and total beside a budget, as the broker sees them (ROADMAP Q2), or None."""
+    if breakdown is None:
+        return None
+    daily = budget_kind == BudgetKind.DAILY
+    return {
+        "media_cost": breakdown.media_cost_text,
+        "fee": breakdown.service_fee_text,
+        "total": breakdown.total_text,
+        "per": _("a day") if daily else _("in total"),
+    }
+
+
 def summary_rows(campaign):
     """What's chosen so far, for the summary beside the builder and on the campaign page."""
     if campaign is None:
         return []
     creatives = campaign.creatives.count()
-    budget = ""
-    if campaign.budget_usd:
+    budget = fee = most = ""
+    figures = _budget_figures(campaign.budget_breakdown, campaign.budget_kind)
+    if figures:
         budget = f"{campaign.get_budget_kind_display()}: {campaign.budget_usd:,.0f} USD"
+        fee = _("up to %(amount)s") % {"amount": figures["fee"]}
+        most = f"{figures['total']} {figures['per']}"
     appears = campaign.get_destination_display()
     if campaign.destination == Destination.OWN_ACCOUNT and campaign.connected_account_id:
         appears = str(campaign.connected_account)
@@ -128,6 +157,8 @@ def summary_rows(campaign):
         (_("Audience"), campaign.audience.display_name if campaign.audience_id else ""),
         (_("Optimization goal"), campaign.get_goal_display()),
         (_("Budget"), budget),
+        (_("Service fee"), fee),
+        (_("Most charged"), most),
     ]
     return [{"label": label, "value": value} for label, value in rows]
 
@@ -251,8 +282,8 @@ class CampaignListView(
         self._apply(self._params(q=str(value).strip(), page=""))
         self.live_patch(params=self._params())
 
-    # Clearing goes through a handler, not a dj-patch link: djust 1.2.8's
-    # dj-patch only adds parameters to the URL, while live_patch sets them
+    # Clearing goes through a handler, not a dj-patch link: djust's dj-patch
+    # (1.2.8; not rechecked on 1.3.6) only adds parameters to the URL, while live_patch sets them
     # exactly (AGENTS.md, "URL state").
     @live.permission_required(VIEW)
     @live.event_handler()
@@ -663,7 +694,12 @@ class AudienceStepView(_FormStepPage):
 
 
 class BudgetStepView(_FormStepPage):
-    """Step 5 (FR-4.6): the budget and dates, then Save draft or Run. Estimates (FR-4.7) wait for Q2."""
+    """Step 5 (FR-4.6): the budget and dates, then Save draft or Run.
+
+    Beside the amount, the service fee and the most charged (ROADMAP Q2): the
+    budget caps the media cost, and the fee comes on top. The actual ad
+    spend is never shown to the broker. Estimates (FR-4.7) are not built yet.
+    """
 
     template_name = "campaigns/step_budget.html"
     form_class = BudgetForm
@@ -672,7 +708,9 @@ class BudgetStepView(_FormStepPage):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["budget_kinds"] = self.cards("budget_kind", BudgetKind.choices)
-        context["is_total"] = _text(self.form_data.get("budget_kind")) == BudgetKind.LIFETIME.value
+        kind = _text(self.form_data.get("budget_kind")) or BudgetKind.DAILY.value
+        context["is_total"] = kind == BudgetKind.LIFETIME.value
+        context["budget_figures"] = _budget_figures(_amount(self.form_data.get("budget_usd")), kind)
         return context
 
     def save(self, data):

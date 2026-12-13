@@ -8,9 +8,11 @@ Use the documentation/source matching the installed djust release; main may
 contain newer APIs. Prefer native Django/djust behavior and declarative options
 before application wrappers. Keep project-specific instructions in this file.
 
-The installed release is djust 1.2.8 (`requirements.txt`). Its conventions are at
-[v1.2.8/docs/ai/conventions.md](https://github.com/djust-org/djust/blob/v1.2.8/docs/ai/conventions.md).
-Update this link when you upgrade djust.
+The installed release is djust 1.3.6 (`requirements.txt`). Its conventions are at
+[v1.3.6/docs/ai/conventions.md](https://github.com/djust-org/djust/blob/v1.3.6/docs/ai/conventions.md).
+Update this link when you upgrade djust. After an upgrade, check the
+workarounds in `leadshub/live.py` (each docstring says how) and remove the
+ones djust no longer needs.
 
 # Project rules (apply to every developer and AI agent)
 
@@ -67,8 +69,8 @@ business has answered.
 ## djust specifics in this project
 
 - **Live views** include `PageLanguageMixin` (`leadshub/live.py`) and call
-  `super().mount()`. It works around a djust 1.2.8 gap where work over the
-  WebSocket ignored the page language: it activates the page language around
+  `super().mount()`. It works around a djust gap (still in 1.3.6) where work
+  over the WebSocket ignores the page language: it activates the page language around
   every render and every event handler (form errors, messages and emails a
   handler makes). See its docstring for when to remove it.
 - **Every page declares who may open it.** Live views set
@@ -76,14 +78,16 @@ business has answered.
   Django's `PermissionRequiredMixin` (`django.contrib.auth.mixins`), in that
   order and before `TenantMixin`, so anonymous users go to login and other
   audiences get 403, not 404. Django's mixin accepts a list of permissions,
-  and djust replays it on the WebSocket mount. Don't use djust's
-  `PermissionRequiredLiveViewMixin`: in 1.2.8 it takes only one permission
-  over HTTP and raises `TypeError` for a list. A test fails if a URL has no
-  guard (`EveryPageIsGuardedTests`).
-- **Three audiences, one per user (any number of roles within it):** internal staff
-  (`accounts.access_back_office`), brokers (`access_client_portal`) and
-  developers (`access_developer_view`). A user's roles never mix audiences
-  (`role_errors`). The Django admin opens by role, not by `is_staff`.
+  and djust replays it on the WebSocket mount. Keep Django's mixin, even
+  though djust's `PermissionRequiredLiveViewMixin` accepts a list since 1.3:
+  every page and test uses Django's, and it sends anonymous users to login
+  through the mixin before it. A test fails if a URL has no guard
+  (`EveryPageIsGuardedTests`).
+- **Two audiences, one per user (any number of roles within it):** internal staff
+  (`accounts.access_back_office`) and brokers (`access_client_portal`). A
+  developer is a broker office linked to its catalog developer (ROADMAP
+  Q31). A user's roles never mix audiences (`role_errors`). The Django
+  admin opens by role, not by `is_staff`.
 - **Leaders:** a role can build on another (`ROLE_INCLUDES`). A Media Buyer is
   promoted by adding Media Buying Lead.
 - **Forms in templates:** loop over `form.visible_fields`, not `form`. djust's
@@ -162,7 +166,7 @@ Follow these steps every time a page, event handler or admin screen is added.
      SRS §2.2 matrix.
    - Add it to `AUDIENCE_PERMISSIONS` for every audience allowed to hold it,
      so custom roles can be given it. Never give internal capabilities (ad
-     spend, margin, account health) to the client or developer audiences.
+     spend, margin, account health) to the client audience.
    - `ROLE_PERMISSIONS` only seeds new databases. For databases that already
      exist, add a data migration that grants the capability to those roles
      (`group.permissions.add(...)`), and mention it in the release notes so

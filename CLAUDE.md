@@ -42,7 +42,7 @@ Django creates `test_leadshub` itself.
 
 ## Architecture
 
-Django 5.2 with djust 1.2.8. Pages are djust LiveViews, rendered first over
+Django 5.2 with djust 1.3.6. Pages are djust LiveViews, rendered first over
 HTTP and then kept live over a WebSocket (channels, served by uvicorn from
 `leadshub/asgi.py`). The project package is `leadshub/`, which also holds the
 live views and base templates. The domain apps:
@@ -74,6 +74,13 @@ live views and base templates. The domain apps:
   AudiencePreset) on the abstract `BilingualNamed` (`name_en`/`name_ar`,
   `display_name`). Other apps read it through `catalog/selectors.py`.
 - **`campaigns/`**: the campaign builder (SRS §3.1, ROADMAP M3).
+  - ROADMAP Q30: the broker's `Campaign` is a **campaign request** (the pages
+    say so; the model keeps its name). A media buyer creates the real
+    campaign on Meta or Google and records it as a `PlatformCampaign`
+    (internal, one per request, admin read only).
+  - ROADMAP Q2: the budget caps the media cost the broker sees.
+    `campaigns/pricing.py` gives the platform cap (budget ÷ 1.16, internal)
+    and the broker's fee and total.
   - `Campaign` belongs to an office. Its six states change only through
     model methods listed in `TRANSITIONS` (`submit()`, `go_live()`, …); any
     other change raises `InvalidTransition`.
@@ -92,18 +99,57 @@ live views and base templates. The domain apps:
 - **`reviews/`**: the back-office review queue (SRS §4.1, ROADMAP M4).
   - Run (`campaigns.services.run_campaign`) opens a `ReviewTask`, due in
     four hours (FR-6.7). `services.py` holds who may assign, take, approve,
-    reject and mark deployed; it calls `campaigns.services.send_back` and
-    `mark_live` to move the campaign.
+    reject and create the campaign; it calls `campaigns.services.send_back`
+    and `record_platform_campaign` to move the request.
   - Approving writes an immutable `Brief` (`briefs.build`, the §4.1 keys).
   - `escalate_near_breach` runs every minute as a django-q2 schedule
     (`leadshub/jobs.py`).
   - Pages: `/back-office/queue/` and `/back-office/queue/<id>/`. Countdowns
     run in the browser (`static/js/countdown.js`).
+- **`leads/`**: the CRM and lead routing (SRS §3.3, §4.3, §6.1; ROADMAP
+  M5, M7).
+  - Webhooks (`leads/webhooks.py`, public, checked by the network's secret)
+    store each lead as an `InboundLead`, then `leads.tasks.process` routes
+    it in the background. `campaigns.selectors.routing_candidates` finds the
+    campaigns behind the routing ID (a `PlatformCampaign` or a
+    `CampaignPool`'s members); `leads.routing` draws one by daily budget,
+    replayable from the `RoutingDrawLog`. Unknown IDs wait (staging) until
+    `record_platform_campaign` queues `route_waiting`.
+  - Pipeline: `/portal/leads/` (live, new leads pushed to `office-<id>`) and
+    `/portal/leads/<id>/`. `services.visible_leads` keeps a person in their
+    office and, without `assign_leads`, to their own leads (ROADMAP Q14).
+    `LeadEvent` and `RoutingDrawLog` are never changed.
+  - Organic CSV batches: `/back-office/leads/upload/` (`upload_lead_batches`).
+  - `campaigns/integrations/fake.py` stands in for the Graph API;
+    `manage.py replay_sample_leads` runs sample leads in development.
 - **`creatives/`**: the creative library (SRS §3.2).
   - `Creative.objects.usable()` is what brokers may see: published, with the
     offer still on.
   - The admin is for Content Managers.
   - `services.may_open_file` decides who opens a creative's file.
+- **`adops/`**: the platform's own ad accounts (SRS §4.2, FR-6.10 to
+  FR-6.12; ROADMAP M9). Internal only, never shown in the portal.
+  - `BusinessManager`, `AdAccount` (code `ACC-xx`, health) and the
+    unchangeable `HealthChange`. `PlatformCampaign` and `CampaignPool` link
+    to an account.
+  - `selectors.account_choices`: the spreading rule (least loaded healthy
+    account first), shown on "Create campaign"; `spread()` is FR-6.11's
+    minimum check, warned about in the queue and the admin.
+  - `services.disable_account` (admin action, `manage_master_data`) halts
+    what runs on the account (`campaigns.services.halt_on_account`; its leads
+    wait in staging) and opens relaunch tasks (`reviews` kind `relaunch`).
+    The buyer records the new ad set (`reviews.services.relaunch` →
+    `campaigns.services.relaunch`, which keeps a `Relaunch` row so old IDs
+    still route). `check_health` is scheduled; it does nothing until the
+    integration writes `AdPlatformClient.account_health`.
+  - Tests: `adops/test_utils.make_ad_account()`.
+- **Developer offices** (ROADMAP Q31, M10): staff link a broker office to
+  its developer in the admin (`accounts.services.link_developer`, which
+  gives its owners the Developer role, `view_project_metrics`). The office
+  sees `/portal/projects/` (404 without a link); staff see
+  `/back-office/projects/`. `leadshub/figures.py` combines the catalog,
+  campaigns and leads selectors into totals only; one or two active brokers
+  show as "fewer than 3" to the developer.
 - **Background work** (`leadshub/jobs.py`, django-q2): `enqueue()` queues a
   task; `SCHEDULES` lists the scheduled jobs, written to the database after
   every `migrate`. Tasks wait in PostgreSQL; `manage.py qcluster` (the `jobs`
@@ -120,9 +166,11 @@ live views and base templates. The domain apps:
 
 - **Model** (`accounts/roles.py`): roles are Django groups, and what they
   grant are permissions called capabilities.
-  - Each user belongs to one **audience**: internal, client (broker) or
-    developer. Each audience has an entry capability that opens its pages:
-    `access_back_office`, `access_client_portal` or `access_developer_view`.
+  - Each user belongs to one **audience**: internal or client (broker). Each
+    audience has an entry capability that opens its pages:
+    `access_back_office` or `access_client_portal`. A developer is a client
+    office linked to its `catalog.Developer` (`BrokerOffice.developer`,
+    ROADMAP Q31); its owner also holds the "Developer" role.
   - The eight essential roles (the `Role` enum and `ROLE_PERMISSIONS`, with
     `ROLE_INCLUDES` for lead ⊇ buyer) are created with default permissions
     by `sync_role_groups` on `post_migrate` (`accounts/apps.py`). After that
@@ -137,14 +185,14 @@ live views and base templates. The domain apps:
   `permission_required`, often a list (entry capability plus the page's own).
   It is enforced in three places:
   - on HTTP, through Django's `PermissionRequiredMixin`, which runs before
-    `TenantMixin`, so other audiences get 403 rather than 404 (djust 1.2.8's
-    own mixin can't take a list);
+    `TenantMixin`, so other audiences get 403 rather than 404 (the project
+    keeps Django's mixin; AGENTS.md says why);
   - on the WebSocket mount (djust's `check_view_auth`);
   - on every event (`LIVEVIEW_CONFIG["reauth_on_event"]`).
   Handlers that change data also carry `@live.permission_required(...)`.
 - **Navigation:** `/` (`accounts.views.home`) and login both use
   `landing_url()` to send each audience to its own home:
-  `/back-office/`, `/portal/` or `/developer/`. One menu,
+  `/back-office/` or `/portal/`. One menu,
   `leadshub/navigation.py` (`MENU`), draws both the app's sidebar
   (`leadshub.context_processors.navigation`, live pages as `dj-navigate`
   links) and the admin's (`UNFOLD["SIDEBAR"]`): flat sections, each item

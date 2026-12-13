@@ -22,12 +22,17 @@ from django.utils.translation import gettext_lazy as _
 
 BACK_OFFICE = "accounts.access_back_office"
 PORTAL = "accounts.access_client_portal"
-DEVELOPER = "accounts.access_developer_view"
+PROJECT_METRICS = "accounts.view_project_metrics"
 
 
 def _page(label, icon, url_name, *perms):
     """A live page: opened with dj-navigate in the app."""
     return {"label": label, "icon": icon, "url": reverse_lazy(url_name), "perms": perms, "live": True}
+
+
+def _plain(label, icon, url_name, *perms):
+    """A page that isn't live (a plain Django form): a normal link."""
+    return {"label": label, "icon": icon, "url": reverse_lazy(url_name), "perms": perms, "live": False}
 
 
 def _admin(label, icon, url_name, perm, *, query="", badge=None):
@@ -45,12 +50,17 @@ MENU = [
     (None, [
         _page(_("Back office"), "space_dashboard", "back_office", BACK_OFFICE),
         _page(_("Review queue"), "fact_check", "review_queue", BACK_OFFICE, "accounts.review_campaign_tasks"),
+        _plain(_("Upload leads"), "upload_file", "lead_upload", BACK_OFFICE, "accounts.upload_lead_batches"),
+        _page(_("Project figures"), "holiday_village", "project_figures", BACK_OFFICE, PROJECT_METRICS),
         _page(_("Dashboard"), "space_dashboard", "dashboard", PORTAL),
-        _page(_("Campaigns"), "campaign", "campaigns", PORTAL),
+        # ROADMAP Q30: brokers send requests; media buyers create the campaigns.
+        _page(_("Campaign requests"), "campaign", "campaigns", PORTAL),
+        _page(_("Leads"), "contacts", "leads", PORTAL, "accounts.work_leads"),
         _page(_("Creative library"), "photo_library", "library", PORTAL),
         _page(_("Team"), "group", "team", PORTAL, "accounts.manage_team"),
         _page(_("Pages and accounts"), "link", "connected_accounts", PORTAL, "accounts.manage_connected_accounts"),
-        _page(_("Developer view"), "domain", "developer_home", DEVELOPER),
+        # ROADMAP Q31: a developer's own office (the page 404s for other offices).
+        _page(_("Our projects"), "holiday_village", "projects", PORTAL, PROJECT_METRICS),
     ]),
     (_("People and access"), [
         _admin(_("Users"), "person", "admin:accounts_user_changelist", "accounts.view_user"),
@@ -74,8 +84,28 @@ MENU = [
         _admin(_("Creatives"), "photo_library", "admin:creatives_creative_changelist", "creatives.view_creative"),
     ]),
     (_("Campaigns"), [
+        # ROADMAP Q30: the campaigns media buyers created from brokers' requests.
+        _admin(_("Campaigns on the networks"), "campaign", "admin:campaigns_platformcampaign_changelist",
+               "campaigns.view_platformcampaign"),
         _admin(_("Brokers' pages and accounts"), "link", "admin:campaigns_connectedaccount_changelist",
                "campaigns.view_connectedaccount"),
+        # FR-7.1: dark-page requests sharing one Meta ad set.
+        _admin(_("Pools"), "hub", "admin:campaigns_campaignpool_changelist", "campaigns.view_campaignpool"),
+    ]),
+    # The platform's ad accounts (FR-6.10 to FR-6.12, ROADMAP M9). Internal only.
+    (_("Ad accounts"), [
+        _admin(_("Ad accounts"), "link", "admin:adops_adaccount_changelist", "adops.view_adaccount"),
+        _admin(_("Business Managers"), "apartment", "admin:adops_businessmanager_changelist",
+               "adops.view_businessmanager"),
+        _admin(_("Relaunches"), "task_alt", "admin:campaigns_relaunch_changelist", "campaigns.view_relaunch"),
+    ]),
+    # Lead routing (FR-7.6, FR-7.9).
+    (_("Lead routing"), [
+        _admin(_("Leads waiting"), "inbox", "admin:leads_inboundlead_changelist", "leads.view_inboundlead",
+               badge="leads.admin.waiting_badge"),
+        _admin(_("Routing draws"), "fact_check", "admin:leads_routingdrawlog_changelist",
+               "leads.view_routingdrawlog"),
+        _admin(_("Organic batches"), "upload_file", "admin:leads_leadbatch_changelist", "leads.view_leadbatch"),
     ]),
     # django-q2 (leadshub/jobs.py, leadshub/admin.py).
     (_("Background jobs"), [
