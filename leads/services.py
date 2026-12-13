@@ -475,7 +475,7 @@ def import_batch(actor, upload, target, now=None):
 def webhook_settings():
     """The secrets the webhooks check; empty values refuse every request."""
     return {
-        "meta_secret": getattr(settings, "META_APP_SECRET", ""),
+        "meta_secret": getattr(settings, "META_APP_SECRET", None) or "",
         "meta_verify_token": getattr(settings, "META_WEBHOOK_VERIFY_TOKEN", ""),
         "google_key": getattr(settings, "GOOGLE_LEAD_FORM_KEY", ""),
     }

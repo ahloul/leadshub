@@ -72,6 +72,15 @@ class RoleMatrixTests(TestCase):
             "adops.add_businessmanager": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
             "adops.view_healthchange": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
             "campaigns.view_relaunch": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
+            # US-META-01 criterion 22: the lead reads, only the Platform Admin edits.
+            "ad_channels.view_metabusinessmanager": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "ad_channels.view_metaadaccount": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
+            "ad_channels.add_metabusinessmanager": {Role.PLATFORM_ADMIN},
+            "ad_channels.change_metabusinessmanager": {Role.PLATFORM_ADMIN},
+            "ad_channels.add_metaadaccount": {Role.PLATFORM_ADMIN},
+            "ad_channels.change_metaadaccount": {Role.PLATFORM_ADMIN},
+            "ad_channels.delete_metabusinessmanager": {Role.PLATFORM_ADMIN},
+            "ad_channels.delete_metaadaccount": {Role.PLATFORM_ADMIN},
         }
         for perm, roles in allowed.items():
             for role in Role:

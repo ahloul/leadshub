@@ -130,6 +130,7 @@ INSTALLED_APPS = [
     "reviews",
     "leads",
     "adops",
+    "ad_channels",
     # Locks out repeated failed logins on /login/ and /admin/ (djust.A030).
     "axes",
 ]
@@ -290,6 +291,34 @@ if os.environ.get("DB_TRANSACTION_POOLING", "False").lower() in ("true", "1", "y
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
     DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None
 
+# Meta Marketing API (SRS §6.1, US-META-01). Each Business Manager's system
+# user token is entered in the admin and stored encrypted; only the app
+# credentials live here. With both app ID and secret set, every call carries
+# appsecret_proof.
+META_APP_ID = os.environ.get("META_APP_ID") or None
+META_APP_SECRET = os.environ.get("META_APP_SECRET") or None
+# The Facebook Login for Business configuration that hands out Business
+# Manager system-user tokens. Unset hides "Connect with Facebook".
+META_LOGIN_CONFIG_ID = os.environ.get("META_LOGIN_CONFIG_ID") or None
+# The exact callback URL registered in the Meta app. Set it behind a proxy or
+# load balancer, where the request looks like plain http; unset builds it
+# from the request (fine for http://localhost:8000).
+META_LOGIN_REDIRECT_URI = os.environ.get("META_LOGIN_REDIRECT_URI") or None
+META_API_VERSION = os.environ.get("META_API_VERSION", "v25.0")
+
+# Fernet keys that encrypt the Business Manager tokens at rest (US-META-01 #4).
+# Comma-separated: the first encrypts, all decrypt, so a key is rotated by
+# putting the new one first; a token is re-encrypted when it is replaced. In DEBUG
+# without a key, one is derived from SECRET_KEY so development just works.
+META_TOKEN_KEYS = [k.strip() for k in os.environ.get("META_TOKEN_KEYS", "").split(",") if k.strip()]
+if not META_TOKEN_KEYS and DEBUG:
+    import base64
+    import hashlib
+
+    META_TOKEN_KEYS = [
+        base64.urlsafe_b64encode(hashlib.sha256(f"meta-tokens:{SECRET_KEY}".encode()).digest()).decode()
+    ]
+
 # English and Arabic (Arabic renders right-to-left). URLs carry the language
 # prefix (/en/, /ar/); see leadshub/urls.py.
 LANGUAGE_CODE = "en"
@@ -376,9 +405,9 @@ AD_PLATFORM_CLIENTS = {}
 
 # Lead webhooks (leads.webhooks, docs/INTEGRATIONS.md). Without a secret the
 # webhook refuses every request, so nothing reaches the CRM unsigned.
-# Meta: the app secret signs each POST (X-Hub-Signature-256), and the verify
-# token answers Meta's subscription check (GET hub.challenge).
-META_APP_SECRET = os.environ.get("META_APP_SECRET", "")
+# Meta: the app secret (META_APP_SECRET, set above with the Marketing API;
+# one Meta app serves both) signs each POST (X-Hub-Signature-256), and the
+# verify token answers Meta's subscription check (GET hub.challenge).
 META_WEBHOOK_VERIFY_TOKEN = os.environ.get("META_WEBHOOK_VERIFY_TOKEN", "")
 # Google Ads lead forms: the key set on the form's webhook (google_key).
 GOOGLE_LEAD_FORM_KEY = os.environ.get("GOOGLE_LEAD_FORM_KEY", "")

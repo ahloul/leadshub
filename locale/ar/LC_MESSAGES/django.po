@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 09:17+0200\n"
+"POT-Creation-Date: 2026-12-13 09:40+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -271,7 +271,7 @@ msgstr "بلاتيني"
 msgid "Pending review"
 msgstr "قيد المراجعة"
 
-#: accounts/models.py:47 campaigns/models.py:576
+#: accounts/models.py:47 ad_channels/models.py:115 campaigns/models.py:576
 msgid "Active"
 msgstr "نشط"
 
@@ -315,9 +315,10 @@ msgid ""
 "Only for a developer's own office: it also sees this developer's projects."
 msgstr "لمكتب المطوّر نفسه فقط: يرى أيضًا مشروعات هذا المطوّر."
 
-#: accounts/models.py:86 adops/models.py:48 adops/models.py:80
-#: campaigns/models.py:209 campaigns/models.py:384 campaigns/models.py:664
-#: campaigns/models.py:781 creatives/models.py:172
+#: accounts/models.py:86 ad_channels/models.py:71 ad_channels/models.py:152
+#: adops/models.py:48 adops/models.py:80 campaigns/models.py:209
+#: campaigns/models.py:384 campaigns/models.py:664 campaigns/models.py:781
+#: creatives/models.py:172
 msgid "created at"
 msgstr "تاريخ الإنشاء"
 
@@ -520,7 +521,7 @@ msgstr "الموظفون الداخليون"
 msgid "Broker office"
 msgstr "مكتب وساطة"
 
-#: accounts/roles.py:336
+#: accounts/roles.py:355
 msgid "A user's roles must all be internal or all broker roles."
 msgstr "يجب أن تكون أدوار المستخدم كلها داخلية أو كلها أدوار مكاتب وساطة."
 
@@ -950,6 +951,330 @@ msgstr "أرسلنا رابطًا جديدًا. تظل الروابط الساب
 msgid "Send the link again"
 msgstr "إرسال الرابط مرة أخرى"
 
+#: ad_channels/admin.py:132
+msgid "Facebook Login isn't set up: set META_APP_ID and META_LOGIN_CONFIG_ID."
+msgstr ""
+"تسجيل الدخول عبر فيسبوك غير مُعدّ: اضبط META_APP_ID و META_LOGIN_CONFIG_ID."
+
+#: ad_channels/admin.py:173
+msgid "Facebook login was cancelled. Nothing was changed."
+msgstr "أُلغي تسجيل الدخول عبر فيسبوك. لم يتغيّر شيء."
+
+#: ad_channels/admin.py:197
+#, python-format
+msgid ""
+"Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s Use "
+"Reconnect with Facebook to try again."
+msgstr ""
+"تم ربط %(bm)s، لكن تعذّر تحميل حساباته الإعلانية: %(reason)s استخدم إعادة "
+"الربط عبر فيسبوك للمحاولة مجددًا."
+
+#: ad_channels/admin.py:208
+#, python-format
+msgid "Connected %(bm)s. %(count)d ad account loaded."
+msgid_plural "Connected %(bm)s. %(count)d ad accounts loaded."
+msgstr[0] "تم ربط %(bm)s. لم يُحمَّل أي حساب إعلاني (%(count)d)."
+msgstr[1] "تم ربط %(bm)s. حُمِّل حساب إعلاني واحد (%(count)d)."
+msgstr[2] "تم ربط %(bm)s. حُمِّل حسابان إعلانيان (%(count)d)."
+msgstr[3] "تم ربط %(bm)s. حُمِّلت %(count)d حسابات إعلانية."
+msgstr[4] "تم ربط %(bm)s. حُمِّل %(count)d حسابًا إعلانيًا."
+msgstr[5] "تم ربط %(bm)s. حُمِّل %(count)d حساب إعلاني."
+
+#: ad_channels/admin.py:236
+msgid "Connect with Facebook"
+msgstr "الربط عبر فيسبوك"
+
+#: ad_channels/admin.py:240
+msgid "Reconnect with Facebook"
+msgstr "إعادة الربط عبر فيسبوك"
+
+#: ad_channels/admin.py:265 ad_channels/models.py:54
+msgid "token status"
+msgstr "حالة الرمز"
+
+#: ad_channels/admin.py:269
+msgid "ad accounts (enabled / total)"
+msgstr "الحسابات الإعلانية (المفعّلة / الإجمالي)"
+
+#: ad_channels/admin.py:273
+msgid "Recheck token with Meta"
+msgstr "إعادة التحقق من الرمز مع Meta"
+
+#: ad_channels/admin.py:278
+#, python-format
+msgid "%(bm)s: token is %(status)s."
+msgstr "%(bm)s: حالة الرمز %(status)s."
+
+#: ad_channels/admin.py:283
+msgid "Deactivate (stop all launches)"
+msgstr "إلغاء التفعيل (إيقاف كل الإطلاقات)"
+
+#: ad_channels/admin.py:289
+#, python-format
+msgid ""
+"%(count)d Business Manager deactivated; its ad accounts are no longer "
+"offered for launch."
+msgid_plural ""
+"%(count)d Business Managers deactivated; their ad accounts are no longer "
+"offered for launch."
+msgstr[0] ""
+"تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية متاحة "
+"للإطلاق."
+msgstr[1] ""
+"تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية متاحة "
+"للإطلاق."
+msgstr[2] ""
+"تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية متاحة "
+"للإطلاق."
+msgstr[3] ""
+"تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية متاحة "
+"للإطلاق."
+msgstr[4] ""
+"تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية متاحة "
+"للإطلاق."
+msgstr[5] ""
+"تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية متاحة "
+"للإطلاق."
+
+#: ad_channels/admin.py:296 leadshub/templates/leadshub/team.html:66
+msgid "Reactivate"
+msgstr "إعادة التفعيل"
+
+#: ad_channels/admin.py:301
+#, python-format
+msgid "%(count)d Business Manager reactivated."
+msgid_plural "%(count)d Business Managers reactivated."
+msgstr[0] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
+msgstr[1] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
+msgstr[2] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
+msgstr[3] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
+msgstr[4] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
+msgstr[5] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
+
+#: ad_channels/admin.py:309 ad_channels/admin.py:361
+msgid "launch"
+msgstr "الإطلاق"
+
+#: ad_channels/admin.py:313
+msgid "Available for launch"
+msgstr "متاح للإطلاق"
+
+#: ad_channels/admin.py:313
+msgid "Enabled but blocked"
+msgstr "مفعّل لكنه محظور"
+
+#: ad_channels/admin.py:366
+msgid "Available"
+msgstr "متاح"
+
+#: ad_channels/admin.py:367
+msgid "Not enabled"
+msgstr "غير مفعّل"
+
+#: ad_channels/admin.py:369
+msgid "Enable for launch"
+msgstr "تفعيل للإطلاق"
+
+#: ad_channels/admin.py:386
+#, python-format
+msgid "%(count)d ad account enabled."
+msgid_plural "%(count)d ad accounts enabled."
+msgstr[0] "تم تفعيل %(count)d من الحسابات الإعلانية."
+msgstr[1] "تم تفعيل %(count)d من الحسابات الإعلانية."
+msgstr[2] "تم تفعيل %(count)d من الحسابات الإعلانية."
+msgstr[3] "تم تفعيل %(count)d من الحسابات الإعلانية."
+msgstr[4] "تم تفعيل %(count)d من الحسابات الإعلانية."
+msgstr[5] "تم تفعيل %(count)d من الحسابات الإعلانية."
+
+#: ad_channels/admin.py:391
+msgid "Disable for launch"
+msgstr "إيقاف عن الإطلاق"
+
+#: ad_channels/admin.py:396
+#, python-format
+msgid "%(count)d ad account disabled."
+msgid_plural "%(count)d ad accounts disabled."
+msgstr[0] "تم إيقاف %(count)d من الحسابات الإعلانية."
+msgstr[1] "تم إيقاف %(count)d من الحسابات الإعلانية."
+msgstr[2] "تم إيقاف %(count)d من الحسابات الإعلانية."
+msgstr[3] "تم إيقاف %(count)d من الحسابات الإعلانية."
+msgstr[4] "تم إيقاف %(count)d من الحسابات الإعلانية."
+msgstr[5] "تم إيقاف %(count)d من الحسابات الإعلانية."
+
+#: ad_channels/apps.py:9 leadshub/navigation.py:118
+msgid "Meta ads"
+msgstr "إعلانات Meta"
+
+#: ad_channels/meta_ads/sync.py:69
+#, python-format
+msgid "You picked a different business than %(bm)s. Nothing was changed."
+msgstr "اخترت نشاطًا تجاريًا غير %(bm)s. لم يتغيّر شيء."
+
+#: ad_channels/meta_ads/sync.py:75
+#, python-format
+msgid "Meta refused the connection: %(reason)s"
+msgstr "رفضت Meta الربط: %(reason)s"
+
+#: ad_channels/meta_ads/sync.py:82
+#, python-format
+msgid ""
+"%(bm)s is already connected, and you may not change it. Nothing was changed."
+msgstr "%(bm)s مربوط بالفعل، ولا يحق لك تغييره. لم يتغيّر شيء."
+
+#: ad_channels/models.py:37
+msgid "Unchecked"
+msgstr "لم يُتحقق منه"
+
+#: ad_channels/models.py:38
+msgid "Valid"
+msgstr "صالح"
+
+#: ad_channels/models.py:39
+msgid "Invalid"
+msgstr "غير صالح"
+
+#: ad_channels/models.py:41 ad_channels/models.py:140 adops/models.py:44
+#: adops/models.py:68 leads/models.py:185
+msgid "name"
+msgstr "الاسم"
+
+#: ad_channels/models.py:43
+msgid "Meta business ID"
+msgstr "معرّف النشاط التجاري في Meta"
+
+#: ad_channels/models.py:46
+msgid "The numeric ID in Business Settings → Business info."
+msgstr "المعرّف الرقمي في إعدادات النشاط التجاري ← معلومات النشاط التجاري."
+
+#: ad_channels/models.py:60
+msgid "token last checked"
+msgstr "آخر تحقق من الرمز"
+
+#: ad_channels/models.py:62
+msgid "token problem"
+msgstr "مشكلة الرمز"
+
+#: ad_channels/models.py:65 catalog/models.py:16
+msgid "active"
+msgstr "نشط"
+
+#: ad_channels/models.py:67 ad_channels/models.py:145
+msgid "last synced"
+msgstr "آخر مزامنة"
+
+#: ad_channels/models.py:68
+msgid "last sync failure"
+msgstr "آخر فشل في المزامنة"
+
+#: ad_channels/models.py:69
+msgid "last sync error"
+msgstr "خطأ آخر مزامنة"
+
+#: ad_channels/models.py:72 ad_channels/models.py:153 campaigns/models.py:210
+#: campaigns/models.py:385 creatives/models.py:173 leads/models.py:202
+msgid "updated at"
+msgstr "آخر تحديث"
+
+#: ad_channels/models.py:76 ad_channels/models.py:130 adops/models.py:51
+#: adops/models.py:75
+msgid "Business Manager"
+msgstr "مدير الأعمال"
+
+#: ad_channels/models.py:77 adops/models.py:52 leadshub/navigation.py:98
+#: leadshub/navigation.py:119
+msgid "Business Managers"
+msgstr "مديرو الأعمال"
+
+#: ad_channels/models.py:116 adops/models.py:38
+msgid "Disabled"
+msgstr "معطّل"
+
+#: ad_channels/models.py:117
+msgid "Unsettled"
+msgstr "غير مسدَّد"
+
+#: ad_channels/models.py:118
+msgid "Pending risk review"
+msgstr "بانتظار مراجعة المخاطر"
+
+#: ad_channels/models.py:119
+msgid "Pending settlement"
+msgstr "بانتظار التسوية"
+
+#: ad_channels/models.py:120
+msgid "In grace period"
+msgstr "في فترة السماح"
+
+#: ad_channels/models.py:121
+msgid "Pending closure"
+msgstr "بانتظار الإغلاق"
+
+#: ad_channels/models.py:122
+msgid "Closed"
+msgstr "مغلق"
+
+#: ad_channels/models.py:123
+msgid "Any active"
+msgstr "أي حالة نشطة"
+
+#: ad_channels/models.py:124
+msgid "Any closed"
+msgstr "أي حالة مغلقة"
+
+#: ad_channels/models.py:133
+msgid "Meta ad account ID"
+msgstr "معرّف الحساب الإعلاني في Meta"
+
+#: ad_channels/models.py:136
+msgid "Starts with \"act_\", e.g. act_1234567890."
+msgstr "يبدأ بـ \"act_\"، مثل act_1234567890."
+
+#: ad_channels/models.py:142
+msgid "Meta status"
+msgstr "الحالة في Meta"
+
+#: ad_channels/models.py:147
+msgid "removed from Meta"
+msgstr "أُزيل من Meta"
+
+#: ad_channels/models.py:150
+msgid "enabled for launch"
+msgstr "مفعّل للإطلاق"
+
+#: ad_channels/models.py:159 adops/models.py:83 adops/models.py:122
+#: campaigns/models.py:602 campaigns/models.py:740
+msgid "ad account"
+msgstr "الحساب الإعلاني"
+
+#: ad_channels/models.py:160 adops/admin.py:54 adops/models.py:84
+msgid "ad accounts"
+msgstr "الحسابات الإعلانية"
+
+#: ad_channels/models.py:169
+msgid "no longer returned by Meta"
+msgstr "لم تعد Meta تُرجعه"
+
+#: ad_channels/models.py:171
+msgid "disabled by Meta"
+msgstr "عطّلته Meta"
+
+#: ad_channels/models.py:174
+msgid "Business Manager is deactivated"
+msgstr "مدير الأعمال غير مفعّل"
+
+#: ad_channels/models.py:176
+msgid "Business Manager token is not valid"
+msgstr "رمز مدير الأعمال غير صالح"
+
+#: ad_channels/models.py:183
+msgid "Enter act_ followed by the numeric account ID."
+msgstr "أدخل act_ متبوعًا بالمعرّف الرقمي للحساب."
+
+#: ad_channels/models.py:190
+#, python-format
+msgid "Can't enable for launch: %(reasons)s."
+msgstr "لا يمكن التفعيل للإطلاق: %(reasons)s."
+
 #: adops/admin.py:33
 msgid "Reason"
 msgstr "السبب"
@@ -957,10 +1282,6 @@ msgstr "السبب"
 #: adops/admin.py:37
 msgid "For example what Meta's notice said. Kept in the account's history."
 msgstr "مثلًا ما ورد في إشعار ميتا. يُحفظ في سجل الحساب."
-
-#: adops/admin.py:54 adops/models.py:84
-msgid "ad accounts"
-msgstr "الحسابات الإعلانية"
 
 #: adops/admin.py:58
 msgid "healthy"
@@ -1090,6 +1411,7 @@ msgid "Yes, mark them healthy"
 msgstr "نعم، علّمها كسليمة"
 
 #: adops/apps.py:8 leadshub/navigation.py:96 leadshub/navigation.py:97
+#: leadshub/navigation.py:121
 msgid "Ad accounts"
 msgstr "الحسابات الإعلانية"
 
@@ -1105,14 +1427,6 @@ msgstr "أدخل رقم عميل إعلانات جوجل بصيغة 123-456-7890
 msgid "Healthy"
 msgstr "سليم"
 
-#: adops/models.py:38
-msgid "Disabled"
-msgstr "معطّل"
-
-#: adops/models.py:44 adops/models.py:68 leads/models.py:185
-msgid "name"
-msgstr "الاسم"
-
 #: adops/models.py:46
 msgid "Business Manager ID"
 msgstr "معرّف مدير الأعمال"
@@ -1120,14 +1434,6 @@ msgstr "معرّف مدير الأعمال"
 #: adops/models.py:46
 msgid "The ID Meta shows for it."
 msgstr "المعرّف الذي تعرضه ميتا له."
-
-#: adops/models.py:51 adops/models.py:75
-msgid "Business Manager"
-msgstr "مدير الأعمال"
-
-#: adops/models.py:52 leadshub/navigation.py:98
-msgid "Business Managers"
-msgstr "مديرو الأعمال"
 
 #: adops/models.py:62 campaigns/models.py:312 campaigns/models.py:594
 #: campaigns/models.py:735 campaigns/models.py:828
@@ -1153,11 +1459,6 @@ msgstr "الحالة"
 #: adops/models.py:79
 msgid "health changed at"
 msgstr "وقت تغيّر الحالة"
-
-#: adops/models.py:83 adops/models.py:122 campaigns/models.py:602
-#: campaigns/models.py:740
-msgid "ad account"
-msgstr "الحساب الإعلاني"
 
 #: adops/models.py:113
 msgid "A Meta ad account belongs to a Business Manager."
@@ -1480,11 +1781,6 @@ msgstr "أضافه"
 #: campaigns/models.py:208
 msgid "verified at"
 msgstr "وقت التحقق"
-
-#: campaigns/models.py:210 campaigns/models.py:385 creatives/models.py:173
-#: leads/models.py:202
-msgid "updated at"
-msgstr "آخر تحديث"
 
 #: campaigns/models.py:213
 msgid "connected account"
@@ -2682,10 +2978,6 @@ msgstr "استهداف ميتا (داخلي)"
 msgid "Master data"
 msgstr "البيانات الرئيسية"
 
-#: catalog/models.py:16
-msgid "active"
-msgstr "نشط"
-
 #: catalog/models.py:35
 msgid "developers"
 msgstr "المطوّرون"
@@ -3511,7 +3803,7 @@ msgstr "اختر…"
 msgid "%(code)s · %(project)s · %(count)d campaigns (%(adset)s)"
 msgstr "%(code)s · %(project)s · %(count)d حملات (%(adset)s)"
 
-#: leadshub/navigation.py:51 leadshub/settings.py:430
+#: leadshub/navigation.py:51 leadshub/settings.py:459
 #: leadshub/templates/leadshub/back_office.html:4
 #: leadshub/templates/leadshub/back_office.html:10
 msgid "Back office"
@@ -3899,10 +4191,6 @@ msgstr "إيقاف حساب هذا الشخص؟ سيُسجَّل خروجه ول
 #: leadshub/templates/leadshub/team.html:64
 msgid "Deactivate"
 msgstr "إيقاف الحساب"
-
-#: leadshub/templates/leadshub/team.html:66
-msgid "Reactivate"
-msgstr "إعادة التفعيل"
 
 #: leadshub/views.py:128
 #, python-format
@@ -4598,6 +4886,154 @@ msgstr "دورك لا يسمح بالوصول إلى هذه الصفحة."
 msgid "Go to my home page"
 msgstr "الذهاب إلى صفحتي الرئيسية"
 
+#
+#~ msgid ""
+#~ "A user can have several roles, all internal, all broker, or all developer."
+#~ msgstr ""
+#~ "يمكن أن يكون للمستخدم عدة أدوار، كلها داخلية أو كلها للوسطاء أو كلها "
+#~ "للمطوّرين."
+
+#~ msgid ""
+#~ "Internal roles may use any of these. Broker roles: create and run "
+#~ "campaigns, wallet, leads, team. Developer roles: aggregate project "
+#~ "metrics."
+#~ msgstr ""
+#~ "يمكن للأدوار الداخلية استخدام أي منها. أدوار الوسطاء: إنشاء الحملات "
+#~ "وتشغيلها، والمحفظة، والعملاء المحتملون، والفريق. أدوار المطوّرين: المؤشرات "
+#~ "الإجمالية للمشروعات."
+
+#~ msgid ""
+#~ "A user's roles must all be internal, all broker, or all developer roles."
+#~ msgstr ""
+#~ "يجب أن تكون أدوار المستخدم كلها داخلية، أو كلها للوسطاء، أو كلها للمطوّرين."
+
+#
+#~ msgid "Only developer accounts are linked to a developer."
+#~ msgstr "تُربط بالمطوّر حسابات المطوّرين وحدها."
+
+#~ msgid "platform campaign ID"
+#~ msgstr "رقم الحملة على المنصة"
+
+#~ msgid ""
+#~ "Type, target, creative, audience, budget. Press Run and our team takes it "
+#~ "live for you."
+#~ msgstr ""
+#~ "النوع، الهدف، المادة الإعلانية، الفئة، الميزانية. اضغط «تشغيل» وسيطلقها "
+#~ "فريقنا لك."
+
+#~ msgid "Campaign steps"
+#~ msgstr "خطوات الحملة"
+
+#~ msgid ""
+#~ "In the review queue. Our media team usually reviews it within 4 hours, "
+#~ "then it goes live."
+#~ msgstr ""
+#~ "في قائمة المراجعة. يراجعها فريق الإعلانات عادةً خلال 4 ساعات، ثم تبدأ."
+
+#~ msgid "Edit and run"
+#~ msgstr "التعديل والتشغيل"
+
+#~ msgid "Before you can run it:"
+#~ msgstr "قبل أن تتمكن من تشغيلها:"
+
+#, python-format
+#~ msgid "Campaign %(code)s needs changes"
+#~ msgstr "الحملة %(code)s تحتاج إلى تعديلات"
+
+#~ msgid "A few changes are needed before your campaign can go live."
+#~ msgstr "تحتاج حملتك إلى بعض التعديلات قبل أن تبدأ."
+
+#~ msgid "Your campaign needs changes"
+#~ msgstr "حملتك تحتاج إلى تعديلات"
+
+#, python-format
+#~ msgid ""
+#~ "Our team reviewed campaign %(code)s (%(target)s) and needs a few changes "
+#~ "before it can go live:"
+#~ msgstr ""
+#~ "راجع فريقنا الحملة %(code)s (%(target)s) ويحتاج إلى بعض التعديلات قبل أن "
+#~ "تبدأ:"
+
+#~ msgid "Make the changes, then press Run again."
+#~ msgstr "أجرِ التعديلات، ثم اضغط «تشغيل» مرة أخرى."
+
+#~ msgid "Make the changes, then press Run again:"
+#~ msgstr "أجرِ التعديلات، ثم اضغط «تشغيل» مرة أخرى:"
+
+#, python-format
+#~ msgid "%(counter)s campaign matches."
+#~ msgid_plural "%(counter)s campaigns match."
+#~ msgstr[0] "لا توجد حملات مطابقة."
+#~ msgstr[1] "حملة واحدة مطابقة."
+#~ msgstr[2] "حملتان مطابقتان."
+#~ msgstr[3] "%(counter)s حملات مطابقة."
+#~ msgstr[4] "%(counter)s حملة مطابقة."
+#~ msgstr[5] "%(counter)s حملة مطابقة."
+
+#~ msgid "Campaign list"
+#~ msgstr "قائمة الحملات"
+
+#~ msgid "No campaigns match this search and these filters."
+#~ msgstr "لا توجد حملات تطابق هذا البحث وعوامل التصفية هذه."
+
+#~ msgid "No campaigns yet."
+#~ msgstr "لا توجد حملات بعد."
+
+#~ msgid ""
+#~ "Pick a project, a creative, an audience and a budget, then press Run."
+#~ msgstr "اختر مشروعًا وإعلانًا وجمهورًا وميزانية، ثم اضغط «تشغيل»."
+
+#~ msgid "What happens when you press Run"
+#~ msgstr "ماذا يحدث عند الضغط على «تشغيل»"
+
+#~ msgid ""
+#~ "The campaign goes to our media team as AI Building. They usually review "
+#~ "it within 4 hours."
+#~ msgstr ""
+#~ "تنتقل الحملة إلى فريق الإعلانات بحالة «قيد الإعداد بالذكاء الاصطناعي». "
+#~ "يراجعها عادةً خلال 4 ساعات."
+
+#~ msgid "Once approved, it goes Live and leads start arriving in your CRM."
+#~ msgstr ""
+#~ "بعد الموافقة تبدأ الحملة ويصل العملاء المحتملون إلى نظام إدارة العملاء "
+#~ "لديك."
+
+#~ msgid ""
+#~ "If something needs fixing, it comes back as Needs Changes with the reason."
+#~ msgstr ""
+#~ "إذا احتاج شيء إلى تعديل، تعود الحملة بحالة «تحتاج إلى تعديلات» مع السبب."
+
+#~ msgid "Only an approved task waiting for launch can be marked deployed."
+#~ msgstr "لا يمكن تسجيل الإطلاق إلا لمهمة موافق عليها بانتظار الإطلاق."
+
+#~ msgid "Approved, waiting for launch"
+#~ msgstr "موافق عليها، بانتظار الإطلاق"
+
+#~ msgid ""
+#~ "Every approved campaign whose ad set isn't recorded yet. The broker sees "
+#~ "AI Building until then."
+#~ msgstr ""
+#~ "كل حملة موافق عليها لم تُسجَّل مجموعتها الإعلانية بعد. يرى الوسيط «قيد "
+#~ "الإعداد» حتى ذلك الحين."
+
+#~ msgid ""
+#~ "Your approved campaigns whose ad set isn't recorded yet. The broker sees "
+#~ "AI Building until then."
+#~ msgstr ""
+#~ "حملاتك الموافق عليها التي لم تُسجَّل مجموعتها الإعلانية بعد. يرى الوسيط «قيد "
+#~ "الإعداد» حتى ذلك الحين."
+
+#~ msgid ""
+#~ "Launch the campaign from the brief, then record what the network gave. "
+#~ "The broker sees it Live."
+#~ msgstr ""
+#~ "أطلق الحملة من الموجز، ثم سجّل ما أعطته الشبكة. سيراها الوسيط «قيد "
+#~ "التشغيل»."
+
+#~ msgid ""
+#~ "Approved. The brief is ready; launch the campaign and mark it deployed."
+#~ msgstr "تمت الموافقة. الموجز جاهز؛ أطلق الحملة ثم سجّل الإطلاق."
+
 #~ msgid "Open the developer read-only view"
 #~ msgstr "الدخول إلى عرض المطوّر للقراءة فقط"
 
@@ -4749,3 +5185,77 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 
 #~ msgid "A broker is either the owner or a team member, not both."
 #~ msgstr "الوسيط إما مالك أو عضو فريق، وليس الاثنين معًا."
+
+#~ msgid "Owned"
+#~ msgstr "مملوك"
+
+#~ msgid "Shared with us"
+#~ msgstr "مُشارَك معنا"
+
+#~ msgid "ownership"
+#~ msgstr "الملكية"
+
+#~ msgid "currency"
+#~ msgstr "العملة"
+
+#~ msgid "ISO code, e.g. EGP or USD."
+#~ msgstr "رمز ISO، مثل EGP أو USD."
+
+#~ msgid "time zone"
+#~ msgstr "المنطقة الزمنية"
+
+#~ msgid "As in Ads Manager, e.g. Africa/Cairo."
+#~ msgstr "كما في مدير الإعلانات، مثل Africa/Cairo."
+
+#~ msgid "Meta status is not active"
+#~ msgstr "الحالة في Meta ليست نشطة"
+
+#, python-format
+#~ msgid "Connected %(bm)s."
+#~ msgstr "تم ربط %(bm)s."
+
+#~ msgid "Token"
+#~ msgstr "الرمز"
+
+#~ msgid "Sync"
+#~ msgstr "المزامنة"
+
+#~ msgid "token"
+#~ msgstr "الرمز"
+
+#~ msgid "last sync"
+#~ msgstr "آخر مزامنة"
+
+#~ msgid "OK"
+#~ msgstr "ناجحة"
+
+#~ msgid "Never synced"
+#~ msgstr "لم تتم المزامنة بعد"
+
+#~ msgid "Sync ad accounts from Meta"
+#~ msgstr "مزامنة الحسابات الإعلانية من Meta"
+
+#~ msgid "Save and sync"
+#~ msgstr "حفظ ومزامنة"
+
+#, python-format
+#~ msgid "%(bm)s: sync failed: %(reason)s"
+#~ msgstr "%(bm)s: فشلت المزامنة: %(reason)s"
+
+#, python-format
+#~ msgid "%(bm)s: %(new)d new, %(updated)d updated, %(removed)d removed."
+#~ msgstr "%(bm)s: %(new)d جديد، %(updated)d محدَّث، %(removed)d محذوف."
+
+#~ msgid "System user token"
+#~ msgstr "رمز مستخدم النظام"
+
+#, python-format
+#~ msgid ""
+#~ "Current token: %(masked)s. Leave blank to keep it; a new one is checked "
+#~ "with Meta before it replaces the old one."
+#~ msgstr ""
+#~ "الرمز الحالي: %(masked)s. اتركه فارغًا للإبقاء عليه؛ يُتحقق من الرمز الجديد "
+#~ "مع Meta قبل أن يحل محل القديم."
+
+#~ msgid "Enter the numeric Meta business ID."
+#~ msgstr "أدخل معرّف النشاط التجاري الرقمي في Meta."

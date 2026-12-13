@@ -84,7 +84,7 @@ services:
       uvicorn leadshub.asgi:application --host 0.0.0.0 --port 8000
       --reload
       --reload-dir accounts --reload-dir catalog --reload-dir creatives
-      --reload-dir campaigns --reload-dir reviews --reload-dir leads --reload-dir adops
+      --reload-dir campaigns --reload-dir reviews --reload-dir leads --reload-dir adops --reload-dir ad_channels
       --reload-dir leadshub --reload-dir templates --reload-dir locale
       --reload-include "*.html" --reload-include "*.mo"
     ports:
