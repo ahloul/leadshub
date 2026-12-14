@@ -149,6 +149,8 @@ class ReviewTaskView(
         self.meta_form_id = ""
         self.building = False
         self._meta_options = None
+        self.budget_usd = self.starts_on = self.ends_on = self.interests = ""
+        self.creative_ids = []
         self._load()
         self._resume_meta_build()
 
@@ -330,7 +332,8 @@ class ReviewTaskView(
     @live.permission_required(REVIEW)
     @live.event_handler()
     def approve(self, **kwargs):
-        self._run(services.approve, _("Approved. The brief is ready; create the campaign and record it here."))
+        if self._run(services.approve, _("Approved. The brief is ready; create the campaign and record it here.")):
+            self._resume_meta_build()
 
     @live.permission_required(REVIEW)
     @live.event_handler()

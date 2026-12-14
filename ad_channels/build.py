@@ -528,6 +528,17 @@ def _run_build(meta, launch, campaign, creatives, now):
     meta.set_status(launch.meta_campaign_id, "ACTIVE")
 
 
+def mark_failed(campaign, reason):
+    """The build is on Meta but LeadsHub couldn't record it: offer "Build again" or "Discard build".
+
+    Call after pausing it on Meta. Building again switches it back on and
+    returns the same ad set, without creating anything twice.
+    """
+    MetaLaunch.objects.filter(campaign=campaign).update(
+        status=MetaLaunch.Status.BUILD_FAILED, last_error=str(reason)[:2000], updated_at=timezone.now()
+    )
+
+
 def discard_build(campaign):
     """Delete a failed build from Meta so the campaign can be built again from scratch."""
     with transaction.atomic():

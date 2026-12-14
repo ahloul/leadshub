@@ -933,6 +933,35 @@ class BuildOnMetaTests(ReviewSetup):
         self.assertTrue(self.task.awaiting_deployment)
         self.assertFalse(PlatformCampaign.objects.filter(request=self.campaign).exists())
 
+    def test_failed_recording_can_be_built_again_or_discarded(self):
+        """Final review: a build paused because recording failed must not lock the task."""
+        from ad_channels.models import MetaLaunch
+
+        with mock.patch("campaigns.services.record_platform_campaign", side_effect=ValidationError("taken")):
+            with self.assertRaises(ValidationError):
+                self.build()
+        launch = self.stored_launch()
+        self.assertEqual(launch.status, MetaLaunch.Status.BUILD_FAILED)
+        self.assertIn("taken", launch.last_error)
+        self.build()
+        self.refresh()
+        self.assertEqual(self.campaign.status, Status.LIVE)
+        self.assertEqual(len(self.meta.called("create_campaign")), 1)
+        self.assertEqual(self.meta.called("set_status")[-1],
+                         {"object_id": self.stored_launch().meta_campaign_id, "status": "ACTIVE"})
+
+    def test_approving_on_the_page_offers_the_build(self):
+        """Final review: the form appears after approving from the same page, without a reload."""
+        from .views import ReviewTaskView
+
+        task = ReviewTask.objects.get(campaign=self.sent_campaign())
+        page = live(ReviewTaskView, self.buyer, f"/en/back-office/queue/{task.pk}/", pk=task.pk)
+        page.send_event("approve")
+        context = page.view_instance.get_context_data()
+        self.assertTrue(context["can_build"])
+        self.assertEqual(page.get_state()["budget_usd"], "25.86")
+        self.assertIn('dj-submit="build_on_meta"', page.render())
+
     def test_a_meta_refusal_is_a_validation_error_and_resumes(self):
         from ad_channels.meta_ads.client import MetaError
 

@@ -345,11 +345,18 @@ def build_on_network(*, actor, task_id, ad_account, page_id, lead_form_id, setti
             task.deployed_by = actor
             task.deployed_at = now
             task.save(update_fields=["deployed_by", "deployed_at"])
-    except Exception:
+    except Exception as error:
+        # It runs on Meta but isn't recorded here: pause it, and leave the build
+        # failed so the page offers "Build again" or "Discard build".
         try:
             client.pause(campaign)
         except IntegrationError:
             logger.exception("Couldn't pause campaign %s on Meta after recording failed", campaign.pk)
+        reason = " ".join(getattr(error, "messages", None) or [str(error)])
+        meta_build.mark_failed(
+            campaign, _("Built on Meta and paused again, because LeadsHub couldn't record it: %(reason)s")
+            % {"reason": reason},
+        )
         raise
     return task
 

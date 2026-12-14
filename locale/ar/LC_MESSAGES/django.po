@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 00:57+0200\n"
+"POT-Creation-Date: 2026-12-15 01:06+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -1047,7 +1047,9 @@ msgstr "صفحة الوسيط الخاصة لم يتم التحقق منها ب�
 msgid ""
 "No Meta ad account is ready. Connect a Business Manager with Facebook and "
 "add its ad accounts."
-msgstr "لا يوجد حساب إعلاني جاهز على Meta. اربط مدير أعمال بفيسبوك وأضف حساباته الإعلانية."
+msgstr ""
+"لا يوجد حساب إعلاني جاهز على Meta. اربط مدير أعمال بفيسبوك وأضف حساباته "
+"الإعلانية."
 
 #: ad_channels/build.py:272
 msgid ""
@@ -1140,41 +1142,41 @@ msgid ""
 "a developer."
 msgstr "حدث خطأ أثناء البناء. أعد البناء؛ وإن استمر الفشل فأبلغ مطورًا."
 
-#: ad_channels/build.py:543
+#: ad_channels/build.py:554
 msgid "Only a build that failed can be discarded."
 msgstr "لا يمكن تجاهل إلا بناء تعذّر."
 
-#: ad_channels/build.py:573
+#: ad_channels/build.py:584
 msgid "This campaign isn't running on Meta."
 msgstr "هذه الحملة لا تعمل على ميتا."
 
-#: ad_channels/build.py:597
+#: ad_channels/build.py:608
 msgid "Someone changed this campaign meanwhile. Reload the page and try again."
 msgstr "غيّر شخص آخر هذه الحملة في الأثناء. أعد تحميل الصفحة وحاول مرة أخرى."
 
-#: ad_channels/build.py:633
+#: ad_channels/build.py:644
 msgid "Enter a budget above zero."
 msgstr "أدخل ميزانية أكبر من صفر."
 
-#: ad_channels/build.py:637
+#: ad_channels/build.py:648
 msgid "Choose an end date after today."
 msgstr "اختر تاريخ انتهاء بعد اليوم."
 
-#: ad_channels/build.py:639
+#: ad_channels/build.py:650
 #, python-format
 msgid "The end date can't be after the broker's end date, %(date)s."
 msgstr "لا يمكن أن يكون تاريخ الانتهاء بعد تاريخ انتهاء الوسيط، %(date)s."
 
-#: ad_channels/build.py:642
+#: ad_channels/build.py:653
 #, python-format
 msgid "The end date can't be before the start, %(date)s."
 msgstr "لا يمكن أن يكون تاريخ الانتهاء قبل البداية، %(date)s."
 
-#: ad_channels/build.py:645 campaigns/services.py:279
+#: ad_channels/build.py:656 campaigns/services.py:279
 msgid "A total budget needs an end date."
 msgstr "تحتاج الميزانية الإجمالية إلى تاريخ انتهاء."
 
-#: ad_channels/build.py:647
+#: ad_channels/build.py:658
 #, python-format
 msgid "Keep an end date: the broker's campaign ends on %(date)s."
 msgstr "احتفظ بتاريخ انتهاء: تنتهي حملة الوسيط في %(date)s."
@@ -3289,7 +3291,6 @@ msgid "title"
 msgstr "العنوان"
 
 #: creatives/models.py:95
-#, no-python-format
 msgid "As the ad states it, for example \"5% down payment, 10-year plan\"."
 msgstr "كما يذكره الإعلان، مثل \"مقدم 5% وتقسيط على 10 سنوات\"."
 
@@ -3884,7 +3885,7 @@ msgstr "حُفظت المرحلة."
 msgid "Note added."
 msgstr "أُضيفت الملاحظة."
 
-#: leads/views.py:267 reviews/views.py:323
+#: leads/views.py:267 reviews/views.py:325
 msgid "Assignment saved."
 msgstr "تم حفظ الإسناد."
 
@@ -4478,24 +4479,31 @@ msgstr "لهذا الطلب إنشاء على Meta. أعد الإنشاء هنا
 msgid "This network isn't built from LeadsHub. Create the campaign by hand."
 msgstr "لا تُنشأ حملات هذه المنصة من LeadsHub. أنشئ الحملة يدويًا."
 
-#: reviews/services.py:380
+#: reviews/services.py:357
+#, python-format
+msgid ""
+"Built on Meta and paused again, because LeadsHub couldn't record it: "
+"%(reason)s"
+msgstr "أُنشئت على Meta ثم أُوقفت مؤقتًا، لأن LeadsHub لم يتمكن من تسجيلها: %(reason)s"
+
+#: reviews/services.py:387
 msgid "Only a relaunch task records a relaunch."
 msgstr "لا تُسجَّل إعادة الإطلاق إلا من مهمة إعادة إطلاق."
 
-#: reviews/services.py:452
+#: reviews/services.py:459
 msgid "past due"
 msgstr "تجاوزت الموعد"
 
-#: reviews/services.py:454
+#: reviews/services.py:461
 #, python-format
 msgid "%(minutes)d min left"
 msgstr "متبقٍ %(minutes)d دقيقة"
 
-#: reviews/services.py:455
+#: reviews/services.py:462
 msgid "nobody"
 msgstr "لا أحد"
 
-#: reviews/services.py:458
+#: reviews/services.py:465
 #, python-format
 msgid "%(campaign)s for %(office)s · %(when)s · assigned to %(who)s"
 msgstr "%(campaign)s لمكتب %(office)s · %(when)s · مسندة إلى %(who)s"
@@ -4546,7 +4554,9 @@ msgstr "ابنِ على ميتا"
 msgid ""
 "LeadsHub creates the campaign, ad set and ads paused, switches them on, and "
 "records the ad set here. The broker's request goes Live."
-msgstr "ينشئ LeadsHub الحملة ومجموعة الإعلانات والإعلانات متوقفة، ثم يشغّلها ويسجّل مجموعة الإعلانات هنا. يصبح طلب الوسيط قيد التشغيل."
+msgstr ""
+"ينشئ LeadsHub الحملة ومجموعة الإعلانات والإعلانات متوقفة، ثم يشغّلها ويسجّل "
+"مجموعة الإعلانات هنا. يصبح طلب الوسيط قيد التشغيل."
 
 #: reviews/templates/reviews/_meta_build.html:8
 msgid "The last build stopped:"
@@ -4560,7 +4570,9 @@ msgstr "نموذج العملاء المحتملين"
 msgid ""
 "Adjust within what the broker approved. Anything more goes back to the "
 "broker as a change request."
-msgstr "عدّل في حدود ما وافق عليه الوسيط. أي شيء أكثر من ذلك يعود إلى الوسيط كطلب تعديل."
+msgstr ""
+"عدّل في حدود ما وافق عليه الوسيط. أي شيء أكثر من ذلك يعود إلى الوسيط كطلب "
+"تعديل."
 
 #: reviews/templates/reviews/_meta_build.html:41
 msgid "Ad spend (USD)"
@@ -4902,8 +4914,8 @@ msgstr "أكثر من 4 ساعات"
 msgid "Take this task"
 msgstr "تولَّ هذه المهمة"
 
-#: reviews/templates/reviews/task.html:181 reviews/views.py:312
-#: reviews/views.py:418
+#: reviews/templates/reviews/task.html:181 reviews/views.py:314
+#: reviews/views.py:421
 msgid "This task is assigned to someone else. Ask the lead to reassign it."
 msgstr "هذه المهمة مسندة إلى شخص آخر. اطلب من قائد الفريق إعادة إسنادها."
 
@@ -5034,39 +5046,39 @@ msgstr "كل المفتوحة"
 msgid "Mine"
 msgstr "مهامي"
 
-#: reviews/views.py:328
+#: reviews/views.py:330
 msgid "The task is yours. Decide it before the time runs out."
 msgstr "المهمة لك الآن. اتخذ القرار قبل انتهاء الوقت."
 
-#: reviews/views.py:333
+#: reviews/views.py:335
 msgid "Approved. The brief is ready; create the campaign and record it here."
 msgstr "تمت الموافقة. الموجز جاهز؛ أنشئ الحملة ثم سجّلها هنا."
 
-#: reviews/views.py:339
+#: reviews/views.py:342
 msgid "Sent back to the broker with your reasons."
 msgstr "أُعيدت إلى الوسيط مع أسبابك."
 
-#: reviews/views.py:358
+#: reviews/views.py:361
 msgid "Campaign recorded. The broker's request is Live."
 msgstr "سُجّلت الحملة. طلب الوسيط الآن قيد التشغيل."
 
-#: reviews/views.py:396
+#: reviews/views.py:399
 msgid "Check the budget, dates and creatives."
 msgstr "راجع الميزانية والتواريخ والمواد الإعلانية."
 
-#: reviews/views.py:400
+#: reviews/views.py:403
 msgid "Choose the ad account, the Facebook page and the lead form."
 msgstr "اختر الحساب الإعلاني وصفحة فيسبوك ونموذج العملاء المحتملين."
 
-#: reviews/views.py:414
+#: reviews/views.py:417
 msgid "Built on Meta and switched on. The broker's request is Live."
 msgstr "أُنشئت على Meta وشُغّلت. طلب الوسيط الآن قيد التشغيل."
 
-#: reviews/views.py:426
+#: reviews/views.py:429
 msgid "The build was deleted from Meta. Start again when ready."
 msgstr "حُذف البناء من ميتا. ابدأ من جديد عندما تكون جاهزًا."
 
-#: reviews/views.py:438
+#: reviews/views.py:441
 msgid "Relaunch recorded. Leads that waited go to the campaign now."
 msgstr "سُجّلت إعادة الإطلاق. يذهب العملاء المحتملون المنتظرون إلى الحملة الآن."
 
