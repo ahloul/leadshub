@@ -14,6 +14,7 @@ from django.conf import settings
 from django.views.decorators.debug import sensitive_variables
 from facebook_business.adobjects.adaccount import AdAccount
 from facebook_business.adobjects.business import Business
+from facebook_business.adobjects.lead import Lead
 from facebook_business.adobjects.user import User
 from facebook_business.api import FacebookAdsApi
 from facebook_business.exceptions import FacebookError, FacebookRequestError
@@ -36,6 +37,10 @@ _AD_ACCOUNT_FIELDS = [
     AdAccount.Field.account_status,
     AdAccount.Field.currency,
 ]
+
+
+# What leads.parsers.meta_details reads (docs/INTEGRATION_GUIDE.md §2).
+LEAD_FIELDS = ["id", "created_time", "ad_id", "adset_id", "campaign_id", "form_id", "is_organic", "field_data"]
 
 
 class MetaError(Exception):
@@ -131,6 +136,20 @@ class MetaClient:
         with self._errors():
             business = Business(fbid=business_id, api=self._api).api_get(fields=[Business.Field.name])
         return str(business_id), business.get(Business.Field.name, "") or str(business_id)
+
+    def get_lead(self, lead_id: str) -> dict:
+        """The JSON of ``GET /{leadgen_id}``, with ``adset_id``, the routing key (SRS §6.1, FR-7.6)."""
+        lead = Lead(fbid=lead_id, api=self._api)
+        with self._errors():
+            lead.api_get(fields=LEAD_FIELDS)
+        return lead.export_all_data()
+
+    def account_status(self, account_id: str) -> int:
+        """Meta's ``account_status`` of ``act_…``: 1 is active (FR-6.12)."""
+        account = AdAccount(fbid=account_id, api=self._api)
+        with self._errors():
+            account.api_get(fields=[AdAccount.Field.account_status])
+        return int(account.get(AdAccount.Field.account_status) or 0)
 
     def _errors(self):
         return _TranslateErrors(self._token)

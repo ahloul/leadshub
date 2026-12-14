@@ -33,6 +33,10 @@ class FakeMeta:
         self.business_error = None
         self.exchanged = []
         self.exchange_error = None
+        self.leads = {}  # leadgen id -> JSON of GET /{leadgen_id}
+        self.lead_errors = {}  # token -> MetaError raised by get_lead
+        self.statuses = {}  # act_... -> Meta account_status
+        self.status_error = None
 
     def __call__(self, token):
         self.tokens.append(token)
@@ -53,6 +57,19 @@ class FakeMeta:
         if self.exchange_error:
             raise self.exchange_error
         return TOKEN
+
+    def get_lead(self, lead_id):
+        token = self.tokens[-1]
+        if token in self.lead_errors:
+            raise self.lead_errors[token]
+        if lead_id not in self.leads:
+            raise MetaError(f"Lead {lead_id} not found (Meta error 100)")
+        return dict(self.leads[lead_id])
+
+    def account_status(self, account_id):
+        if self.status_error:
+            raise self.status_error
+        return self.statuses.get(account_id, 1)
 
     def list_ad_accounts(self, business_id):
         if self.list_error:

@@ -91,3 +91,30 @@ class ExchangeCodeTests(TestCase):
             with self.assertRaisesMessage(MetaError, "system-user token") as caught:
                 meta_client.MetaClient(TOKEN).business_for_token()
         self.assertTrue(caught.exception.token_rejected)
+
+
+class ReadCallsTests(TestCase):
+    """The SDK calls behind MetaClient.fetch_lead and account_health (FR-7.6, FR-6.12)."""
+
+    def test_get_lead_asks_for_the_routing_id_and_returns_plain_json(self):
+        data = {"id": "900183_441", "adset_id": "6001_7721", "field_data": [{"name": "email", "values": ["a@b.c"]}]}
+        with mock.patch.object(meta_client.Lead, "api_get", autospec=True) as api_get, \
+                mock.patch.object(meta_client.Lead, "export_all_data", return_value=data):
+            result = meta_client.MetaClient(TOKEN).get_lead("900183_441")
+        self.assertEqual(result, data)
+        fields = api_get.call_args.kwargs["fields"]
+        self.assertIn("adset_id", fields)
+        self.assertIn("field_data", fields)
+
+    def test_account_status_is_an_int(self):
+        with mock.patch.object(meta_client.AdAccount, "api_get", autospec=True), \
+                mock.patch.object(meta_client.AdAccount, "get", return_value="2"):
+            self.assertEqual(meta_client.MetaClient(TOKEN).account_status("act_1"), 2)
+
+    def test_lead_errors_are_scrubbed(self):
+        body = json.dumps({"error": {"message": f"bad {TOKEN}", "code": 100}})
+        error = FacebookRequestError("boom", {"method": "GET", "path": "/x"}, 400, {}, body)
+        with mock.patch.object(meta_client.Lead, "api_get", side_effect=error):
+            with self.assertRaises(MetaError) as caught:
+                meta_client.MetaClient(TOKEN).get_lead("1")
+        self.assertNotIn(TOKEN, str(caught.exception))

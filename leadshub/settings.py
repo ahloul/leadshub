@@ -401,7 +401,10 @@ Q_CLUSTER = {
 # Ad networks (campaigns.integrations, docs/INTEGRATIONS.md): channel → client
 # class. Channels not listed use the manual client, which makes no calls.
 # For example: {"meta": "campaigns.integrations.meta.MetaClient"}.
-AD_PLATFORM_CLIENTS = {}
+# Meta turns on with the Meta app (US-META-01): tokens come from the Business
+# Managers connected with Facebook Login. Tests keep the manual client and
+# choose one with override_settings.
+AD_PLATFORM_CLIENTS = {"meta": "campaigns.integrations.meta.MetaClient"} if META_APP_ID and not TESTING else {}
 
 # Lead webhooks (leads.webhooks, docs/INTEGRATIONS.md). Without a secret the
 # webhook refuses every request, so nothing reaches the CRM unsigned.
