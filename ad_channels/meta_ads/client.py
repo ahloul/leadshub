@@ -34,6 +34,7 @@ _AD_ACCOUNT_FIELDS = [
     AdAccount.Field.id,
     AdAccount.Field.name,
     AdAccount.Field.account_status,
+    AdAccount.Field.currency,
 ]
 
 
@@ -52,7 +53,8 @@ class AdAccountInfo:
     id: str  # "act_<number>"
     name: str
     status: int  # Meta account_status, 1 = active
-    ownership: str  # OWNED or SHARED; decides which Business Manager keeps it, not stored
+    ownership: str  # OWNED or SHARED
+    currency: str = ""  # Meta's billing currency, e.g. "USD" or "EGP"
 
 
 class MetaClient:
@@ -110,6 +112,7 @@ class MetaClient:
                             name=acc.get(AdAccount.Field.name, ""),
                             status=int(acc.get(AdAccount.Field.account_status, 0)),
                             ownership=ownership,
+                            currency=acc.get(AdAccount.Field.currency, ""),
                         ),
                     )
         return list(found.values())

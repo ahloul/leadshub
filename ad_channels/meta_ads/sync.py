@@ -100,3 +100,25 @@ def recheck_token(bm) -> None:
         adops_services.record_token_check(bm, error=str(error), rejected=error.token_rejected)
     else:
         adops_services.record_token_check(bm)
+
+
+def describe_ad_account(bm, external_id: str):
+    """Meta's details of ``external_id`` (``act_…``) in Business Manager ``bm``, as ``AdAccountInfo``.
+
+    Used when staff add a Meta ad account in adops (decided 2026-12-14). Raises
+    ``SyncError`` with a message staff can act on when the manager isn't
+    connected, Meta fails, or the account isn't one of the manager's
+    (owned or shared). A token Meta refuses is marked invalid.
+    """
+    if not bm.has_valid_token:
+        raise SyncError(_("Connect %(bm)s with Facebook first, so Meta can confirm the ad account.") % {"bm": bm})
+    try:
+        accounts = client_for(bm.get_token()).list_ad_accounts(bm.external_id)
+    except MetaError as error:
+        if error.token_rejected:
+            adops_services.record_token_check(bm, error=str(error), rejected=True)
+        raise SyncError(str(error)) from None
+    for info in accounts:
+        if info.id == external_id:
+            return info
+    raise SyncError(_("%(id)s isn't an ad account of %(bm)s on Meta.") % {"id": external_id, "bm": bm})

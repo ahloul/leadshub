@@ -17,8 +17,8 @@ REJECTED = MetaError("Error validating access token (Meta error 190)", token_rej
 TEST_KEYS = override_settings(META_TOKEN_KEYS=[Fernet.generate_key().decode()])
 
 
-def account(id_="act_1", *, name="Account 1", status=1, ownership=OWNED):
-    return AdAccountInfo(id=id_, name=name, status=status, ownership=ownership)
+def account(id_="act_1", *, name="Account 1", status=1, ownership=OWNED, currency="USD"):
+    return AdAccountInfo(id=id_, name=name, status=status, ownership=ownership, currency=currency)
 
 
 class FakeMeta:

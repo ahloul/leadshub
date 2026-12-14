@@ -292,3 +292,73 @@ class ConnectViewTests(TestCase):
             for secret in (TOKEN, "the-code", "app-secret-xyz"):
                 self.assertNotIn(secret, page)
                 self.assertNotIn(secret, response["Location"])
+
+
+@TEST_KEYS
+class AddMetaAdAccountTests(TestCase):
+    """Staff add each Meta ad account; it is checked against its Business Manager (decided 2026-12-14)."""
+
+    ADD = "/en/admin/adops/adaccount/add/"
+
+    def setUp(self):
+        from ad_channels.test_utils import account
+
+        self.meta = meta_patches(self)
+        self.bm = make_connected_bm()
+        self.meta.accounts["111"] = [account("act_100200300", name="Cairo ads", currency="EGP")]
+        self.client.force_login(make_user("platform", Role.PLATFORM_ADMIN))
+
+    def add(self, external_id="act_100200300", *, channel="meta", bm=None, name=""):
+        data = {
+            "channel": channel,
+            "external_id": external_id,
+            "name": name,
+            # The health history inline's management form.
+            "health_changes-TOTAL_FORMS": "0",
+            "health_changes-INITIAL_FORMS": "0",
+        }
+        if channel == "meta":
+            data["business_manager"] = (bm or self.bm).pk
+        return self.client.post(self.ADD, data)
+
+    def test_meta_account_takes_name_and_currency_from_meta(self):
+        response = self.add()
+        self.assertEqual(response.status_code, 302, response.content.decode()[:500])
+        account = AdAccount.objects.get(external_id="act_100200300")
+        self.assertEqual((account.name, account.currency), ("Cairo ads", "EGP"))
+        self.assertEqual(self.meta.tokens, [TOKEN])
+
+    def test_a_name_typed_by_staff_is_kept(self):
+        self.add(name="Our name")
+        self.assertEqual(AdAccount.objects.get(external_id="act_100200300").name, "Our name")
+
+    def test_meta_account_must_belong_to_the_business_manager(self):
+        response = self.add("act_999999999")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "isn&#x27;t an ad account of BM One")
+        self.assertFalse(AdAccount.objects.exists())
+
+    def test_meta_account_needs_a_connected_business_manager(self):
+        typed = BusinessManager.objects.create(name="Typed in", external_id="555")
+        response = self.add(bm=typed)
+        self.assertContains(response, "Connect Typed in with Facebook first")
+        self.assertFalse(AdAccount.objects.exists())
+        self.assertEqual(self.meta.tokens, [])
+
+    def test_a_meta_failure_is_shown_without_the_token(self):
+        self.meta.list_error = MetaError("Couldn't reach Meta; try again later.")
+        response = self.add()
+        self.assertContains(response, "Couldn&#x27;t reach Meta")
+        self.assertNotContains(response, TOKEN)
+        self.assertFalse(AdAccount.objects.exists())
+
+    def test_a_rejected_token_marks_the_manager_invalid(self):
+        self.meta.list_error = REJECTED
+        self.add()
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
+
+    def test_google_account_is_not_checked(self):
+        response = self.add("123-456-7890", channel="google")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.meta.tokens, [])

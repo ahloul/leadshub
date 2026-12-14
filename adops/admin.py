@@ -251,8 +251,36 @@ class HealthChangeInline(TabularInline):
         return False
 
 
+class AdAccountForm(forms.ModelForm):
+    """A new Meta ad account is checked against its Business Manager on Meta (US-META-01).
+
+    Meta gives its name (unless staff typed one) and its billing currency,
+    which the launch needs (US-META-02).
+    """
+
+    def clean(self):
+        cleaned = super().clean()
+        manager = cleaned.get("business_manager")
+        if (
+            self.instance.pk is None
+            and cleaned.get("channel") == "meta"
+            and cleaned.get("external_id")
+            and manager is not None
+            and not self.errors
+        ):
+            try:
+                info = meta_sync.describe_ad_account(manager, cleaned["external_id"])
+            except meta_sync.SyncError as error:
+                raise ValidationError(str(error)) from None
+            if not cleaned.get("name"):
+                cleaned["name"] = info.name[: AdAccount._meta.get_field("name").max_length]
+            self.instance.currency = info.currency
+        return cleaned
+
+
 @admin.register(AdAccount)
 class AdAccountAdmin(ModelAdmin):
+    form = AdAccountForm
     list_display = ["code", "external_id", "channel", "business_manager", "health", "running", "health_changed_at"]
     list_display_links = ["code", "external_id"]
     list_filter = ["health", "channel", "business_manager"]
