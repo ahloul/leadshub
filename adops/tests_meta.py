@@ -1,0 +1,294 @@
+"""Connecting a Business Manager with Facebook Login for Business (US-META-01, FR-6.10).
+
+Meta is never called: ``ad_channels.test_utils.meta_patches`` replaces it.
+"""
+
+from urllib.parse import parse_qs, urlparse
+
+from django.contrib.auth.models import Permission
+from django.test import TestCase, override_settings
+
+from accounts.roles import Role
+from accounts.test_utils import make_user
+from ad_channels.meta_ads.client import MetaError
+from ad_channels.meta_ads.sync import ConnectError, connect_business, recheck_token
+from ad_channels.test_utils import NEW_TOKEN, REJECTED, TEST_KEYS, TOKEN, make_connected_bm, meta_patches
+
+from .models import AdAccount, BusinessManager
+
+BM_URL = "/en/admin/adops/businessmanager/"
+
+
+@TEST_KEYS
+class ConnectBusinessTests(TestCase):
+    """A login code becomes a Business Manager with an encrypted token."""
+
+    def setUp(self):
+        self.meta = meta_patches(self)
+
+    def test_creates_bm_with_encrypted_valid_token(self):
+        bm, created = connect_business("the-code", "https://x/cb/")
+        self.assertTrue(created)
+        self.assertEqual((bm.external_id, bm.name), ("111", "BM One"))
+        self.assertEqual(bm.get_token(), TOKEN)
+        self.assertNotIn(TOKEN, bm.token_ciphertext)
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.VALID)
+        self.assertIsNotNone(bm.token_checked_at)
+        self.assertEqual(self.meta.exchanged, [("the-code", "https://x/cb/")])
+
+    def test_existing_business_updates_token_no_new_row(self):
+        old = make_connected_bm(name="Kept name", token=NEW_TOKEN, status="invalid", token_error="old")
+        bm, created = connect_business("c", "u")
+        self.assertFalse(created)
+        self.assertEqual(BusinessManager.objects.count(), 1)
+        old.refresh_from_db()
+        self.assertEqual(
+            (old.name, old.get_token(), old.token_status, old.token_error), ("Kept name", TOKEN, "valid", "")
+        )
+
+    def test_a_manager_typed_in_by_hand_gets_the_token(self):
+        typed = BusinessManager.objects.create(name="Typed in", external_id="111")
+        bm, created = connect_business("c", "u")
+        self.assertFalse(created)
+        self.assertEqual(bm.pk, typed.pk)
+        typed.refresh_from_db()
+        self.assertTrue(typed.has_valid_token)
+
+    def test_a_name_already_used_by_another_manager_is_made_unique(self):
+        BusinessManager.objects.create(name="BM One", external_id="999")
+        bm, created = connect_business("c", "u")
+        self.assertTrue(created)
+        self.assertEqual(bm.name, "BM One (111)")
+
+    def test_a_long_meta_name_is_cut_to_fit(self):
+        self.meta.business = ("111", "B" * 300)
+        bm, _ = connect_business("c", "u")
+        self.assertEqual(len(bm.name), 100)
+
+    def test_connecting_loads_no_ad_accounts(self):
+        """Decided 2026-12-14: staff add each ad account in adops."""
+        from ad_channels.test_utils import account
+
+        self.meta.accounts["111"] = [account("act_1"), account("act_2")]
+        connect_business("c", "u")
+        self.assertEqual(AdAccount.objects.count(), 0)
+
+    def test_reconnect_to_different_business_refused(self):
+        other = make_connected_bm(name="Other", business_id="222", token=NEW_TOKEN)
+        with self.assertRaisesMessage(ConnectError, "different business"):
+            connect_business("c", "u", expected=other)
+        other.refresh_from_db()
+        self.assertEqual(other.get_token(), NEW_TOKEN)
+        self.assertFalse(BusinessManager.objects.filter(external_id="111").exists())
+
+    def test_reconnect_same_business_replaces_token(self):
+        bm = make_connected_bm(token=NEW_TOKEN)
+        connect_business("c", "u", expected=bm)
+        bm.refresh_from_db()
+        self.assertEqual(bm.get_token(), TOKEN)
+
+    def test_meta_errors_save_nothing(self):
+        for attr in ("exchange_error", "business_error", "check_error"):
+            with self.subTest(attr):
+                setattr(self.meta, attr, REJECTED)
+                with self.assertRaisesMessage(ConnectError, "Meta refused the connection"):
+                    connect_business("c", "u")
+                setattr(self.meta, attr, None)
+        self.assertEqual(BusinessManager.objects.count(), 0)
+
+
+@TEST_KEYS
+class RecheckTokenTests(TestCase):
+    """The Recheck token action flags a token Meta no longer accepts."""
+
+    def setUp(self):
+        self.meta = meta_patches(self)
+        self.bm = make_connected_bm()
+
+    def test_revoked_token_is_flagged(self):
+        self.meta.check_error = REJECTED
+        recheck_token(self.bm)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
+        self.assertIn("Meta error 190", self.bm.token_error)
+
+    def test_meta_outage_keeps_the_current_status(self):
+        self.meta.check_error = MetaError("Couldn't reach Meta; try again later.")
+        recheck_token(self.bm)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.VALID)
+        self.assertEqual(self.bm.token_error, "Couldn't reach Meta; try again later.")
+
+    def test_a_manager_without_a_token_is_left_alone(self):
+        typed = BusinessManager.objects.create(name="Typed in", external_id="5")
+        recheck_token(typed)
+        typed.refresh_from_db()
+        self.assertEqual(typed.token_status, BusinessManager.TokenStatus.NONE)
+        self.assertEqual(self.meta.tokens, [])
+
+    def test_recheck_action_from_the_list(self):
+        self.client.force_login(make_user("admin", Role.PLATFORM_ADMIN))
+        self.meta.check_error = REJECTED
+        response = self.client.post(BM_URL, {"action": "recheck_tokens", "_selected_action": [self.bm.pk]}, follow=True)
+        self.assertContains(response, "token is Invalid")
+
+
+@TEST_KEYS
+@override_settings(
+    META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_LOGIN_CONFIG_ID="cfg-9", META_API_VERSION="v25.0",
+    META_LOGIN_REDIRECT_URI=None,
+)
+class ConnectViewTests(TestCase):
+    """The admin's Facebook Login for Business round trip, on the adops Business Managers."""
+
+    CONNECT = BM_URL + "connect/"
+    CALLBACK = BM_URL + "connect/callback/"
+
+    def setUp(self):
+        self.meta = meta_patches(self)
+        self.client.force_login(make_user("platform", Role.PLATFORM_ADMIN))
+
+    def start(self, url=None):
+        response = self.client.get(url or self.CONNECT)
+        self.assertEqual(response.status_code, 302)
+        return parse_qs(urlparse(response["Location"]).query)
+
+    def finish(self, **params):
+        state = self.client.session["meta_connect"]["state"]
+        return self.client.get(self.CALLBACK, {"state": state, "code": "the-code", **params})
+
+    def test_connect_redirects_to_dialog_with_state(self):
+        response = self.client.get(self.CONNECT)
+        url = urlparse(response["Location"])
+        q = parse_qs(url.query)
+        self.assertEqual(url.netloc + url.path, "www.facebook.com/v25.0/dialog/oauth")
+        self.assertEqual(q["client_id"], ["1"])
+        self.assertEqual(q["config_id"], ["cfg-9"])
+        self.assertEqual(q["response_type"], ["code"])
+        self.assertEqual(q["state"], [self.client.session["meta_connect"]["state"]])
+        self.assertTrue(q["redirect_uri"][0].endswith("/en/admin/adops/businessmanager/connect/callback/"))
+        self.assertNotIn("app-secret-xyz", response["Location"])
+
+    def test_redirect_uri_is_language_independent(self):
+        en = self.start()["redirect_uri"]
+        ar = self.start(self.CONNECT.replace("/en/", "/ar/"))["redirect_uri"]
+        self.assertEqual(en, ar)
+
+    def test_callback_creates_and_opens_change_page(self):
+        q = self.start()
+        response = self.finish()
+        bm = BusinessManager.objects.get(external_id="111")
+        self.assertRedirects(response, f"{BM_URL}{bm.pk}/change/", fetch_redirect_response=False)
+        self.assertEqual(self.meta.exchanged, [("the-code", q["redirect_uri"][0])])
+        page = self.client.get(response["Location"])
+        self.assertContains(page, "Connected BM One")
+        self.assertContains(page, "••••1234")
+
+    def test_list_offers_connect_and_the_page_offers_reconnect(self):
+        bm = make_connected_bm()
+        self.assertContains(self.client.get(BM_URL), "Connect with Facebook")
+        self.assertContains(self.client.get(f"{BM_URL}{bm.pk}/change/"), "Reconnect with Facebook")
+
+    def test_callback_returns_to_the_language_it_started_in(self):
+        self.start(self.CONNECT.replace("/en/", "/ar/"))
+        self.assertTrue(self.finish()["Location"].startswith("/ar/admin/"))
+
+    def test_wrong_or_missing_state_refused_without_calling_meta(self):
+        self.assertEqual(self.client.get(self.CALLBACK, {"code": "c", "state": "x"}).status_code, 403)
+        self.start()
+        self.assertEqual(self.client.get(self.CALLBACK, {"code": "c", "state": "wrong"}).status_code, 403)
+        self.assertEqual(self.client.get(self.CALLBACK, {"code": "c"}).status_code, 403)
+        self.assertEqual(self.meta.exchanged, [])
+        self.assertEqual(BusinessManager.objects.count(), 0)
+
+    def test_state_is_single_use(self):
+        self.start()
+        state = self.client.session["meta_connect"]["state"]
+        self.client.get(self.CALLBACK, {"state": state, "code": "the-code"})
+        again = self.client.get(self.CALLBACK, {"state": state, "code": "the-code"})
+        self.assertEqual(again.status_code, 403)
+        self.assertEqual(len(self.meta.exchanged), 1)
+
+    def test_cancelled_login_saves_nothing(self):
+        self.start()
+        response = self.finish(code="", error="access_denied")
+        self.assertRedirects(response, BM_URL, fetch_redirect_response=False)
+        self.assertContains(self.client.get(BM_URL), "cancelled")
+        self.assertEqual(BusinessManager.objects.count(), 0)
+
+    def test_connect_error_shown_and_nothing_saved(self):
+        self.meta.check_error = REJECTED
+        self.start()
+        response = self.finish()
+        self.assertRedirects(response, BM_URL, fetch_redirect_response=False)
+        self.assertContains(self.client.get(BM_URL), "Meta refused the connection")
+        self.assertEqual(BusinessManager.objects.count(), 0)
+
+    def test_reconnect_same_business_replaces_token(self):
+        bm = make_connected_bm(token=NEW_TOKEN, status="invalid")
+        self.start(f"{self.CONNECT}?bm={bm.pk}")
+        response = self.finish()
+        self.assertRedirects(response, f"{BM_URL}{bm.pk}/change/", fetch_redirect_response=False)
+        bm.refresh_from_db()
+        self.assertEqual((bm.get_token(), bm.token_status), (TOKEN, "valid"))
+
+    def test_reconnect_to_other_business_refused(self):
+        bm = make_connected_bm(name="Other", business_id="222", token=NEW_TOKEN)
+        self.start(f"{self.CONNECT}?bm={bm.pk}")
+        self.finish()
+        bm.refresh_from_db()
+        self.assertEqual(bm.get_token(), NEW_TOKEN)
+        self.assertEqual(BusinessManager.objects.count(), 1)
+
+    def test_add_only_user_cannot_replace_an_existing_token(self):
+        bm = make_connected_bm(token=NEW_TOKEN)
+        user = make_user("adder", Role.MEDIA_BUYER)  # Views Business Managers, can't change them.
+        user.user_permissions.add(Permission.objects.get(codename="add_businessmanager"))
+        self.client.force_login(user)
+        self.start()
+        response = self.finish()
+        self.assertRedirects(response, BM_URL, fetch_redirect_response=False)
+        self.assertContains(self.client.get(BM_URL), "already connected")
+        bm.refresh_from_db()
+        self.assertEqual(bm.get_token(), NEW_TOKEN)
+
+    def test_view_only_role_refused(self):
+        bm = make_connected_bm()
+        self.client.force_login(make_user("buyer", Role.MEDIA_BUYER))
+        self.assertEqual(self.client.get(self.CONNECT).status_code, 403)
+        self.assertEqual(self.client.get(f"{self.CONNECT}?bm={bm.pk}").status_code, 403)
+        self.assertEqual(self.meta.exchanged, [])
+
+    def test_reconnect_unknown_bm_is_404(self):
+        self.assertEqual(self.client.get(f"{self.CONNECT}?bm=999").status_code, 404)
+        self.assertEqual(self.client.get(f"{self.CONNECT}?bm=abc").status_code, 404)
+
+    def test_anonymous_goes_to_login(self):
+        self.client.logout()
+        response = self.client.get(self.CONNECT)
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("facebook.com", response["Location"])
+
+    @override_settings(META_LOGIN_CONFIG_ID=None)
+    def test_not_configured_shows_error(self):
+        response = self.client.get(self.CONNECT)
+        self.assertRedirects(response, BM_URL, fetch_redirect_response=False)
+        self.assertContains(self.client.get(BM_URL), "META_LOGIN_CONFIG_ID")
+
+    def test_arabic_admin_gets_arabic_messages(self):
+        self.start(self.CONNECT.replace("/en/", "/ar/"))
+        response = self.finish()
+        self.assertContains(self.client.get(response["Location"]), "تم ربط")
+
+    def test_no_secret_in_any_response(self):
+        self.meta.check_error = MetaError("bad")
+        self.start()
+        failed = self.finish()
+        self.meta.check_error = None
+        self.start()
+        ok = self.finish()
+        for response in (failed, ok):
+            page = self.client.get(response["Location"]).content.decode()
+            for secret in (TOKEN, "the-code", "app-secret-xyz"):
+                self.assertNotIn(secret, page)
+                self.assertNotIn(secret, response["Location"])
