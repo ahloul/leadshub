@@ -36,6 +36,13 @@ An unknown routing ID does not fail. The lead waits (`InboundLead.status =
 unmapped`, admin: Lead routing → Leads waiting) and is delivered on its own
 when a media buyer records a campaign with that ID.
 
+**Status (2026-12-15):** tasks 1 and 2 for Meta are done.
+`campaigns/integrations/meta.py` holds `MetaClient` (`fetch_lead`,
+`account_health`, and `launch`/`pause`/`resume`/`end` for "Build on Meta",
+US-META-02). It is named in `AD_PLATFORM_CLIENTS` whenever `META_APP_ID` is
+set (`leadshub/settings.py`). Section 2 stays as the reference for how it
+works.
+
 What is left for you:
 
 | # | Task | Meta | Google |
@@ -183,25 +190,19 @@ Then:
 
 ### The access token
 
-`fetch_lead` gets only the lead id, so use one token that can read the
-leads of every Page the ads run from. Use a **System User token** from the
-platform's Business Manager:
+There is no token in the settings. Each Business Manager is connected in
+the admin (Ad accounts → Business Managers → "Connect with Facebook"), which
+stores its system-user token encrypted on `adops.BusinessManager`
+(US-META-01, `META_TOKEN_KEYS`). `fetch_lead` gets only the lead id, so it
+tries each connected Business Manager, oldest first, until one can read the
+lead. A token Meta reports expired or revoked (error 190 or 102) is marked
+invalid and skipped until it is reconnected; a permission error on one Page
+(10 or 200) is not.
 
-- the System User is given the Pages as assets;
-- the token has the permissions `leads_retrieval`, `pages_show_list`,
-  `pages_read_engagement`, `pages_manage_metadata` and `ads_management`;
-- the app is allowed under each Page's *Settings → Leads access* (Lead
-  Access Manager), or Meta answers "permission error" even with a valid
-  token.
-
-If you need a different token per Page, the Page id is already stored with
-each lead (`InboundLead.payload["page_id"]`). Agree the change to the
-`fetch_lead` signature with the team first, because `leads.services.process`
-calls it.
-
-Store the token like any secret: in `.env` locally and as a Fly secret in
-production (`fly secrets set META_ACCESS_TOKEN=...`). Never commit it,
-never log it, never show it on a page.
+Each Business Manager's token needs `leads_retrieval` (set in the Facebook
+Login configuration, `.env.example`), the Pages as assets, and the app
+allowed under each Page's *Settings → Leads access* (Lead Access Manager),
+or Meta answers "permission error" even with a valid token.
 
 ## 3. Set the webhook secrets
 
@@ -213,12 +214,11 @@ Both webhooks **refuse every request while their secret is empty**
 | `META_APP_SECRET` | The Meta app's *App secret* (App settings → Basic) | Checking `X-Hub-Signature-256` on every POST |
 | `META_WEBHOOK_VERIFY_TOKEN` | Any long random string you choose | Answering Meta's subscription check (GET) |
 | `GOOGLE_LEAD_FORM_KEY` | Any long random string you choose | Must equal the *Key* typed in each Google lead form's webhook |
-| `META_ACCESS_TOKEN` | The System User token (section 2) | `fetch_lead` |
 
 Locally they go in `.env`, then restart the server. In production:
 
 ```
-fly secrets set META_APP_SECRET=... META_WEBHOOK_VERIFY_TOKEN=... GOOGLE_LEAD_FORM_KEY=... META_ACCESS_TOKEN=...
+fly secrets set META_APP_SECRET=... META_WEBHOOK_VERIFY_TOKEN=... GOOGLE_LEAD_FORM_KEY=...
 ```
 
 ## 4. Subscribe the webhooks
@@ -393,8 +393,9 @@ like real ones: send them only to a campaign recorded for testing.
 |---|---|
 | Meta's *Verify and save* fails | `META_WEBHOOK_VERIFY_TOKEN` differs from what you typed, isn't set, or the server wasn't restarted after `.env` changed. The URL must be HTTPS and public |
 | Every POST gets 403 | `META_APP_SECRET` is wrong or empty. The signature covers the raw body: a proxy that changes the body breaks it |
-| Leads are `failed` with "not connected yet" | `AD_PLATFORM_CLIENTS` doesn't name `MetaClient` (or `META_ACCESS_TOKEN` is empty, if you made it conditional) |
-| Leads are `failed` with a Meta permission error | The token lacks `leads_retrieval`, the Page isn't an asset of the System User, or the app isn't allowed in the Page's Leads access |
+| Leads are `failed` with "not connected yet" | `META_APP_ID` is empty, so `AD_PLATFORM_CLIENTS` keeps the manual client |
+| Leads are `failed` with "No Business Manager is connected" | Connect one in the admin (Ad accounts → Business Managers) |
+| Leads are `failed` with a Meta permission error | No connected Business Manager can read that Page's leads: its token lacks `leads_retrieval`, the Page isn't an asset of the System User, or the app isn't allowed in the Page's Leads access |
 | Leads are `unmapped` with an empty routing ID | `fetch_lead` didn't ask for `adset_id` in `fields` |
 | Leads are `unmapped` with a routing ID | No campaign or pool was recorded with that ID yet. They are delivered when it is (`route_waiting`); check the ID typed on "Create campaign" |
 | A Google lead is `test` and no broker got it | It was sent with "Send test data" (`is_test: true`). Test leads are never routed; that is intended |
@@ -406,8 +407,8 @@ Campaigns run on the platform's own ad accounts (admin → Ad accounts). When
 Meta disables one, staff mark it disabled there; its campaigns halt, their
 leads wait in staging, and relaunch tasks open in the review queue.
 
-You can make that automatic: implement
-`MetaClient.account_health(account)`. Return `"disabled"` when Meta reports
+This is automatic for Meta accounts whose Business Manager is connected
+(`MetaClient.account_health(account)`, done). Return `"disabled"` when Meta reports
 the account can't run ads (`GET /{account.external_id}?fields=account_status`;
 1 is active, anything else is not), `"healthy"` when it can, and raise
 `IntegrationError` on a failed call. A schedule (`adops.services.check_health`)
@@ -415,8 +416,9 @@ already asks every 15 minutes; with the manual client it changes nothing.
 Test it with `FakeClient.health` (`adops/tests.py`,
 `test_the_network_check_disables_what_it_reports`).
 
-`launch()` now receives the account to use: `launch(campaign, *,
-ad_account)`. It isn't called anywhere yet (staff create campaigns by hand).
+`launch()` builds the campaign on Meta for "Build on Meta" on the review
+task page (`reviews.services.build_on_network`, `ad_channels/build.py`);
+"Create campaign" by hand still works for every network.
 
 ## 9. Rules to keep
 

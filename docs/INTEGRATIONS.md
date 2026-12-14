@@ -72,7 +72,10 @@ Rules:
    office from the signed-in user. On success, create or update the office's
    `ConnectedAccount` rows with `external_id` and status `verified`.
    Follow the permission checklist in AGENTS.md for each new URL.
-2. **`MetaClient` and `GoogleClient`** implementing the methods above.
+2. **`GoogleClient`** implementing the methods above. `MetaClient` is
+   built (`campaigns/integrations/meta.py`, US-META-01/02): its tokens come
+   from the Business Managers connected in the admin, not from settings,
+   and it is named in `AD_PLATFORM_CLIENTS` whenever `META_APP_ID` is set.
 3. **The calls from the review queue** (ROADMAP M4, built in `reviews/`).
    Today a media buyer approves a task (`reviews.services.approve`, which
    writes the brief), creates the campaign by hand from the brief with the
@@ -80,13 +83,16 @@ Rules:
    (`reviews.services.create_campaign` →
    `campaigns.services.record_platform_campaign`, which saves a
    `PlatformCampaign` on the healthy ad account the buyer picked, and makes
-   the broker's request Live). To launch automatically, call
-   `client_for(campaign.channel).launch(campaign, ad_account=account)` from
-   that flow (the suggested account is
-   `adops.selectors.suggested_account(channel)`) and pass its result to
-   `record_platform_campaign`; keep "Create campaign" for the manual client.
-4. **`fetch_lead` on `MetaClient`** (the only piece of lead intake left).
-   Everything around it is built:
+   the broker's request Live). For Meta the task page also offers "Build
+   on Meta" (`reviews.services.build_on_network`), shown when the client
+   sets `builds_on_network`: it calls `launch(campaign, ad_account=...,
+   page_id=..., lead_form_id=..., settings=...)`, which builds the campaign
+   in `ad_channels/build.py` (each Meta ID saved as it comes back, so a
+   failed build resumes or is discarded), then records the ad set with
+   `record_platform_campaign`. If recording fails it pauses the campaign on
+   Meta. Joining an existing pool stays on "Create campaign".
+4. **Lead intake.** `MetaClient.fetch_lead` is built: it tries each
+   connected Business Manager's token, oldest first. Everything around it:
    - The webhooks. Set the secrets in the environment (Fly secrets in
      production; `.env.example` lists them):
      - `META_APP_SECRET`: Meta signs every POST with it
@@ -111,10 +117,10 @@ Rules:
    - Deducting a fee when a lead is delivered (SRS §4.3 step 4) waits for
      ROADMAP Q4.
 
-5. **`account_health` on `MetaClient`** (optional, ROADMAP Q24). Until it
-   exists, staff mark accounts disabled in the admin. Once it returns
-   `"disabled"`, the scheduled check halts the account's campaigns and opens
-   their relaunch tasks by itself. To relaunch automatically too, call
+5. **`account_health`** (ROADMAP Q24) is built on `MetaClient` for
+   accounts whose Business Manager is connected; staff still mark others
+   disabled in the admin. When it returns `"disabled"`, the scheduled check
+   halts the account's campaigns and opens their relaunch tasks by itself. To relaunch automatically too, call
    `launch(campaign, ad_account=...)` from the relaunch task and pass the
    result to `campaigns.services.relaunch`; keep "Record relaunch" for the
    manual client.
