@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -39,21 +40,65 @@ class Health(models.TextChoices):
 
 
 class BusinessManager(models.Model):
-    """A Meta Business Manager that holds some of the platform's ad accounts (FR-6.11)."""
+    """A Meta Business Manager that holds some of the platform's ad accounts (FR-6.11).
+
+    US-META-01: connecting it with Facebook Login for Business stores its
+    system-user token, encrypted (``ad_channels.crypto``); the Meta
+    integration reads it with ``get_token()``. Never render the token: only
+    ``masked_token``.
+    """
+
+    class TokenStatus(models.TextChoices):
+        NONE = "none", _("Not connected")
+        VALID = "valid", _("Valid")
+        INVALID = "invalid", _("Invalid")
 
     name = models.CharField(_("name"), max_length=100, unique=True)
     external_id = models.CharField(
         _("Business Manager ID"), max_length=40, blank=True, help_text=_("The ID Meta shows for it.")
     )
+    token_ciphertext = models.TextField(blank=True, editable=False)
+    token_hint = models.CharField(max_length=4, blank=True, editable=False)
+    token_status = models.CharField(
+        _("token status"), max_length=16, choices=TokenStatus.choices, default=TokenStatus.NONE, editable=False
+    )
+    token_checked_at = models.DateTimeField(_("token last checked"), null=True, blank=True, editable=False)
+    # Meta's reason when the last check failed. Never contains the token.
+    token_error = models.TextField(_("token problem"), blank=True, editable=False)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:
         verbose_name = _("Business Manager")
         verbose_name_plural = _("Business Managers")
         ordering = ["name"]
+        constraints = [
+            # Connecting matches by Meta's ID; hand-added ones may leave it blank.
+            models.UniqueConstraint(
+                fields=["external_id"], condition=~Q(external_id=""), name="unique_business_manager_id"
+            ),
+        ]
 
     def __str__(self):
         return self.name
+
+    def set_token(self, token):
+        from ad_channels import crypto
+
+        self.token_ciphertext = crypto.encrypt(token)
+        self.token_hint = token[-4:]
+
+    def get_token(self):
+        from ad_channels import crypto
+
+        return crypto.decrypt(self.token_ciphertext)
+
+    @property
+    def masked_token(self):
+        return f"••••{self.token_hint}" if self.token_hint else ""
+
+    @property
+    def has_valid_token(self):
+        return self.token_status == self.TokenStatus.VALID and bool(self.token_ciphertext)
 
 
 class AdAccount(models.Model):
@@ -75,6 +120,9 @@ class AdAccount(models.Model):
         verbose_name=_("Business Manager"),
         help_text=_("Required for Meta accounts."),
     )
+    # Meta's billing currency (USD, EGP, ...), read from Meta when the account
+    # is added; the launch converts the USD budget with it (US-META-02).
+    currency = models.CharField(_("currency"), max_length=3, blank=True)
     health = models.CharField(_("health"), max_length=10, choices=Health.choices, default=Health.HEALTHY)
     health_changed_at = models.DateTimeField(_("health changed at"), null=True, blank=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)

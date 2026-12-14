@@ -40,10 +40,11 @@ class ReasonForm(forms.Form):
 
 @admin.register(BusinessManager)
 class BusinessManagerAdmin(ModelAdmin):
-    list_display = ["name", "external_id", "accounts", "healthy_accounts", "created_at"]
+    list_display = ["name", "external_id", "token", "accounts", "healthy_accounts", "created_at"]
     search_fields = ["name", "external_id"]
-    fields = ["name", "external_id", "created_at"]
-    readonly_fields = ["created_at"]
+    # US-META-01: the token is only ever shown masked.
+    fields = ["name", "external_id", "token", "token_status", "token_checked_at", "token_error", "created_at"]
+    readonly_fields = ["token", "token_status", "token_checked_at", "token_error", "created_at"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
@@ -58,6 +59,10 @@ class BusinessManagerAdmin(ModelAdmin):
     @admin.display(description=gettext_lazy("healthy"), ordering="healthy_count")
     def healthy_accounts(self, obj):
         return obj.healthy_count
+
+    @admin.display(description=gettext_lazy("token"))
+    def token(self, obj):
+        return obj.masked_token or "—"
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -89,11 +94,11 @@ class AdAccountAdmin(ModelAdmin):
     actions = ["disable_accounts", "restore_accounts"]
 
     def get_fields(self, request, obj=None):
-        return ["code", "channel", "external_id", "name", "business_manager", "health", "health_changed_at", "created_at"]
+        return ["code", "channel", "external_id", "name", "currency", "business_manager", "health", "health_changed_at", "created_at"]
 
     def get_readonly_fields(self, request, obj=None):
         # Health changes only through the actions; the IDs are fixed once campaigns use the account.
-        fixed = ["code", "health", "health_changed_at", "created_at"]
+        fixed = ["code", "currency", "health", "health_changed_at", "created_at"]
         return fixed + (["channel", "external_id"] if obj is not None else [])
 
     @admin.display(description=gettext_lazy("code"), ordering="pk")

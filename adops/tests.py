@@ -574,3 +574,62 @@ class AccountCopyMigrationTests(TransactionTestCase):
             sorted(PlatformCampaign.objects.values_list("external_id", "ad_account_id")),
             [("1", "act_1234567890"), ("2", "act_1234567890"), ("3", "123-456-7890")],
         )
+
+
+class MetaTokenTests(TestCase):
+    """US-META-01: a Business Manager keeps its Facebook Login token, encrypted (FR-6.10)."""
+
+    TOKEN = "EAAB-secret-token-1234"
+
+    def _manager(self):
+        bm = BusinessManager(name="Main BM", external_id="555")
+        bm.set_token(self.TOKEN)
+        bm.token_status = BusinessManager.TokenStatus.VALID
+        bm.save()
+        return bm
+
+    def test_token_is_encrypted_at_rest(self):
+        bm = self._manager()
+        stored = BusinessManager.objects.values_list("token_ciphertext", flat=True).get(pk=bm.pk)
+        self.assertNotIn(self.TOKEN, stored)
+        self.assertEqual(BusinessManager.objects.get(pk=bm.pk).get_token(), self.TOKEN)
+
+    def test_only_the_last_four_characters_are_shown(self):
+        bm = self._manager()
+        self.assertEqual(bm.token_hint, "1234")
+        self.assertEqual(bm.masked_token, "••••1234")
+        self.assertNotIn(self.TOKEN, str(bm))
+        self.assertNotIn(self.TOKEN, repr(bm))
+
+    def test_old_keys_still_decrypt_after_rotation(self):
+        from cryptography.fernet import Fernet
+        from django.conf import settings
+
+        bm = self._manager()
+        with override_settings(META_TOKEN_KEYS=[Fernet.generate_key().decode(), *settings.META_TOKEN_KEYS]):
+            self.assertEqual(BusinessManager.objects.get(pk=bm.pk).get_token(), self.TOKEN)
+
+    def test_a_manager_added_by_hand_has_no_token(self):
+        bm = BusinessManager.objects.create(name="Typed in")
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.NONE)
+        self.assertFalse(bm.has_valid_token)
+        self.assertEqual(bm.masked_token, "")
+
+    def test_only_a_valid_token_counts(self):
+        bm = self._manager()
+        self.assertTrue(bm.has_valid_token)
+        bm.token_status = BusinessManager.TokenStatus.INVALID
+        self.assertFalse(bm.has_valid_token)
+
+    def test_two_managers_cannot_share_a_meta_id(self):
+        from django.db import IntegrityError
+
+        BusinessManager.objects.create(name="One", external_id="777")
+        BusinessManager.objects.create(name="Blank one")
+        BusinessManager.objects.create(name="Blank two")  # several without an ID are fine
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BusinessManager.objects.create(name="Two", external_id="777")
+
+    def test_an_ad_account_keeps_its_currency(self):
+        account = make_ad_account(currency="EGP")
+        self.assertEqual(AdAccount.objects.get(pk=account.pk).currency, "EGP")
