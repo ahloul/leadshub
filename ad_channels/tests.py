@@ -93,6 +93,21 @@ class ExchangeCodeTests(TestCase):
         self.assertTrue(caught.exception.token_rejected)
 
 
+class TokenInvalidFlagTests(TestCase):
+    """Only an expired or revoked token (190, 102) is invalid; a permission error (10, 200) isn't."""
+
+    def error(self, code):
+        body = json.dumps({"error": {"message": "x", "code": code, "type": "OAuthException"}})
+        return FacebookRequestError("boom", {"method": "GET", "path": "/x"}, 400, {}, body)
+
+    def test_flags(self):
+        for code, invalid in ((190, True), (102, True), (10, False), (200, False), (100, False)):
+            with self.subTest(code=code):
+                with self.assertRaises(MetaError) as caught, _TranslateErrors(TOKEN):
+                    raise self.error(code)
+                self.assertEqual(caught.exception.token_invalid, invalid)
+
+
 class ReadCallsTests(TestCase):
     """The SDK calls behind MetaClient.fetch_lead and account_health (FR-7.6, FR-6.12)."""
 

@@ -56,6 +56,13 @@ class AccountHealthTests(TestCase):
         self.bm.refresh_from_db()
         self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
 
+    def test_no_access_to_the_account_keeps_the_token(self):
+        self.meta.status_error = MetaError("No permission (Meta error 200)", token_rejected=True)
+        with self.assertRaises(IntegrationError):
+            self.client_.account_health(self.account)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.VALID)
+
     def test_a_meta_failure_is_an_integration_error_without_the_token(self):
         self.meta.status_error = MetaError("Couldn't reach Meta; try again later.")
         with self.assertRaises(IntegrationError) as caught:
@@ -106,6 +113,16 @@ class FetchLeadTests(TestCase):
         self.assertIn("1 tried", str(caught.exception))
         self.assertIn("Meta error 200", str(caught.exception))
         self.assertNotIn(TOKEN, str(caught.exception))
+
+    def test_a_manager_without_access_to_the_page_keeps_its_token(self):
+        """Meta's permission errors (10, 200) mean "not this page", not a broken token."""
+        no_access = MetaError("Requires pages_manage_ads (Meta error 200)", token_rejected=True)
+        bm = make_connected_bm(name="Other pages", business_id="1", token=NEW_TOKEN)
+        make_connected_bm(name="Right page", business_id="2")
+        self.meta.lead_errors[NEW_TOKEN] = no_access
+        self.client_.fetch_lead("900183_441")
+        bm.refresh_from_db()
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.VALID)
 
     def test_a_rejected_token_is_marked_invalid(self):
         bm = make_connected_bm()

@@ -20,8 +20,12 @@ ACTIVE = 1  # Meta's account_status for an account that can run ads.
 
 
 def _note_rejected(manager, error):
-    """Meta refused the token itself: mark it, so it isn't tried again until reconnected."""
-    if error.token_rejected:
+    """The token expired or was revoked: mark it, so it isn't tried again until reconnected.
+
+    Only ``token_invalid`` (190, 102): a permission error (10, 200) means this
+    token can't see that object, which is expected when trying each manager.
+    """
+    if error.token_invalid:
         adops_services.record_token_check(manager, error=str(error), rejected=True)
 
 
@@ -38,7 +42,7 @@ class MetaClient(AdPlatformClient):
         try:
             status = meta_sync.client_for(manager.get_token()).account_status(account.external_id)
         except MetaError as error:
-            if error.token_rejected:
+            if error.token_invalid:
                 _note_rejected(manager, error)
                 return None
             raise IntegrationError(f"Meta couldn't report on {account.code}: {error}") from None

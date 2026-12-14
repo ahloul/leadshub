@@ -13,7 +13,7 @@ from .meta_ads.client import OWNED, AdAccountInfo, MetaError
 
 TOKEN = "EAAB-secret-system-user-token-1234"
 NEW_TOKEN = "EAAB-another-secret-token-9876"
-REJECTED = MetaError("Error validating access token (Meta error 190)", token_rejected=True)
+REJECTED = MetaError("Error validating access token (Meta error 190)", token_rejected=True, token_invalid=True)
 TEST_KEYS = override_settings(META_TOKEN_KEYS=[Fernet.generate_key().decode()])
 
 
