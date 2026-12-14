@@ -243,6 +243,24 @@ def _ids(channel, *, external_id, ad_account, network_campaign_id, need_account)
     return external_id, ad_account, network_campaign_id
 
 
+def _awaiting(actor, task_id):
+    """The locked task, if ``actor`` may create its campaign and it is waiting for one."""
+    task = _locked(task_id)
+    _require_decider(actor, task)
+    if not task.awaiting_deployment:
+        raise ValidationError(
+            _("Only an approved task waiting for its campaign can have one created."), code="state"
+        )
+    return task
+
+
+def _network_build(campaign):
+    """The request's build on Meta, if one was started (US-META-02)."""
+    from ad_channels import build as meta_build
+
+    return meta_build.existing_launch(campaign)
+
+
 @transaction.atomic
 def create_campaign(
     *, actor, task_id, external_id="", ad_account="", network_campaign_id="", pool="", now=None
@@ -258,11 +276,10 @@ def create_campaign(
     neither is entered.
     """
     now = now or timezone.now()
-    task = _locked(task_id)
-    _require_decider(actor, task)
-    if not task.awaiting_deployment:
+    task = _awaiting(actor, task_id)
+    if _network_build(task.campaign) is not None:
         raise ValidationError(
-            _("Only an approved task waiting for its campaign can have one created."), code="state"
+            _("This request has a build on Meta. Build it again there, or discard the build first."), code="meta"
         )
     pool_id = int(pool) if str(pool or "").strip().isdigit() else None
     external_id, ad_account, network_campaign_id = _ids(
@@ -285,6 +302,68 @@ def create_campaign(
     task.deployed_at = now
     task.save(update_fields=["deployed_by", "deployed_at"])
     return task
+
+
+def build_on_network(*, actor, task_id, ad_account, page_id, lead_form_id, settings=None, now=None):
+    """Build the approved request's campaign on Meta, record it, and the request goes Live (US-META-02, FR-6.10).
+
+    The same rules as ``create_campaign``. The build runs outside any
+    transaction: each Meta ID is committed as Meta returns it, so a failed
+    build resumes (``ad_channels.build``). If recording then fails, the
+    campaign is paused on Meta so nothing delivers that LeadsHub doesn't know
+    about. Meta's refusals come out as ``ValidationError``.
+    """
+    from ad_channels import build as meta_build
+    from campaigns.integrations import client_for
+    from campaigns.integrations.base import IntegrationError
+
+    now = now or timezone.now()
+    with transaction.atomic():
+        task = _awaiting(actor, task_id)
+    campaign = task.campaign
+    client = client_for(campaign.channel)
+    if not client.builds_on_network:
+        raise ValidationError(_("This network isn't built from LeadsHub. Create the campaign by hand."), code="manual")
+    try:
+        external_id = client.launch(
+            campaign, ad_account=ad_account, page_id=page_id, lead_form_id=lead_form_id,
+            settings=settings, launched_by=actor,
+        )
+    except IntegrationError as error:
+        raise ValidationError(str(error), code="network") from None
+    try:
+        with transaction.atomic():
+            task = _awaiting(actor, task_id)
+            campaign_services.record_platform_campaign(
+                campaign.pk,
+                created_by=actor,
+                ad_account_id=ad_account.pk,
+                external_id=external_id,
+                network_campaign_id=meta_build.existing_launch(campaign).meta_campaign_id,
+                now=now,
+            )
+            task.deployed_by = actor
+            task.deployed_at = now
+            task.save(update_fields=["deployed_by", "deployed_at"])
+    except Exception:
+        try:
+            client.pause(campaign)
+        except IntegrationError:
+            logger.exception("Couldn't pause campaign %s on Meta after recording failed", campaign.pk)
+        raise
+    return task
+
+
+def discard_network_build(*, actor, task_id):
+    """Delete a failed build from Meta, so the request can be built again or created by hand."""
+    from ad_channels import build as meta_build
+
+    with transaction.atomic():
+        task = _awaiting(actor, task_id)
+    try:
+        meta_build.discard_build(task.campaign)
+    except meta_build.LaunchError as error:
+        raise ValidationError(str(error), code="network") from None
 
 
 @transaction.atomic

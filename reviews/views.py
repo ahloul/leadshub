@@ -16,19 +16,25 @@ Guards (AGENTS.md, "Permission setup"): the pages need the back office and
 rules, including who may decide which task, are in ``reviews.services``.
 """
 
+import datetime
 import json
+from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
+from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views import View
 from djust import LiveView
 from djust import decorators as live
 from djust.auth import LoginRequiredLiveViewMixin
 
+from ad_channels import build as meta_build
+from adops import selectors as adops_selectors
+from campaigns.integrations import client_for
 from leadshub.live import PageLanguageMixin
 
 from . import briefs, selectors, services
@@ -137,13 +143,85 @@ class ReviewTaskView(
         self.network_campaign_id = ""
         self.ad_account = ""
         self.pool = ""
+        # Build on Meta (US-META-02): the choices, then the settings form.
+        self.meta_account_id = None
+        self.meta_page_id = ""
+        self.meta_form_id = ""
+        self.building = False
+        self._meta_options = None
         self._load()
+        self._resume_meta_build()
 
     def _load(self):
         task = selectors.task(self.task_id)
         if task is None:
             raise Http404
         self._task = task
+
+    # Build on Meta (US-META-02, FR-6.10)
+
+    def _meta_build_offered(self):
+        task = self._task
+        return (
+            task.awaiting_deployment
+            and services.may_decide(self.request.user, task)
+            and client_for(task.campaign.channel).builds_on_network
+        )
+
+    def _resume_meta_build(self):
+        """Fill the settings form; a failed build offers its own choices again, for one-click resume."""
+        if not self._meta_build_offered():
+            return
+        launch = meta_build.existing_launch(self._task.campaign)
+        if launch is not None:
+            self.meta_account_id, self.meta_page_id, self.meta_form_id = (
+                launch.ad_account_id, launch.page_id, launch.lead_form_id
+            )
+        self._fill_settings(meta_build.default_settings(self._task.campaign, launch))
+        self._load_meta_options()
+
+    def _fill_settings(self, settings):
+        self.budget_usd = str(settings.budget_usd)
+        self.starts_on = settings.starts_on.isoformat()
+        self.ends_on = settings.ends_on.isoformat() if settings.ends_on else ""
+        self.interests = "\n".join(settings.interests)
+        self.creative_ids = [int(pk) for pk in settings.creative_ids]
+
+    def _take_form(self, fields):
+        """Keep what the media buyer typed, so a refused build shows it again."""
+        self.budget_usd = str(fields.get("budget_usd", "")).strip()[:20]
+        self.starts_on = str(fields.get("starts_on", "")).strip()[:10]
+        self.ends_on = str(fields.get("ends_on", "")).strip()[:10]
+        self.interests = str(fields.get("interests", ""))[:5000]
+        # One checkbox per creative, named creative_<pk>: dj-submit keeps only
+        # the last value of a repeated name.
+        self.creative_ids = [int(key[9:]) for key, value in fields.items()
+                             if key.startswith("creative_") and key[9:].isdigit() and value]
+
+    def _parsed_settings(self):
+        """The form as ``LaunchSettings``, or None when a value isn't a number or a date."""
+        try:
+            budget = Decimal(self.budget_usd)
+            starts_on = datetime.date.fromisoformat(self.starts_on)
+            ends_on = datetime.date.fromisoformat(self.ends_on) if self.ends_on else None
+        except (InvalidOperation, ValueError):
+            return None
+        if not budget.is_finite():
+            return None
+        return meta_build.LaunchSettings(
+            budget_usd=budget, starts_on=starts_on, ends_on=ends_on,
+            interests=tuple(self.interests.splitlines()), creative_ids=tuple(self.creative_ids),
+        )
+
+    def _chosen_meta_account(self):
+        return next((a for a in self._meta_options.accounts if a.pk == self.meta_account_id), None) \
+            if self._meta_options else None
+
+    def _load_meta_options(self):
+        account = adops_selectors.account(self.meta_account_id) if self.meta_account_id else None
+        self._meta_options = meta_build.build_options(
+            self._task.campaign, ad_account=account, page_id=self.meta_page_id
+        )
 
     def get_context_data(self, **kwargs):
         user = self.request.user
@@ -191,9 +269,33 @@ class ReviewTaskView(
                 "rejected": task.status == TaskStatus.REJECTED,
                 "audience": campaign.audience,
                 "account": campaign.connected_account if campaign.destination == "own_account" else None,
+                **self._meta_context(can_deploy),
             }
         )
         return context
+
+    def _meta_context(self, can_deploy):
+        if not (can_deploy and client_for(self._task.campaign.channel).builds_on_network):
+            return {"can_build": False}
+        campaign = self._task.campaign
+        options = self._meta_options
+        launch = meta_build.existing_launch(campaign)
+        return {
+            "can_build": True,
+            "meta_launch": launch,
+            "meta_failed": launch is not None and launch.status == launch.Status.BUILD_FAILED,
+            "meta_accounts": [(a.pk, f"{a.code} · {a.name or a.external_id} ({a.external_id})")
+                              for a in options.accounts] if options else [],
+            "meta_pages": [(p.id, p.name) for p in options.pages] if options else [],
+            "meta_forms": [(f.id, f.name) for f in options.forms] if options else [],
+            "meta_problems": [str(p) for p in options.problems] if options else [],
+            "meta_ready": bool(self.meta_account_id and self.meta_page_id and self.meta_form_id)
+            and not self.building,
+            "meta_creatives": [
+                (c.pk, c.title, c.get_asset_type_display(), c.pk in self.creative_ids)
+                for c in campaign.creatives.order_by("pk")
+            ],
+        }
 
     def _run(self, action, success, **kwargs):
         self.notice, self.error, self.field_errors = "", "", {}
@@ -260,6 +362,70 @@ class ReviewTaskView(
             pool=self.pool,
         )
 
+
+    @live.permission_required(REVIEW)
+    @live.event_handler()
+    def choose_meta_account(self, value: str = "", **kwargs):
+        self.meta_account_id = int(value) if str(value).isdigit() else None
+        self.meta_page_id, self.meta_form_id, self.error = "", "", ""
+        if self._meta_build_offered():
+            self._load_meta_options()
+
+    @live.permission_required(REVIEW)
+    @live.event_handler()
+    def choose_meta_page(self, value: str = "", **kwargs):
+        self.meta_page_id, self.meta_form_id, self.error = str(value)[:64], "", ""
+        if self._meta_build_offered():
+            self._load_meta_options()
+
+    @live.permission_required(REVIEW)
+    @live.event_handler()
+    def choose_meta_form(self, value: str = "", **kwargs):
+        self.meta_form_id = str(value)[:64]
+
+    @live.permission_required(REVIEW)
+    @live.event_handler()
+    def build_on_meta(self, **kwargs):
+        if self.building or not self._meta_build_offered():
+            return
+        if "budget_usd" in kwargs:
+            self._take_form(kwargs)
+        self.notice, self.error, self.field_errors = "", "", {}
+        self._settings = self._parsed_settings()
+        if self._settings is None:
+            self.error = _("Check the budget, dates and creatives.")
+            return
+        account = self._chosen_meta_account()
+        if account is None or not (self.meta_page_id and self.meta_form_id):
+            self.error = _("Choose the ad account, the Facebook page and the lead form.")
+            return
+        self._meta_account = account
+        self.building = True
+        self.start_async(self._build_on_meta, name="build_on_meta")
+
+    def _build_on_meta(self):
+        """Runs after the click, while the page shows "Building"; it re-renders when this returns."""
+        with translation.override(self._language_for_render()):
+            try:
+                services.build_on_network(
+                    actor=self.request.user, task_id=self.task_id, ad_account=self._meta_account,
+                    page_id=self.meta_page_id, lead_form_id=self.meta_form_id, settings=self._settings,
+                )
+                self.notice = _("Built on Meta and switched on. The broker's request is Live.")
+            except ValidationError as error:
+                self.error = " ".join(error.messages)
+            except PermissionDenied:
+                self.error = _("This task is assigned to someone else. Ask the lead to reassign it.")
+            finally:
+                self.building = False
+                self._load()
+
+    @live.permission_required(REVIEW)
+    @live.event_handler()
+    def discard_meta_build(self, **kwargs):
+        if self._run(services.discard_network_build, _("The build was deleted from Meta. Start again when ready.")):
+            self.meta_account_id, self.meta_page_id, self.meta_form_id = None, "", ""
+            self._resume_meta_build()
 
     @live.permission_required(REVIEW)
     @live.event_handler()

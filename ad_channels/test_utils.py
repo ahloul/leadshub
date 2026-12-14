@@ -133,7 +133,9 @@ class FakeMetaLauncher:
         return [kwargs for name, kwargs in self.calls if name == method]
 
     def _id(self, prefix):
-        return f"{prefix}{next(self._ids)}"
+        """Digits, as Meta's IDs are; the prefix only keeps kinds apart."""
+        kinds = {"c": 1202, "s": 1203, "img": 1204, "v": 1205, "cr": 1206, "ad": 1207}
+        return f"{kinds[prefix]}{next(self._ids):011d}"
 
     def list_pages(self, business_id):
         self._record("list_pages", business_id=business_id)

@@ -2,6 +2,7 @@
 
 import datetime
 import json
+from unittest import mock
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -856,3 +857,176 @@ class PoolTests(ReviewSetup):
             with self.subTest(user=user.username):
                 self.client.force_login(user)
                 self.assertNotEqual(self.client.get(url).status_code, 200)
+
+
+META_CLIENT = {"meta": "campaigns.integrations.meta.MetaClient"}
+
+
+@override_settings(AD_PLATFORM_CLIENTS=META_CLIENT, META_EGP_PER_USD=None)
+class BuildOnMetaTests(ReviewSetup):
+    """US-META-02: the media buyer builds the approved request on Meta from its task page (FR-6.10, ROADMAP Q30)."""
+
+    def setUp(self):
+        from ad_channels.test_utils import TEST_KEYS, FakeMetaLauncher, make_connected_bm
+
+        super().setUp()
+        self.enterContext(TEST_KEYS)
+        self.meta = FakeMetaLauncher()
+        self.enterContext(mock.patch("ad_channels.meta_ads.sync.client_for", self.meta))
+        self.meta_account = make_ad_account(external_id="act_1001", business_manager=make_connected_bm(),
+                                            currency="USD")
+        services.approve(actor=self.buyer, task_id=self.task.pk)
+        self.refresh()
+
+    def build(self, actor=None, **options):
+        options.setdefault("ad_account", self.meta_account)
+        options.setdefault("page_id", "p1")
+        options.setdefault("lead_form_id", "f1")
+        return services.build_on_network(actor=actor or self.buyer, task_id=self.task.pk, **options)
+
+    def stored_launch(self):
+        from ad_channels.models import MetaLaunch
+
+        return MetaLaunch.objects.get(campaign=self.campaign)
+
+    def test_build_on_meta_records_the_platform_campaign(self):
+        self.build()
+        launch = self.stored_launch()
+        self.refresh()
+        record = PlatformCampaign.objects.get(request=self.campaign)
+        self.assertEqual((record.external_id, record.network_campaign_id, record.ad_account),
+                         (launch.meta_adset_id, launch.meta_campaign_id, self.meta_account))
+        self.assertEqual(record.budget_cap_usd, self.campaign.platform_budget_usd)
+        self.assertEqual(self.campaign.status, Status.LIVE)
+        self.assertEqual((self.task.deployed_by, record.created_by, launch.launched_by), (self.buyer,) * 3)
+
+    def test_dark_page_build_opens_a_pool(self):
+        """FR-7.1: a poolable request built on Meta opens a pool on the new ad set."""
+        self.assertTrue(self.campaign.poolable)
+        self.build()
+        record = PlatformCampaign.objects.get(request=self.campaign)
+        self.assertIsNotNone(record.pool)
+        self.assertEqual(record.pool.external_id, self.stored_launch().meta_adset_id)
+
+    def test_a_lead_for_the_built_adset_reaches_the_office(self):
+        from leads.models import Lead
+        from leads.tests import WEBHOOKS, sample_lead, sample_webhook, signed
+
+        self.build()
+        adset = self.stored_launch().meta_adset_id
+        body = json.dumps(sample_webhook("900183_441")).encode()
+        with override_settings(**WEBHOOKS), mock.patch(
+            "campaigns.integrations.meta.MetaClient.fetch_lead", return_value=sample_lead("900183_441", adset)
+        ), self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post("/api/v1/webhooks/meta/leadgen", body, content_type="application/json",
+                                        HTTP_X_HUB_SIGNATURE_256=signed(body))
+        self.assertEqual(response.json(), {"received": 1})
+        self.assertEqual(Lead.objects.get().office, self.office)
+
+    def test_failed_recording_pauses_on_meta(self):
+        with mock.patch("campaigns.services.record_platform_campaign", side_effect=ValidationError("taken")):
+            with self.assertRaises(ValidationError):
+                self.build()
+        launch = self.stored_launch()
+        self.assertEqual(self.meta.called("set_status")[-1], {"object_id": launch.meta_campaign_id, "status": "PAUSED"})
+        self.refresh()
+        self.assertTrue(self.task.awaiting_deployment)
+        self.assertFalse(PlatformCampaign.objects.filter(request=self.campaign).exists())
+
+    def test_a_meta_refusal_is_a_validation_error_and_resumes(self):
+        from ad_channels.meta_ads.client import MetaError
+
+        self.meta.fail_on["create_ad"] = MetaError("Temporary problem (Meta error 2)")
+        with self.assertRaisesMessage(ValidationError, "Temporary problem"):
+            self.build()
+        self.refresh()
+        self.assertTrue(self.task.awaiting_deployment)
+        self.build()
+        self.assertEqual(len(self.meta.called("create_campaign")), 1)
+
+    def test_create_campaign_refused_once_a_build_exists(self):
+        from ad_channels.meta_ads.client import MetaError
+
+        self.meta.fail_on["create_ad"] = MetaError("boom")
+        with self.assertRaises(ValidationError):
+            self.build()
+        with self.assertRaises(ValidationError) as caught:
+            services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        self.assertEqual(caught.exception.code, "meta")
+        services.discard_network_build(actor=self.buyer, task_id=self.task.pk)
+        services.create_campaign(actor=self.buyer, task_id=self.task.pk, **self.IDS)
+        self.refresh()
+        self.assertEqual(self.campaign.status, Status.LIVE)
+
+    def test_only_the_decider_may_build(self):
+        for user in (self.buyer2, self.owner, self.content, self.finance):
+            with self.subTest(user=user.username), self.assertRaises(PermissionDenied):
+                self.build(actor=user)
+            with self.subTest(user=user.username), self.assertRaises(PermissionDenied):
+                services.discard_network_build(actor=user, task_id=self.task.pk)
+        self.assertEqual(self.meta.calls, [])
+
+    def test_an_unapproved_task_is_refused(self):
+        task = ReviewTask.objects.get(campaign=self.sent_campaign())
+        with self.assertRaises(ValidationError):
+            services.build_on_network(actor=self.lead, task_id=task.pk, ad_account=self.meta_account,
+                                      page_id="p1", lead_form_id="f1")
+
+    def page(self, user=None):
+        from .views import ReviewTaskView
+
+        url = f"/en/back-office/queue/{self.task.pk}/"
+        return live(ReviewTaskView, user or self.buyer, url, pk=self.task.pk)
+
+    def test_the_page_builds_on_meta(self):
+        page = self.page()
+        self.assertTrue(page.view_instance.get_context_data()["can_build"])
+        page.send_event("choose_meta_account", value=str(self.meta_account.pk))
+        page.send_event("choose_meta_page", value="p1")
+        page.send_event("choose_meta_form", value="f1")
+        page.send_event("build_on_meta")
+        page.render_async()
+        self.refresh()
+        self.assertEqual(self.campaign.status, Status.LIVE)
+        self.assertEqual(page.get_state()["error"], "")
+
+    def test_the_page_shows_a_failed_build_and_discards_it(self):
+        from ad_channels.meta_ads.client import MetaError
+
+        self.meta.fail_on["create_ad"] = MetaError("Meta is down")
+        page = self.page()
+        page.send_event("choose_meta_account", value=str(self.meta_account.pk))
+        page.send_event("choose_meta_page", value="p1")
+        page.send_event("choose_meta_form", value="f1")
+        page.send_event("build_on_meta")
+        page.render_async()
+        self.assertIn("Meta is down", page.get_state()["error"])
+        page.send_event("discard_meta_build")
+        from ad_channels.models import MetaLaunch
+
+        self.assertEqual(len(self.meta.called("delete_object")), 1)
+        self.assertFalse(MetaLaunch.objects.exists())
+
+    def test_handlers_refuse_a_role_without_the_capability(self):
+        from .views import ReviewTaskView
+
+        page = live(ReviewTaskView, self.content, f"/en/back-office/queue/{self.task.pk}/", pk=self.task.pk)
+        for event in ("choose_meta_account", "build_on_meta", "discard_meta_build"):
+            with self.subTest(event=event):
+                self.assertEqual(page.send_event(event, value="1")["error"], "Permission denied")
+        self.assertEqual(self.meta.calls, [])
+
+    def test_the_page_shows_the_form_without_the_token(self):
+        from ad_channels.test_utils import TOKEN
+
+        self.client.force_login(self.buyer)
+        html = self.client.get(f"/en/back-office/queue/{self.task.pk}/").content.decode()
+        self.assertIn('dj-submit="build_on_meta"', html)
+        self.assertIn("act_1001", html)
+        self.assertNotIn(TOKEN, html)
+        arabic = self.client.get(f"/ar/back-office/queue/{self.task.pk}/")
+        self.assertEqual(arabic.status_code, 200)
+
+    def test_build_form_hidden_with_the_manual_client(self):
+        with override_settings(AD_PLATFORM_CLIENTS={}):
+            self.assertFalse(self.page().view_instance.get_context_data()["can_build"])
