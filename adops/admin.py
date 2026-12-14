@@ -252,7 +252,10 @@ class HealthChangeInline(TabularInline):
 
 
 class AdAccountForm(forms.ModelForm):
-    """A new Meta ad account is checked against its Business Manager on Meta (US-META-01).
+    """A new Meta ad account under a connected Business Manager is checked on Meta (US-META-01).
+
+    A manager typed in by hand (never connected) keeps master's manual flow:
+    nothing is asked of Meta.
 
     Meta gives its name (unless staff typed one) and its billing currency,
     which the launch needs (US-META-02).
@@ -266,6 +269,7 @@ class AdAccountForm(forms.ModelForm):
             and cleaned.get("channel") == "meta"
             and cleaned.get("external_id")
             and manager is not None
+            and manager.token_ciphertext
             and not self.errors
         ):
             try:

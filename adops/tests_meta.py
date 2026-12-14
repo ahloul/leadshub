@@ -338,10 +338,19 @@ class AddMetaAdAccountTests(TestCase):
         self.assertContains(response, "isn&#x27;t an ad account of BM One")
         self.assertFalse(AdAccount.objects.exists())
 
-    def test_meta_account_needs_a_connected_business_manager(self):
+    def test_a_manager_typed_in_by_hand_is_not_checked(self):
+        """Master's manual flow: without Facebook Login, staff add accounts as before."""
         typed = BusinessManager.objects.create(name="Typed in", external_id="555")
-        response = self.add(bm=typed)
-        self.assertContains(response, "Connect Typed in with Facebook first")
+        response = self.add("act_7770001", bm=typed)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AdAccount.objects.get(external_id="act_7770001").currency, "")
+        self.assertEqual(self.meta.tokens, [])
+
+    def test_a_manager_whose_token_stopped_working_must_reconnect(self):
+        self.bm.token_status = BusinessManager.TokenStatus.INVALID
+        self.bm.save()
+        response = self.add()
+        self.assertContains(response, "Reconnect BM One with Facebook first")
         self.assertFalse(AdAccount.objects.exists())
         self.assertEqual(self.meta.tokens, [])
 

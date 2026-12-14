@@ -105,13 +105,14 @@ def recheck_token(bm) -> None:
 def describe_ad_account(bm, external_id: str):
     """Meta's details of ``external_id`` (``act_…``) in Business Manager ``bm``, as ``AdAccountInfo``.
 
-    Used when staff add a Meta ad account in adops (decided 2026-12-14). Raises
+    Used when staff add a Meta ad account under a Business Manager connected
+    with Facebook Login (decided 2026-12-14). Raises
     ``SyncError`` with a message staff can act on when the manager isn't
     connected, Meta fails, or the account isn't one of the manager's
     (owned or shared). A token Meta refuses is marked invalid.
     """
     if not bm.has_valid_token:
-        raise SyncError(_("Connect %(bm)s with Facebook first, so Meta can confirm the ad account.") % {"bm": bm})
+        raise SyncError(_("Reconnect %(bm)s with Facebook first, so Meta can confirm the ad account.") % {"bm": bm})
     try:
         accounts = client_for(bm.get_token()).list_ad_accounts(bm.external_id)
     except MetaError as error:
