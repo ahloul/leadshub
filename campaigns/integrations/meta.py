@@ -7,6 +7,7 @@ Login for Business (US-META-01); there is no token in the settings.
 
 import logging
 
+from ad_channels import build as meta_build
 from ad_channels.meta_ads import sync as meta_sync
 from ad_channels.meta_ads.client import MetaError
 from adops import selectors as adops_selectors
@@ -30,6 +31,39 @@ def _note_rejected(manager, error):
 
 
 class MetaClient(AdPlatformClient):
+    builds_on_network = True
+
+    def launch(self, campaign, *, ad_account, page_id="", lead_form_id="", settings=None, launched_by=None):
+        """Build the campaign on Meta on ``ad_account`` and return its ad set ID (US-META-02, FR-6.10).
+
+        Spends at most ``campaign.platform_budget_usd`` (ROADMAP Q2). A failed
+        build is kept and resumes on the next call (``ad_channels.build``).
+        """
+        try:
+            launch = meta_build.build(
+                campaign, ad_account=ad_account, page_id=page_id, lead_form_id=lead_form_id,
+                settings=settings, launched_by=launched_by,
+            )
+        except meta_build.LaunchError as error:
+            raise IntegrationError(str(error)) from None
+        return launch.meta_adset_id
+
+    def _switch(self, campaign, status):
+        try:
+            meta_build.set_status(campaign, status)
+        except meta_build.LaunchError as error:
+            raise IntegrationError(str(error)) from None
+
+    def pause(self, campaign):
+        self._switch(campaign, meta_build.MetaLaunch.Status.PAUSED)
+
+    def resume(self, campaign):
+        self._switch(campaign, meta_build.MetaLaunch.Status.ACTIVE)
+
+    def end(self, campaign):
+        """ARCHIVED on Meta; the ad set ID keeps routing late leads (M7)."""
+        self._switch(campaign, meta_build.MetaLaunch.Status.ARCHIVED)
+
     def account_health(self, account):
         """``"healthy"`` when ``account_status`` is 1, ``"disabled"`` otherwise (FR-6.12, ROADMAP Q24).
 
