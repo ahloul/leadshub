@@ -25,6 +25,11 @@ class IntegrationError(Exception):
 class AdPlatformClient:
     """One ad network. Every method here is a no-op or "not available" by default."""
 
+    # True when ``launch`` builds the campaign on the network itself (Meta),
+    # so the review page offers a build form; False when the media buyer
+    # creates it by hand and types the routing id.
+    builds_on_network = False
+
     def __init__(self, channel):
         self.channel = channel
 
@@ -46,12 +51,14 @@ class AdPlatformClient:
     # A campaign's life on the network (called by the review queue and jobs,
     # ROADMAP M4 and M6)
 
-    def launch(self, campaign, *, ad_account):
+    def launch(self, campaign, *, ad_account, **options):
         """Create the campaign on the network, after review approves it.
 
         Run it on ``ad_account`` (an ``adops.AdAccount``: use its
         ``external_id``), the healthy account the media buyer chose; the
-        task page suggests one by the spreading rule (FR-6.11). Spend at most
+        task page suggests one by the spreading rule (FR-6.11). Spend
+        ``settings.budget_usd`` when given (the buyer may go above the
+        broker's request, owner 2026-12-15), otherwise
         ``campaign.platform_budget_usd`` (the broker's budget ÷ 1.16,
         ROADMAP Q2). Return the routing id (the Meta ad set id or the Google
         Ads campaign id); the caller records it with
@@ -61,6 +68,11 @@ class AdPlatformClient:
         A relaunch after an account was disabled (FR-6.12) is the same call
         with the new account; the caller records it with
         ``campaigns.services.relaunch``.
+
+        ``options`` are the network's own choices from the build form. Meta:
+        ``page_id`` and ``lead_form_id`` (required), ``settings`` (an
+        ``ad_channels.build.LaunchSettings``, default the platform cap and the
+        broker's values) and ``launched_by``.
         """
         return ""
 

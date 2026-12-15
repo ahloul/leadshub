@@ -142,7 +142,34 @@ live views and base templates. The domain apps:
     `campaigns.services.relaunch`, which keeps a `Relaunch` row so old IDs
     still route). `check_health` is scheduled; it does nothing until the
     integration writes `AdPlatformClient.account_health`.
+  - Meta tokens (US-META-01): "Connect with Facebook" on the Business
+    Manager admin (`adops/admin.py`, Facebook Login for Business) stores
+    each one's system-user token encrypted (`BusinessManager.set_token`,
+    `META_TOKEN_KEYS`) through `services.store_meta_token`, then loads
+    every ad account of the business (`meta_sync.load_ad_accounts` →
+    `services.load_meta_ad_accounts`: new ones healthy if active on Meta,
+    otherwise disabled; known ones keep their health). Adding a Meta ad
+    account by hand under a connected manager is checked against Meta. No
+    schedule or Sync button loads accounts.
   - Tests: `adops/test_utils.make_ad_account()`.
+- **`ad_channels/`**: the Meta SDK code (US-META-01, US-META-02). Business
+  Managers and ad accounts live in `adops`.
+  - `meta_ads/client.py` wraps the facebook-business SDK; every error
+    becomes `MetaError` with the token scrubbed (`token_invalid` only for an
+    expired or revoked token). `meta_ads/sync.py` connects and checks
+    tokens.
+  - `build.py` builds a request on Meta (campaign, ad set, ads, paused, then
+    on), saving each Meta ID on `MetaLaunch` as it comes back, so a failed
+    build resumes or is discarded. Spend is capped at
+    `campaign.platform_budget_usd`; EGP accounts use `META_EGP_PER_USD`.
+  - `campaigns/integrations/meta.py` (`MetaClient`) is the
+    `AdPlatformClient` on top: `fetch_lead`, `account_health`, `launch`,
+    `pause`, `resume`, `end`. On only when `META_APP_ID` is set and never
+    in tests; tests choose it with `override_settings`.
+  - "Build on Meta" is on the review task page
+    (`reviews.services.build_on_network`, `reviews/_meta_build.html`).
+  - Tests: `ad_channels/test_utils.py` (`FakeMeta`, `FakeMetaLauncher`,
+    `make_connected_bm`); Meta is never called.
 - **Developer offices** (ROADMAP Q31, M10): staff link a broker office to
   its developer in the admin (`accounts.services.link_developer`, which
   gives its owners the Developer role, `view_project_metrics`). The office

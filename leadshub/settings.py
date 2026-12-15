@@ -305,6 +305,10 @@ META_LOGIN_CONFIG_ID = os.environ.get("META_LOGIN_CONFIG_ID") or None
 # from the request (fine for http://localhost:8000).
 META_LOGIN_REDIRECT_URI = os.environ.get("META_LOGIN_REDIRECT_URI") or None
 META_API_VERSION = os.environ.get("META_API_VERSION", "v25.0")
+# How many EGP one USD buys, for building on EGP ad accounts (US-META-02).
+# A stand-in until Finance keeps a daily rate (ROADMAP M6, Q1–Q4); empty
+# refuses EGP accounts.
+META_EGP_PER_USD = os.environ.get("META_EGP_PER_USD") or None
 
 # Fernet keys that encrypt the Business Manager tokens at rest (US-META-01 #4).
 # Comma-separated: the first encrypts, all decrypt, so a key is rotated by
@@ -401,7 +405,10 @@ Q_CLUSTER = {
 # Ad networks (campaigns.integrations, docs/INTEGRATIONS.md): channel → client
 # class. Channels not listed use the manual client, which makes no calls.
 # For example: {"meta": "campaigns.integrations.meta.MetaClient"}.
-AD_PLATFORM_CLIENTS = {}
+# Meta turns on with the Meta app (US-META-01): tokens come from the Business
+# Managers connected with Facebook Login. Tests keep the manual client and
+# choose one with override_settings.
+AD_PLATFORM_CLIENTS = {"meta": "campaigns.integrations.meta.MetaClient"} if META_APP_ID and not TESTING else {}
 
 # Lead webhooks (leads.webhooks, docs/INTEGRATIONS.md). Without a secret the
 # webhook refuses every request, so nothing reaches the CRM unsigned.

@@ -896,6 +896,14 @@ default from Q7 to Q29, except Q16 and Q21(a), which it changed (marked
     (Q9, M6).
 - **Assumed, to confirm:** a total (lifetime) budget caps the media cost the
   same way.
+- **Changed 2026-12-15 (owner):** on Meta, the platform cap is the media
+  buyer's **starting value, not a limit**. "The broker shouldn't limit
+  anything in the buyer view": Build on Meta (`ad_channels.build`) lets the
+  buyer set any budget and dates Meta accepts, above the cap and outside the
+  broker's dates. Only Meta's own rules still apply: at least 1 USD, a last
+  day after today, the start on or before the last day, a last day for a
+  total budget. **Open for M6:** who pays spend above the broker's budget
+  (the broker, or the platform as in Q16).
 - **No requirement ID:** the SRS copy doesn't state this. Code and tests cite
   ROADMAP Q2 until Q1 brings the original text.
 

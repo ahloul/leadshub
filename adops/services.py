@@ -17,6 +17,7 @@ change during a relaunch: account health never reaches the portal (§2.2).
 """
 
 import logging
+from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -28,7 +29,7 @@ from campaigns.integrations import client_for
 from campaigns.integrations.base import IntegrationError
 
 from . import selectors
-from .models import AdAccount, Health, HealthChange
+from .models import AdAccount, BusinessManager, Health, HealthChange
 
 logger = logging.getLogger(__name__)
 
@@ -141,3 +142,128 @@ def check_health(now=None):
             continue  # disabled by staff in the meantime
         disabled += 1
     return disabled
+
+
+# Facebook Login for Business (US-META-01, FR-6.10). The Meta integration
+# (ad_channels.meta_ads.sync) makes every Meta call first, then stores what
+# Meta answered here. The admin checks the person's model permissions.
+
+NAME_LENGTH = BusinessManager._meta.get_field("name").max_length
+
+
+def _free_name(name, business_id):
+    """Meta's name, cut to fit and made unique among the Business Managers."""
+    name = (name or business_id)[:NAME_LENGTH]
+    if not BusinessManager.objects.filter(name=name).exists():
+        return name
+    suffix = f" ({business_id})"
+    return name[: NAME_LENGTH - len(suffix)] + suffix
+
+
+@transaction.atomic
+def store_meta_token(*, business_id, name, token, expected=None, may_replace=lambda bm: True):
+    """Save the token Facebook Login gave for ``business_id``. Returns ``(manager, created)``.
+
+    Attaches it to the Business Manager with that Meta ID (connected before or
+    typed in by hand), or creates one. ``expected`` is the one being
+    reconnected; ``may_replace(manager)`` says whether the person may replace
+    an existing manager's token. Raises ``ValidationError`` when refused.
+    """
+    manager = BusinessManager.objects.select_for_update().filter(external_id=business_id).first()
+    if expected is not None and (manager is None or manager.pk != expected.pk):
+        raise ValidationError(
+            _("You picked a different business than %(bm)s. Nothing was changed.") % {"bm": expected},
+            code="different",
+        )
+    created = manager is None
+    if not created and not may_replace(manager):
+        raise ValidationError(
+            _("%(bm)s is already connected, and you may not change it. Nothing was changed.") % {"bm": manager},
+            code="replace",
+        )
+    if created:
+        manager = BusinessManager(name=_free_name(name, business_id), external_id=business_id)
+    manager.set_token(token)
+    manager.token_status = BusinessManager.TokenStatus.VALID
+    manager.token_error = ""
+    manager.token_checked_at = timezone.now()
+    manager.save()
+    return manager, created
+
+
+@dataclass(frozen=True)
+class LoadResult:
+    """What ``load_meta_ad_accounts`` did: accounts created, updated and left with another manager."""
+
+    created: int = 0
+    updated: int = 0
+    skipped: int = 0
+
+
+ACCOUNT_NAME_LENGTH = AdAccount._meta.get_field("name").max_length
+_META_ACTIVE = 1  # Meta's account_status for an active account.
+_OWNED = "owned"  # ad_channels.meta_ads.client.OWNED; adops doesn't import the Meta SDK code.
+
+
+@transaction.atomic
+def load_meta_ad_accounts(manager, accounts, *, now=None) -> LoadResult:
+    """Save the ad accounts Meta lists for ``manager`` after Connect/Reconnect (US-META-01, FR-6.10).
+
+    ``accounts`` are ``AdAccountInfo``: ``id`` (act_…), ``name``, ``status``,
+    ``ownership`` and ``currency``. A new account is healthy when Meta says it
+    is active, otherwise disabled (decided 2026-12-15). A known one gets its
+    name and currency; its health stays with the health check and the admin's
+    disable action, which halt campaigns. An account under another manager
+    (or none) moves here only if this business owns it, or it had none.
+    Accounts Meta no longer lists, and Google accounts, are left alone.
+    """
+    now = now or timezone.now()
+    by_id = {info.id: info for info in accounts}
+    existing = {
+        account.external_id: account
+        for account in AdAccount.objects.select_for_update().filter(channel="meta", external_id__in=by_id)
+    }
+    created = updated = skipped = 0
+    for external_id, info in by_id.items():
+        name = (info.name or "")[:ACCOUNT_NAME_LENGTH]
+        account = existing.get(external_id)
+        if account is None:
+            healthy = info.status == _META_ACTIVE
+            AdAccount.objects.create(
+                channel="meta",
+                external_id=external_id,
+                name=name,
+                currency=info.currency or "",
+                business_manager=manager,
+                health=Health.HEALTHY if healthy else Health.DISABLED,
+                health_changed_at=None if healthy else now,
+            )
+            created += 1
+            continue
+        moves_here = account.business_manager_id in (None, manager.pk) or info.ownership == _OWNED
+        if not moves_here:
+            skipped += 1
+            continue
+        account.name = name
+        account.currency = info.currency or account.currency
+        account.business_manager = manager
+        account.save(update_fields=["name", "currency", "business_manager"])
+        updated += 1
+    logger.info("Loaded Meta ad accounts of %s: %d created, %d updated, %d skipped", manager, created, updated, skipped)
+    return LoadResult(created=created, updated=updated, skipped=skipped)
+
+
+def record_token_check(manager, *, error="", rejected=False, now=None):
+    """Store the result of asking Meta about ``manager``'s token.
+
+    ``rejected``: Meta refused the token itself. A passing failure (network,
+    rate limit) keeps the current status, so an outage doesn't mark every
+    token invalid.
+    """
+    if not error:
+        manager.token_status = BusinessManager.TokenStatus.VALID
+    elif rejected:
+        manager.token_status = BusinessManager.TokenStatus.INVALID
+    manager.token_error = error
+    manager.token_checked_at = now or timezone.now()
+    manager.save(update_fields=["token_status", "token_error", "token_checked_at"])

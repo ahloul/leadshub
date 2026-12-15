@@ -1,0 +1,83 @@
+{% load i18n %}
+<section aria-labelledby="meta-build-heading" class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+    <div>
+        <h3 id="meta-build-heading" class="font-semibold">{% translate "Build on Meta" %}</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300">{% translate "LeadsHub creates the campaign, ad set and ads paused, switches them on, and records the ad set here. The broker's request goes Live." %}</p>
+    </div>
+    {% if meta_failed %}
+    <p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" dir="auto">{% translate "The last build stopped:" %} {{ meta_launch.last_error }}</p>
+    {% endif %}
+    {% for problem in meta_problems %}
+    <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200" dir="auto">{{ problem }}</p>
+    {% endfor %}
+
+    <div class="space-y-3">
+        <label class="field block">
+            <span class="field-label">{% translate "Ad account" %}</span>
+            <select class="input mt-1 w-full" dj-change="choose_meta_account" dj-loading.disable {% if building %}disabled{% endif %}>
+                <option value="">{% translate "Choose…" %}</option>
+                {% for value, label in meta_accounts %}<option value="{{ value }}" {% if value == meta_account_id %}selected{% endif %} dir="ltr">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <p role="status" class="hidden items-center gap-2 text-sm text-slate-600 dark:text-slate-300" dj-loading.for="choose_meta_account" dj-loading.show="flex"><span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent dark:border-indigo-400 dark:border-t-transparent" aria-hidden="true"></span>{% translate "Loading Facebook pages…" %}</p>
+        <label class="field block">
+            <span class="field-label">{% translate "Facebook page" %}</span>
+            <select class="input mt-1 w-full" dj-change="choose_meta_page" {% if building or not meta_pages %}disabled{% endif %}>
+                <option value="">{% translate "Choose…" %}</option>
+                {% for value, label in meta_pages %}<option value="{{ value }}" {% if value == meta_page_id %}selected{% endif %} dir="auto">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <p role="status" class="hidden items-center gap-2 text-sm text-slate-600 dark:text-slate-300" dj-loading.for="choose_meta_page" dj-loading.show="flex"><span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent dark:border-indigo-400 dark:border-t-transparent" aria-hidden="true"></span>{% translate "Loading lead forms…" %}</p>
+        <label class="field block">
+            <span class="field-label">{% translate "Lead form" %}</span>
+            <select class="input mt-1 w-full" dj-change="choose_meta_form" {% if building or not meta_forms %}disabled{% endif %}>
+                <option value="">{% translate "Choose…" %}</option>
+                {% for value, label in meta_forms %}<option value="{{ value }}" {% if value == meta_form_id %}selected{% endif %} dir="auto">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+    </div>
+
+    <form dj-submit="build_on_meta" class="space-y-3">
+        <p class="text-xs text-slate-500 dark:text-slate-400">{% translate "These start from the broker's request. Change anything Meta accepts." %}</p>
+        <label class="field block">
+            <span class="field-label">{% translate "Ad spend (USD)" %}</span>
+            <input class="input mt-1 w-full" name="budget_usd" inputmode="decimal" dir="ltr" value="{{ budget_usd }}" {% if building %}disabled{% endif %}>
+            <span class="field-help">{% translate "The broker's cap:" %} <span dir="ltr">{{ platform_budget }}</span> · {% if campaign.budget_kind == "lifetime" %}{% translate "in total" %}{% else %}{% translate "a day" %}{% endif %}</span>
+        </label>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="field block">
+                <span class="field-label">{% translate "Start" %}</span>
+                <input class="input mt-1 w-full" type="date" name="starts_on" dir="ltr" value="{{ starts_on }}" {% if building %}disabled{% endif %}>
+            </label>
+            <label class="field block">
+                <span class="field-label">{% translate "Last day" %}</span>
+                <input class="input mt-1 w-full" type="date" name="ends_on" dir="ltr" value="{{ ends_on }}" {% if building %}disabled{% endif %}>
+            </label>
+        </div>
+        <label class="field block">
+            <span class="field-label">{% translate "Interests (one per line)" %}</span>
+            <textarea class="input mt-1 w-full" name="interests" rows="4" dir="auto" {% if building %}disabled{% endif %}>{{ interests }}</textarea>
+            <span class="field-help">{% translate "Interests only: Meta's housing rules forbid age and gender targeting." %}</span>
+        </label>
+        <fieldset class="field">
+            <legend class="field-label">{% translate "Creatives" %}</legend>
+            <div class="mt-1 space-y-1 text-sm">
+                {% for pk, title, kind, checked in meta_creatives %}
+                <label data-key="meta-creative-{{ pk }}" class="flex items-center gap-2"><input type="checkbox" name="creative_{{ pk }}" value="on" {% if checked %}checked{% endif %} {% if building %}disabled{% endif %}> <span dir="auto">{{ title }}</span> <span class="text-xs text-slate-500 dark:text-slate-400">· {{ kind }}</span></label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        {% if meta_error %}
+        <p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" dir="auto">{{ meta_error }}</p>
+        {% endif %}
+        {% if building %}
+        <p role="status" class="text-sm font-medium text-indigo-700 dark:text-indigo-300">{% translate "Building on Meta… This takes up to a minute." %}</p>
+        {% else %}
+        <div class="flex flex-col gap-2">
+            <button type="submit" class="btn-primary w-full" {% if not meta_ready %}disabled{% endif %}>{% if meta_failed %}{% translate "Build again" %}{% else %}{% translate "Build on Meta" %}{% endif %}</button>
+            {% if meta_failed %}<button type="button" class="btn-secondary w-full" dj-click="discard_meta_build">{% translate "Discard build" %}</button>{% endif %}
+        </div>
+        {% endif %}
+    </form>
+    <p class="text-center text-xs text-slate-500 dark:text-slate-400">{% translate "Or create it by hand in Ads Manager and record it below." %}</p>
+</section>

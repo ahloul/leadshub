@@ -574,3 +574,137 @@ class AccountCopyMigrationTests(TransactionTestCase):
             sorted(PlatformCampaign.objects.values_list("external_id", "ad_account_id")),
             [("1", "act_1234567890"), ("2", "act_1234567890"), ("3", "123-456-7890")],
         )
+
+
+class MetaTokenTests(TestCase):
+    """US-META-01: a Business Manager keeps its Facebook Login token, encrypted (FR-6.10)."""
+
+    TOKEN = "EAAB-secret-token-1234"
+
+    def _manager(self):
+        bm = BusinessManager(name="Main BM", external_id="555")
+        bm.set_token(self.TOKEN)
+        bm.token_status = BusinessManager.TokenStatus.VALID
+        bm.save()
+        return bm
+
+    def test_token_is_encrypted_at_rest(self):
+        bm = self._manager()
+        stored = BusinessManager.objects.values_list("token_ciphertext", flat=True).get(pk=bm.pk)
+        self.assertNotIn(self.TOKEN, stored)
+        self.assertEqual(BusinessManager.objects.get(pk=bm.pk).get_token(), self.TOKEN)
+
+    def test_only_the_last_four_characters_are_shown(self):
+        bm = self._manager()
+        self.assertEqual(bm.token_hint, "1234")
+        self.assertEqual(bm.masked_token, "••••1234")
+        self.assertNotIn(self.TOKEN, str(bm))
+        self.assertNotIn(self.TOKEN, repr(bm))
+
+    def test_old_keys_still_decrypt_after_rotation(self):
+        from cryptography.fernet import Fernet
+        from django.conf import settings
+
+        bm = self._manager()
+        with override_settings(META_TOKEN_KEYS=[Fernet.generate_key().decode(), *settings.META_TOKEN_KEYS]):
+            self.assertEqual(BusinessManager.objects.get(pk=bm.pk).get_token(), self.TOKEN)
+
+    def test_a_manager_added_by_hand_has_no_token(self):
+        bm = BusinessManager.objects.create(name="Typed in")
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.NONE)
+        self.assertFalse(bm.has_valid_token)
+        self.assertEqual(bm.masked_token, "")
+
+    def test_only_a_valid_token_counts(self):
+        bm = self._manager()
+        self.assertTrue(bm.has_valid_token)
+        bm.token_status = BusinessManager.TokenStatus.INVALID
+        self.assertFalse(bm.has_valid_token)
+
+    def test_two_managers_cannot_share_a_meta_id(self):
+        from django.db import IntegrityError
+
+        BusinessManager.objects.create(name="One", external_id="777")
+        BusinessManager.objects.create(name="Blank one")
+        BusinessManager.objects.create(name="Blank two")  # several without an ID are fine
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BusinessManager.objects.create(name="Two", external_id="777")
+
+    def test_an_ad_account_keeps_its_currency(self):
+        account = make_ad_account(currency="EGP")
+        self.assertEqual(AdAccount.objects.get(pk=account.pk).currency, "EGP")
+
+
+class LoadMetaAdAccountsTests(TestCase):
+    """US-META-01, FR-6.10: Connect/Reconnect with Facebook loads the business's ad accounts."""
+
+    def setUp(self):
+        from ad_channels.test_utils import account
+
+        self.account = account
+        self.bm = BusinessManager.objects.create(name="Main BM", external_id="555")
+
+    def load(self, *accounts, manager=None):
+        return services.load_meta_ad_accounts(manager or self.bm, list(accounts))
+
+    def test_new_accounts_are_created_under_the_manager(self):
+        result = self.load(self.account("act_1", name="One", currency="EGP"), self.account("act_2"))
+        self.assertEqual((result.created, result.updated, result.skipped), (2, 0, 0))
+        one = AdAccount.objects.get(external_id="act_1")
+        self.assertEqual(
+            (one.channel, one.name, one.currency, one.business_manager, one.health),
+            ("meta", "One", "EGP", self.bm, Health.HEALTHY),
+        )
+
+    def test_an_inactive_account_is_created_disabled_without_a_health_change(self):
+        self.load(self.account("act_1", status=2))
+        one = AdAccount.objects.get(external_id="act_1")
+        self.assertEqual(one.health, Health.DISABLED)
+        self.assertFalse(HealthChange.objects.exists())
+        self.assertFalse(ReviewTask.objects.exists())
+
+    def test_a_long_name_is_cut_to_fit(self):
+        self.load(self.account("act_1", name="N" * 300))
+        self.assertEqual(len(AdAccount.objects.get().name), 100)
+
+    def test_loading_again_updates_name_and_currency_but_not_health(self):
+        self.load(self.account("act_1", name="Old", currency="USD"))
+        AdAccount.objects.update(health=Health.DISABLED)
+        result = self.load(self.account("act_1", name="New", currency="EGP", status=1))
+        self.assertEqual((result.created, result.updated, result.skipped), (0, 1, 0))
+        one = AdAccount.objects.get()
+        self.assertEqual((one.name, one.currency, one.health), ("New", "EGP", Health.DISABLED))
+
+    def test_an_account_shared_here_but_kept_by_another_manager_stays(self):
+        from ad_channels.meta_ads.client import SHARED
+
+        other = BusinessManager.objects.create(name="Owner BM", external_id="777")
+        kept = make_ad_account(external_id="act_1", business_manager=other, name="Theirs")
+        result = self.load(self.account("act_1", name="Shared name", ownership=SHARED))
+        self.assertEqual((result.created, result.updated, result.skipped), (0, 0, 1))
+        kept.refresh_from_db()
+        self.assertEqual((kept.business_manager, kept.name), (other, "Theirs"))
+
+    def test_an_account_this_business_owns_moves_here(self):
+        other = BusinessManager.objects.create(name="Old BM", external_id="777")
+        moved = make_ad_account(external_id="act_1", business_manager=other)
+        result = self.load(self.account("act_1", name="Ours"))
+        self.assertEqual(result.updated, 1)
+        moved.refresh_from_db()
+        self.assertEqual((moved.business_manager, moved.name), (self.bm, "Ours"))
+
+    def test_a_shared_account_without_a_manager_moves_here(self):
+        from ad_channels.meta_ads.client import SHARED
+
+        AdAccount.objects.bulk_create([AdAccount(channel="meta", external_id="act_1")])  # no manager
+        self.load(self.account("act_1", ownership=SHARED))
+        self.assertEqual(AdAccount.objects.get().business_manager, self.bm)
+
+    def test_accounts_meta_no_longer_lists_and_google_accounts_are_left_alone(self):
+        mine = make_ad_account(external_id="act_9", business_manager=self.bm, name="Kept")
+        google = make_ad_account("google", external_id="123-456-7890", name="Search")
+        self.load(self.account("act_1"))
+        self.assertEqual(AdAccount.objects.count(), 3)
+        mine.refresh_from_db()
+        google.refresh_from_db()
+        self.assertEqual((mine.name, mine.health, google.name), ("Kept", Health.HEALTHY, "Search"))

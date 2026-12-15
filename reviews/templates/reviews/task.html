@@ -198,6 +198,8 @@ and "Create campaign", which records the campaign made on the network
                 </div>
                 {% endif %}
 
+                {% if can_build %}{% include "reviews/_meta_build.html" %}{% endif %}
+
                 {% if can_deploy %}
                 <form dj-submit="create_campaign" class="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
                     <p class="text-sm text-slate-600 dark:text-slate-300">{% blocktranslate with cap=platform_budget %}Create the campaign on the network from the brief, with an ad spend cap of {{ cap }}, then record it here. The broker's request goes Live.{% endblocktranslate %}</p>

@@ -8,20 +8,39 @@ confirmation and a reason first. Accounts are never deleted: campaigns keep
 pointing at the account they ran on.
 
 The list warns when the Meta accounts fall below FR-6.11's minimum.
+
+US-META-01: a Business Manager is connected with Facebook Login for
+Business ("Connect with Facebook" on the list, "Reconnect with Facebook" on
+its page). The server trades the login code for a system-user token, so
+nobody copies a token; it is stored encrypted and shown only masked. The
+Meta calls are in ``ad_channels.meta_ads.sync``.
 """
+
+import secrets
+from urllib.parse import urlencode, urlsplit
 
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
+from django.http import Http404, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
+from django.urls import path, reverse
+from django.utils import translation
+from django.utils.decorators import method_decorator
+from django.utils.html import format_html
+from django.views.decorators.debug import sensitive_variables
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, TabularInline
+from unfold.decorators import action
 from unfold.widgets import UnfoldAdminTextareaWidget
 
+from ad_channels.meta_ads import sync as meta_sync
 from campaigns import selectors as campaign_selectors
 
 from . import selectors, services
@@ -38,12 +57,198 @@ class ReasonForm(forms.Form):
     )
 
 
+# Session key for one Facebook Login round trip: the CSRF state, the
+# Business Manager being reconnected (or None) and the admin's language.
+CONNECT_SESSION_KEY = "meta_connect"
+
+
 @admin.register(BusinessManager)
 class BusinessManagerAdmin(ModelAdmin):
-    list_display = ["name", "external_id", "accounts", "healthy_accounts", "created_at"]
+    list_display = ["name", "external_id", "token", "accounts", "healthy_accounts", "created_at"]
     search_fields = ["name", "external_id"]
-    fields = ["name", "external_id", "created_at"]
-    readonly_fields = ["created_at"]
+    # US-META-01: the token is only ever shown masked.
+    fields = ["name", "external_id", "token", "token_status", "token_checked_at", "token_error", "created_at"]
+    readonly_fields = ["token", "token_status", "token_checked_at", "token_error", "created_at"]
+    actions = ["recheck_tokens"]
+    actions_list = ["connect_with_facebook"]
+    actions_detail = ["reconnect_with_facebook"]
+
+    # Facebook Login for Business (US-META-01, FR-6.10).
+
+    def get_urls(self):
+        view = self.admin_site.admin_view
+        info = self.opts.app_label, self.opts.model_name
+        return [
+            path("connect/", view(self.connect_view), name="%s_%s_connect" % info),
+            path("connect/callback/", view(self.callback_view), name="%s_%s_connect_callback" % info),
+            *super().get_urls(),
+        ]
+
+    @staticmethod
+    def login_configured():
+        return bool(settings.META_APP_ID and settings.META_LOGIN_CONFIG_ID)
+
+    def _url(self, name, *args, lang=None):
+        info = self.opts.app_label, self.opts.model_name
+        with translation.override(lang or translation.get_language()):
+            return reverse(f"admin:{info[0]}_{info[1]}_{name}", args=args)
+
+    def _callback_uri(self, request):
+        # Meta matches redirect_uri exactly, so it is the same whatever the
+        # admin's language: register only the /en/ one in the Meta app.
+        if settings.META_LOGIN_REDIRECT_URI:  # Behind a proxy the request looks like http.
+            return settings.META_LOGIN_REDIRECT_URI
+        return request.build_absolute_uri(self._url("connect_callback", lang="en"))
+
+    def _target(self, request, pk):
+        """The Business Manager being reconnected (or None), with the permission checked."""
+        if pk is None:
+            if not self.has_add_permission(request):
+                raise PermissionDenied
+            return None
+        try:
+            bm = get_object_or_404(BusinessManager, pk=int(pk))
+        except (TypeError, ValueError):
+            raise Http404 from None
+        if not self.has_change_permission(request, bm):
+            raise PermissionDenied
+        return bm
+
+    def connect_view(self, request):
+        bm = self._target(request, request.GET.get("bm"))
+        back = self._url("change", bm.pk) if bm else self._url("changelist")
+        if not self.login_configured():
+            self.message_user(
+                request,
+                _("Facebook Login isn't set up: set META_APP_ID and META_LOGIN_CONFIG_ID."),
+                messages.ERROR,
+            )
+            return HttpResponseRedirect(back)
+        callback = urlsplit(self._callback_uri(request))
+        if callback.netloc and callback.netloc != request.get_host():
+            # Facebook returns to the callback's address, and the browser's
+            # sign-in cookie belongs to the address the admin is open on: start
+            # there, or the callback finds no session.
+            there = f"{callback.scheme}://{callback.netloc}{back}"
+            self.message_user(
+                request,
+                format_html(
+                    _("Facebook sends you back to {address}, so connect from there: open {link}, sign in, "
+                      "and press Connect with Facebook again."),
+                    address=callback.netloc,
+                    link=format_html('<a href="{}" class="underline">{}</a>', there, there),
+                ),
+                messages.WARNING,
+            )
+            return HttpResponseRedirect(back)
+        state = secrets.token_urlsafe(32)
+        request.session[CONNECT_SESSION_KEY] = {
+            "state": state,
+            "bm": bm.pk if bm else None,
+            "lang": translation.get_language(),
+        }
+        query = urlencode(
+            {
+                "client_id": settings.META_APP_ID,
+                "redirect_uri": self._callback_uri(request),
+                "state": state,
+                "config_id": settings.META_LOGIN_CONFIG_ID,
+                "response_type": "code",
+                "override_default_response_type": "true",
+            }
+        )
+        return HttpResponseRedirect(f"https://www.facebook.com/{settings.META_API_VERSION}/dialog/oauth?{query}")
+
+    @method_decorator(sensitive_variables("code"))
+    def callback_view(self, request):
+        pending = request.session.pop(CONNECT_SESSION_KEY, None)  # Single use.
+        state = request.GET.get("state", "")
+        if not pending or not state or not secrets.compare_digest(state, pending["state"]):
+            # Never exchange a code this browser session didn't ask for.
+            self.message_user(
+                request,
+                _("This Facebook login wasn't started from this browser session, or it was already used. "
+                  "Nothing was changed: start again with Connect with Facebook."),
+                messages.ERROR,
+            )
+            return HttpResponseRedirect(self._url("changelist"))
+        # The callback always arrives on /en/ (one registered URL), so answer
+        # in the language the admin started in.
+        with translation.override(pending.get("lang") or translation.get_language()):
+            return self._finish_connect(request, pending)
+
+    @method_decorator(sensitive_variables("code"))
+    def _finish_connect(self, request, pending):
+        bm = self._target(request, pending["bm"])
+        lang = translation.get_language()
+        back = self._url("change", bm.pk, lang=lang) if bm else self._url("changelist", lang=lang)
+        code = request.GET.get("code", "")
+        if request.GET.get("error") or not code:
+            self.message_user(request, _("Facebook login was cancelled. Nothing was changed."), messages.WARNING)
+            return HttpResponseRedirect(back)
+        try:
+            connected, created = meta_sync.connect_business(
+                code,
+                self._callback_uri(request),
+                expected=bm,
+                may_replace=lambda existing: self.has_change_permission(request, existing),
+            )
+        except meta_sync.ConnectError as error:
+            self.message_user(request, str(error), messages.ERROR)
+            return HttpResponseRedirect(back)
+        if created:
+            self.log_addition(request, connected, [{"added": {}}])
+        else:
+            self.log_change(request, connected, [{"changed": {"fields": ["token"]}}])
+        try:
+            loaded = meta_sync.load_ad_accounts(connected)
+        except meta_sync.SyncError as error:
+            self.message_user(
+                request,
+                _("Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s. Reconnect to try again.")
+                % {"bm": connected, "reason": str(error).rstrip(".")},
+                messages.WARNING,
+            )
+        else:
+            self.message_user(
+                request,
+                _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated.")
+                % {"bm": connected, "created": loaded.created, "updated": loaded.updated},
+                messages.SUCCESS,
+            )
+        return HttpResponseRedirect(self._url("change", connected.pk, lang=lang))
+
+    # The buttons show even before Facebook Login is set up; connect_view
+    # then explains which settings are missing.
+    def has_connect_permission(self, request):
+        return self.has_add_permission(request)
+
+    def has_reconnect_permission(self, request, object_id):
+        bm = self.get_object(request, object_id)
+        return bm is not None and self.has_change_permission(request, bm)
+
+    @action(description=gettext_lazy("Connect with Facebook"), permissions=["connect"], icon="add_link")
+    def connect_with_facebook(self, request):
+        return HttpResponseRedirect(self._url("connect"))
+
+    @action(description=gettext_lazy("Reconnect with Facebook"), permissions=["reconnect"], icon="sync_lock")
+    def reconnect_with_facebook(self, request, object_id):
+        bm = self.get_object(request, object_id)
+        if bm is None:
+            raise Http404
+        return HttpResponseRedirect(f"{self._url('connect')}?{urlencode({'bm': bm.pk})}")
+
+    @admin.action(description=gettext_lazy("Recheck token with Meta"), permissions=["change"])
+    def recheck_tokens(self, request, queryset):
+        for bm in queryset:
+            meta_sync.recheck_token(bm)
+            if not bm.token_ciphertext:
+                continue
+            level = messages.SUCCESS if bm.has_valid_token else messages.WARNING
+            text = _("%(bm)s: token is %(status)s.") % {"bm": bm, "status": bm.get_token_status_display()}
+            if bm.token_error:
+                text = f"{text} {bm.token_error}"
+            self.message_user(request, text, level)
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
@@ -58,6 +263,10 @@ class BusinessManagerAdmin(ModelAdmin):
     @admin.display(description=gettext_lazy("healthy"), ordering="healthy_count")
     def healthy_accounts(self, obj):
         return obj.healthy_count
+
+    @admin.display(description=gettext_lazy("token"))
+    def token(self, obj):
+        return obj.masked_token or "—"
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -78,8 +287,40 @@ class HealthChangeInline(TabularInline):
         return False
 
 
+class AdAccountForm(forms.ModelForm):
+    """A new Meta ad account under a connected Business Manager is checked on Meta (US-META-01).
+
+    A manager typed in by hand (never connected) keeps master's manual flow:
+    nothing is asked of Meta.
+
+    Meta gives its name (unless staff typed one) and its billing currency,
+    which the launch needs (US-META-02).
+    """
+
+    def clean(self):
+        cleaned = super().clean()
+        manager = cleaned.get("business_manager")
+        if (
+            self.instance.pk is None
+            and cleaned.get("channel") == "meta"
+            and cleaned.get("external_id")
+            and manager is not None
+            and manager.token_ciphertext
+            and not self.errors
+        ):
+            try:
+                info = meta_sync.describe_ad_account(manager, cleaned["external_id"])
+            except meta_sync.SyncError as error:
+                raise ValidationError(str(error)) from None
+            if not cleaned.get("name"):
+                cleaned["name"] = info.name[: AdAccount._meta.get_field("name").max_length]
+            self.instance.currency = info.currency
+        return cleaned
+
+
 @admin.register(AdAccount)
 class AdAccountAdmin(ModelAdmin):
+    form = AdAccountForm
     list_display = ["code", "external_id", "channel", "business_manager", "health", "running", "health_changed_at"]
     list_display_links = ["code", "external_id"]
     list_filter = ["health", "channel", "business_manager"]
@@ -89,11 +330,11 @@ class AdAccountAdmin(ModelAdmin):
     actions = ["disable_accounts", "restore_accounts"]
 
     def get_fields(self, request, obj=None):
-        return ["code", "channel", "external_id", "name", "business_manager", "health", "health_changed_at", "created_at"]
+        return ["code", "channel", "external_id", "name", "currency", "business_manager", "health", "health_changed_at", "created_at"]
 
     def get_readonly_fields(self, request, obj=None):
         # Health changes only through the actions; the IDs are fixed once campaigns use the account.
-        fixed = ["code", "health", "health_changed_at", "created_at"]
+        fixed = ["code", "currency", "health", "health_changed_at", "created_at"]
         return fixed + (["channel", "external_id"] if obj is not None else [])
 
     @admin.display(description=gettext_lazy("code"), ordering="pk")

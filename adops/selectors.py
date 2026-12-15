@@ -130,3 +130,10 @@ def with_running(accounts):
         distinct=True,
     )
     return accounts.annotate(running_singles=singles, running_pools=pools)
+
+
+def connected_business_managers():
+    """Business Managers with a valid Facebook Login token, oldest first (US-META-01)."""
+    return BusinessManager.objects.filter(token_status=BusinessManager.TokenStatus.VALID).exclude(
+        token_ciphertext=""
+    ).order_by("created_at", "pk")
