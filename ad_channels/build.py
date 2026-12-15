@@ -62,12 +62,13 @@ class BuildOptions:
 
 @dataclass(frozen=True)
 class LaunchSettings:
-    """How the campaign runs on Meta: the media buyer's values inside the broker's request.
+    """How the campaign runs on Meta: the media buyer's values.
 
     Saved on ``MetaLaunch``; the broker's ``Campaign`` is never rewritten.
-    The budget is the media cost: at most ``campaign.platform_budget_usd``
-    (the broker's budget ÷ 1.16, ROADMAP Q2). Anything beyond these limits
-    goes back to the broker through Needs Changes.
+    The form starts from the broker's request (the budget from
+    ``campaign.platform_budget_usd``, the broker's budget ÷ 1.16, ROADMAP Q2),
+    but the request limits nothing: the buyer may change the budget and dates
+    freely (owner, 2026-12-15). Only Meta's own rules apply.
     """
 
     budget_usd: Decimal
@@ -114,35 +115,20 @@ def _normalized(settings: LaunchSettings) -> LaunchSettings:
     )
 
 
-def _cap_error(campaign, budget):
-    cap = campaign.platform_budget_usd
-    if budget > cap:
-        return _("The budget can't go above the media cost cap, %(amount)s USD.") % {"amount": cap}
-    return None
-
-
 def settings_errors(campaign, settings: LaunchSettings, today) -> list[str]:
-    """What breaks the broker's request: budget, dates, interests, creatives."""
+    """What Meta wouldn't accept: budget, dates, interests, creatives.
+
+    The broker's request limits nothing here (owner, 2026-12-15).
+    """
     errors = []
     budget = settings.budget_usd
     if not budget.is_finite() or budget < 1:
         errors.append(_("The budget must be at least 1 USD."))
-    elif error := _cap_error(campaign, budget):
-        errors.append(error)
-    if settings.starts_on < campaign.starts_on:
-        errors.append(_("The start can't be before the broker's start, %(date)s.")
-                      % {"date": campaign.starts_on.isoformat()})
     end = settings.ends_on
     if end is None:
-        if campaign.ends_on is not None:
-            errors.append(_("Keep a last day: the broker's campaign ends on %(date)s.")
-                          % {"date": campaign.ends_on.isoformat()})
-        elif campaign.budget_kind == "lifetime":
+        if campaign.budget_kind == "lifetime":
             errors.append(_("A total budget needs a last day."))
     else:
-        if campaign.ends_on is not None and end > campaign.ends_on:
-            errors.append(_("The last day can't be after the broker's last day, %(date)s.")
-                          % {"date": campaign.ends_on.isoformat()})
         if end <= today:
             errors.append(_("The last day has passed. Choose a later one."))
         if settings.starts_on > end:
@@ -636,27 +622,19 @@ def set_status(campaign, status):
 
 
 def change_budget(campaign, *, budget_usd, ends_on, today=None):
-    """New budget (never above the platform cap) and last day (never after the broker's) on the ad set."""
+    """New budget and last day on the ad set; the broker's request limits neither (owner, 2026-12-15)."""
     launch = _launched(campaign)
     today = today or timezone.localdate()
     budget_usd = Decimal(budget_usd)
     if budget_usd <= 0:
         raise LaunchError(_("Enter a budget above zero."))
-    if error := _cap_error(campaign, budget_usd):
-        raise LaunchError(error)
     if ends_on is not None and ends_on <= today:
         raise LaunchError(_("Choose an end date after today."))
-    if ends_on is not None and campaign.ends_on is not None and ends_on > campaign.ends_on:
-        raise LaunchError(_("The end date can't be after the broker's end date, %(date)s.")
-                          % {"date": campaign.ends_on.isoformat()})
     if ends_on is not None and launch.starts_on is not None and ends_on < launch.starts_on:
         raise LaunchError(_("The end date can't be before the start, %(date)s.")
                           % {"date": launch.starts_on.isoformat()})
     if ends_on is None and launch.budget_kind == "lifetime":
         raise LaunchError(_("A total budget needs an end date."))
-    if ends_on is None and campaign.ends_on is not None:
-        raise LaunchError(_("Keep an end date: the broker's campaign ends on %(date)s.")
-                          % {"date": campaign.ends_on.isoformat()})
     _on_meta(launch, lambda meta: meta.update_adset(
         launch.meta_adset_id, budget_kind=launch.budget_kind,
         budget_cents=meta_minor_units(budget_usd, launch.fx_rate), end=_end_of(ends_on),

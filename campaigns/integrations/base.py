@@ -56,7 +56,9 @@ class AdPlatformClient:
 
         Run it on ``ad_account`` (an ``adops.AdAccount``: use its
         ``external_id``), the healthy account the media buyer chose; the
-        task page suggests one by the spreading rule (FR-6.11). Spend at most
+        task page suggests one by the spreading rule (FR-6.11). Spend
+        ``settings.budget_usd`` when given (the buyer may go above the
+        broker's request, owner 2026-12-15), otherwise
         ``campaign.platform_budget_usd`` (the broker's budget ÷ 1.16,
         ROADMAP Q2). Return the routing id (the Meta ad set id or the Google
         Ads campaign id); the caller records it with

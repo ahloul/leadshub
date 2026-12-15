@@ -109,15 +109,13 @@ class BuildTests(BuildSetup):
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.status, before)
 
-    def test_budget_is_capped_at_the_platform_cap(self):
-        """ROADMAP Q2: Meta spends at most the broker's budget ÷ 1.16."""
+    def test_the_platform_cap_is_the_default_not_a_limit(self):
+        """ROADMAP Q2 gives the default; the buyer may go above it (owner, 2026-12-15)."""
         self.set_campaign(budget_usd=Decimal("116.00"))
         self.assertEqual(build.default_settings(self.campaign).budget_usd, Decimal("100.00"))
-        settings = dataclasses.replace(build.default_settings(self.campaign), budget_usd=Decimal("100.01"))
-        with self.assertRaisesMessage(build.LaunchError, "100.00"):
-            self.build(settings=settings)
-        self.build()
-        self.assertEqual(self.meta.called("create_adset")[0]["budget_cents"], 10000)
+        settings = dataclasses.replace(build.default_settings(self.campaign), budget_usd=Decimal("150"))
+        self.build(settings=settings)
+        self.assertEqual(self.meta.called("create_adset")[0]["budget_cents"], 15000)
 
     def test_google_campaign_is_refused(self):
         self.set_campaign(channel=Channel.GOOGLE)
@@ -356,12 +354,33 @@ class LaunchSettingsTests(BuildSetup):
     def test_refusals(self):
         start = self.campaign.starts_on
         self.assert_refused("at least 1 USD", budget_usd=Decimal("0.5"))
-        self.assert_refused("before the broker's start", starts_on=start - datetime.timedelta(days=1))
         self.assert_refused("Choose at least one creative", creative_ids=())
         self.assert_refused("only creatives on this campaign", creative_ids=(self.creative.pk + 999,))
         self.assert_refused("at most 25 interests", interests=tuple(f"i{n}" for n in range(26)))
         self.assert_refused("budget in USD", budget_usd=Decimal("1e20"))
         self.assert_refused("within the next 5 years", starts_on=start + datetime.timedelta(days=6 * 365))
+
+    def test_the_brokers_dates_dont_limit_the_buyer(self):
+        """Owner, 2026-12-15: the broker's request limits nothing in the buyer's build."""
+        broker_end = self.campaign.starts_on + datetime.timedelta(days=10)
+        self.set_campaign(ends_on=broker_end)
+        today = timezone.localdate()
+        launch = self.build(settings=self.settings(
+            starts_on=today, ends_on=broker_end + datetime.timedelta(days=20), budget_usd=Decimal("40")))
+        self.assertEqual((launch.starts_on, launch.ends_on, launch.budget_usd),
+                         (today, broker_end + datetime.timedelta(days=20), Decimal("40.00")))
+
+    def test_the_buyer_may_leave_out_the_last_day(self):
+        self.set_campaign(ends_on=self.campaign.starts_on + datetime.timedelta(days=10))
+        launch = self.build(settings=self.settings(ends_on=None))
+        self.assertIsNone(launch.ends_on)
+
+    def test_meta_rules_still_apply(self):
+        today = timezone.localdate()
+        self.assert_refused("The last day has passed", starts_on=today - datetime.timedelta(days=3),
+                            ends_on=today - datetime.timedelta(days=1))
+        self.assert_refused("on or before the last day", starts_on=today + datetime.timedelta(days=5),
+                            ends_on=today + datetime.timedelta(days=2))
 
     def test_changed_settings_after_the_ad_set_exists_are_refused(self):
         self.meta.fail_on["create_ad"] = MetaError("Meta is down")
@@ -512,10 +531,16 @@ class ManageLaunchTests(BuildSetup):
         self.launched = self.build()
         self.meta.calls.clear()
 
-    def test_budget_change_is_capped_and_sent_with_the_end(self):
+    def test_budget_change_is_not_limited_by_the_broker(self):
+        """Owner, 2026-12-15: above the platform cap and after the broker's last day."""
+        end = self.campaign.ends_on + datetime.timedelta(days=5)
+        launch = build.change_budget(self.campaign, budget_usd=Decimal("60"), ends_on=end)
+        self.assertEqual((launch.budget_usd, launch.ends_on), (Decimal("60.00"), end))
+        launch = build.change_budget(self.campaign, budget_usd=Decimal("50"), ends_on=None)
+        self.assertIsNone(launch.ends_on)
+
+    def test_budget_change_is_sent_with_the_end(self):
         end = self.campaign.starts_on + datetime.timedelta(days=5)
-        with self.assertRaisesMessage(build.LaunchError, "25.86"):
-            build.change_budget(self.campaign, budget_usd=Decimal("25.87"), ends_on=end)
         launch = build.change_budget(self.campaign, budget_usd=Decimal("20"), ends_on=end)
         call = self.meta.called("update_adset")[0]
         self.assertEqual((call["budget_cents"], timezone.localtime(call["end"]).date()),

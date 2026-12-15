@@ -36,7 +36,8 @@ class MetaClient(AdPlatformClient):
     def launch(self, campaign, *, ad_account, page_id="", lead_form_id="", settings=None, launched_by=None):
         """Build the campaign on Meta on ``ad_account`` and return its ad set ID (US-META-02, FR-6.10).
 
-        Spends at most ``campaign.platform_budget_usd`` (ROADMAP Q2). A failed
+        Spends the buyer's budget (by default ``campaign.platform_budget_usd``,
+        ROADMAP Q2; the broker's request limits nothing, owner 2026-12-15). A failed
         build is kept and resumes on the next call (``ad_channels.build``).
         """
         try:

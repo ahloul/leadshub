@@ -38,11 +38,11 @@
     </div>
 
     <form dj-submit="build_on_meta" class="space-y-3">
-        <p class="text-xs text-slate-500 dark:text-slate-400">{% translate "Adjust within what the broker approved. Anything more goes back to the broker as a change request." %}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">{% translate "These start from the broker's request. Change anything Meta accepts." %}</p>
         <label class="field block">
             <span class="field-label">{% translate "Ad spend (USD)" %}</span>
             <input class="input mt-1 w-full" name="budget_usd" inputmode="decimal" dir="ltr" value="{{ budget_usd }}" {% if building %}disabled{% endif %}>
-            <span class="field-help">{% translate "At most the cap:" %} <span dir="ltr">{{ platform_budget }}</span> · {% if campaign.budget_kind == "lifetime" %}{% translate "in total" %}{% else %}{% translate "a day" %}{% endif %}</span>
+            <span class="field-help">{% translate "The broker's cap:" %} <span dir="ltr">{{ platform_budget }}</span> · {% if campaign.budget_kind == "lifetime" %}{% translate "in total" %}{% else %}{% translate "a day" %}{% endif %}</span>
         </label>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label class="field block">
