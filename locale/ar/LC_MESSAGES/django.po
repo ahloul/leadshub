@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 01:06+0200\n"
+"POT-Creation-Date: 2026-12-15 05:19+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -955,70 +955,50 @@ msgstr "إرسال الرابط مرة أخرى"
 msgid "Meta ads"
 msgstr "إعلانات Meta"
 
-#: ad_channels/build.py:103
+#: ad_channels/build.py:104
 msgid "Enter the budget in USD, for example 30."
 msgstr "أدخل الميزانية بالدولار، مثل 30."
 
-#: ad_channels/build.py:120
-#, python-format
-msgid "The budget can't go above the media cost cap, %(amount)s USD."
-msgstr "لا يمكن أن تتجاوز الميزانية سقف تكلفة الوسائط، %(amount)s دولار."
-
-#: ad_channels/build.py:129 campaigns/services.py:275
+#: ad_channels/build.py:126 campaigns/services.py:275
 msgid "The budget must be at least 1 USD."
 msgstr "يجب ألا تقل الميزانية عن 1 دولار أمريكي."
 
-#: ad_channels/build.py:133
-#, python-format
-msgid "The start can't be before the broker's start, %(date)s."
-msgstr "لا يمكن أن تكون البداية قبل بداية الوسيط، %(date)s."
-
-#: ad_channels/build.py:138
-#, python-format
-msgid "Keep a last day: the broker's campaign ends on %(date)s."
-msgstr "احتفظ بآخر يوم: تنتهي حملة الوسيط في %(date)s."
-
-#: ad_channels/build.py:141
+#: ad_channels/build.py:130
 msgid "A total budget needs a last day."
 msgstr "تحتاج الميزانية الإجمالية إلى آخر يوم."
 
-#: ad_channels/build.py:144
-#, python-format
-msgid "The last day can't be after the broker's last day, %(date)s."
-msgstr "لا يمكن أن يكون آخر يوم بعد آخر يوم للوسيط، %(date)s."
-
-#: ad_channels/build.py:147
+#: ad_channels/build.py:133
 msgid "The last day has passed. Choose a later one."
 msgstr "مرّ آخر يوم. اختر يومًا لاحقًا."
 
-#: ad_channels/build.py:149
+#: ad_channels/build.py:135
 msgid "The start must be on or before the last day."
 msgstr "يجب أن تكون البداية في آخر يوم أو قبله."
 
-#: ad_channels/build.py:152
+#: ad_channels/build.py:138
 msgid "Choose dates within the next 5 years."
 msgstr "اختر تواريخ خلال السنوات الخمس القادمة."
 
-#: ad_channels/build.py:154
+#: ad_channels/build.py:140
 #, python-format
 msgid "Use at most %(count)d interests."
 msgstr "استخدم %(count)d اهتمامًا على الأكثر."
 
-#: ad_channels/build.py:156 campaigns/views.py:659
+#: ad_channels/build.py:142 campaigns/views.py:659
 msgid "Choose at least one creative."
 msgstr "اختر مادة إعلانية واحدة على الأقل."
 
-#: ad_channels/build.py:160
+#: ad_channels/build.py:146
 msgid "Choose only creatives on this campaign, each once."
 msgstr "اختر المواد الإعلانية الموجودة في هذه الحملة فقط، كل منها مرة واحدة."
 
-#: ad_channels/build.py:185
+#: ad_channels/build.py:171
 msgid "EGP ad accounts need the USD to EGP rate. Set META_EGP_PER_USD first."
 msgstr ""
 "تحتاج الحسابات الإعلانية بالجنيه إلى سعر الدولار مقابل الجنيه. اضبط "
 "META_EGP_PER_USD أولًا."
 
-#: ad_channels/build.py:188
+#: ad_channels/build.py:174
 #, python-format
 msgid ""
 "This ad account bills in %(currency)s. Only USD and EGP ad accounts launch."
@@ -1026,32 +1006,32 @@ msgstr ""
 "يحاسب هذا الحساب الإعلاني بعملة %(currency)s. تُطلق الحملات على الحسابات "
 "بالدولار والجنيه فقط."
 
-#: ad_channels/build.py:214
+#: ad_channels/build.py:200
 msgid "That ad account can't take a campaign right now. Choose another one."
 msgstr "لا يمكن لهذا الحساب الإعلاني استقبال حملة الآن. اختر حسابًا آخر."
 
-#: ad_channels/build.py:217
+#: ad_channels/build.py:203
 #, python-format
 msgid "Reconnect %(bm)s with Facebook before building on its ad accounts."
 msgstr "أعد ربط %(bm)s بفيسبوك قبل الإنشاء على حساباته الإعلانية."
 
-#: ad_channels/build.py:235
+#: ad_channels/build.py:221
 msgid "Campaigns for the platform landing page don't launch here yet."
 msgstr "حملات صفحة الهبوط الخاصة بالمنصة لا تُطلق من هنا بعد."
 
-#: ad_channels/build.py:239
+#: ad_channels/build.py:225
 msgid "The broker's own page isn't verified yet. Verify it before launching."
 msgstr "صفحة الوسيط الخاصة لم يتم التحقق منها بعد. تحقق منها قبل الإطلاق."
 
-#: ad_channels/build.py:258
+#: ad_channels/build.py:244
 msgid ""
-"No Meta ad account is ready. Connect a Business Manager with Facebook and "
-"add its ad accounts."
+"No Meta ad account is ready. Connect or reconnect a Business Manager with "
+"Facebook to load its ad accounts."
 msgstr ""
-"لا يوجد حساب إعلاني جاهز على Meta. اربط مدير أعمال بفيسبوك وأضف حساباته "
-"الإعلانية."
+"لا يوجد حساب إعلاني جاهز على Meta. اربط مدير أعمال بفيسبوك أو أعد ربطه "
+"لتحميل حساباته الإعلانية."
 
-#: ad_channels/build.py:272
+#: ad_channels/build.py:258
 msgid ""
 "This Business Manager can't use any Facebook page. Share the page with it in "
 "Meta first."
@@ -1059,7 +1039,7 @@ msgstr ""
 "لا يستطيع مدير الأعمال هذا استخدام أي صفحة فيسبوك. شارك الصفحة معه في ميتا "
 "أولًا."
 
-#: ad_channels/build.py:278
+#: ad_channels/build.py:264
 msgid ""
 "This page has no active lead form. Create one in Meta, then choose the page "
 "again."
@@ -1067,22 +1047,22 @@ msgstr ""
 "لا يوجد في هذه الصفحة نموذج عملاء محتملين نشط. أنشئ نموذجًا في ميتا، ثم اختر "
 "الصفحة مرة أخرى."
 
-#: ad_channels/build.py:295 ad_channels/build.py:327
+#: ad_channels/build.py:281 ad_channels/build.py:313
 msgid "This campaign is already being built on Meta. Wait a moment."
 msgstr "هذه الحملة قيد البناء على ميتا بالفعل. انتظر قليلًا."
 
-#: ad_channels/build.py:297
+#: ad_channels/build.py:283
 msgid "This campaign is already on Meta."
 msgstr "هذه الحملة موجودة على Meta بالفعل."
 
-#: ad_channels/build.py:300
+#: ad_channels/build.py:286
 #, python-format
 msgid ""
 "This build already started on %(account)s. Build again there, or discard it "
 "first."
 msgstr "بدأ هذا البناء على %(account)s. أعد البناء هناك، أو تجاهله أولًا."
 
-#: ad_channels/build.py:313
+#: ad_channels/build.py:299
 msgid ""
 "The ad set is already on Meta with the saved settings. Discard the build to "
 "change them."
@@ -1090,114 +1070,104 @@ msgstr ""
 "المجموعة الإعلانية موجودة بالفعل على ميتا بالإعدادات المحفوظة. احذف البناء "
 "لتغييرها."
 
-#: ad_channels/build.py:338
+#: ad_channels/build.py:324
 msgid "Only Meta campaigns launch here."
 msgstr "تُطلق هنا حملات ميتا فقط."
 
-#: ad_channels/build.py:343
+#: ad_channels/build.py:329
 #, python-format
 msgid "%(title)s is no longer published or its offer ended."
 msgstr "لم تعد %(title)s منشورة أو انتهى عرضها."
 
-#: ad_channels/build.py:346
+#: ad_channels/build.py:332
 #, python-format
 msgid "%(title)s is a %(type)s; only images and reels launch on Meta for now."
 msgstr "%(title)s من نوع %(type)s؛ تُطلق الصور والريلز فقط على ميتا حاليًا."
 
-#: ad_channels/build.py:399
+#: ad_channels/build.py:385
 #, python-format
 msgid ""
 "The file of %(title)s can't be read. Ask a Content Manager to upload it "
 "again."
 msgstr "تعذّرت قراءة ملف %(title)s. اطلب من مدير المحتوى رفعه مرة أخرى."
 
-#: ad_channels/build.py:409
+#: ad_channels/build.py:395
 #, python-format
 msgid ""
 "Meta is still processing the video of %(title)s. Build again in a minute."
 msgstr "ما زالت ميتا تعالج فيديو %(title)s. أعد البناء بعد دقيقة."
 
-#: ad_channels/build.py:476
+#: ad_channels/build.py:462
 msgid ""
 "This Business Manager can't use that Facebook page. Choose the page again."
 msgstr ""
 "لا يستطيع مدير الأعمال هذا استخدام صفحة فيسبوك تلك. اختر الصفحة مرة أخرى."
 
-#: ad_channels/build.py:479
+#: ad_channels/build.py:465
 msgid "This campaign runs on the broker's own page. Choose that page."
 msgstr "تعمل هذه الحملة على صفحة الوسيط الخاصة. اختر تلك الصفحة."
 
-#: ad_channels/build.py:480
+#: ad_channels/build.py:466
 msgid ""
 "Dark page campaigns run on a page the platform owns. Choose one of those."
 msgstr "تعمل حملات الصفحة الداكنة على صفحة تملكها المنصة. اختر إحداها."
 
-#: ad_channels/build.py:483
+#: ad_channels/build.py:469
 msgid "That lead form isn't active on the page. Choose the form again."
 msgstr "نموذج العملاء المحتملين هذا غير نشط على الصفحة. اختر النموذج مرة أخرى."
 
-#: ad_channels/build.py:499
+#: ad_channels/build.py:485
 msgid ""
 "Something went wrong while building. Build again; if it keeps failing, tell "
 "a developer."
 msgstr "حدث خطأ أثناء البناء. أعد البناء؛ وإن استمر الفشل فأبلغ مطورًا."
 
-#: ad_channels/build.py:554
+#: ad_channels/build.py:540
 msgid "Only a build that failed can be discarded."
 msgstr "لا يمكن تجاهل إلا بناء تعذّر."
 
-#: ad_channels/build.py:584
+#: ad_channels/build.py:570
 msgid "This campaign isn't running on Meta."
 msgstr "هذه الحملة لا تعمل على ميتا."
 
-#: ad_channels/build.py:608
+#: ad_channels/build.py:594
 msgid "Someone changed this campaign meanwhile. Reload the page and try again."
 msgstr "غيّر شخص آخر هذه الحملة في الأثناء. أعد تحميل الصفحة وحاول مرة أخرى."
 
-#: ad_channels/build.py:644
+#: ad_channels/build.py:630
 msgid "Enter a budget above zero."
 msgstr "أدخل ميزانية أكبر من صفر."
 
-#: ad_channels/build.py:648
+#: ad_channels/build.py:632
 msgid "Choose an end date after today."
 msgstr "اختر تاريخ انتهاء بعد اليوم."
 
-#: ad_channels/build.py:650
-#, python-format
-msgid "The end date can't be after the broker's end date, %(date)s."
-msgstr "لا يمكن أن يكون تاريخ الانتهاء بعد تاريخ انتهاء الوسيط، %(date)s."
-
-#: ad_channels/build.py:653
+#: ad_channels/build.py:634
 #, python-format
 msgid "The end date can't be before the start, %(date)s."
 msgstr "لا يمكن أن يكون تاريخ الانتهاء قبل البداية، %(date)s."
 
-#: ad_channels/build.py:656 campaigns/services.py:279
+#: ad_channels/build.py:637 campaigns/services.py:279
 msgid "A total budget needs an end date."
 msgstr "تحتاج الميزانية الإجمالية إلى تاريخ انتهاء."
 
-#: ad_channels/build.py:658
-#, python-format
-msgid "Keep an end date: the broker's campaign ends on %(date)s."
-msgstr "احتفظ بتاريخ انتهاء: تنتهي حملة الوسيط في %(date)s."
-
-#: ad_channels/meta_ads/sync.py:62 adops/services.py:174
+#: ad_channels/meta_ads/sync.py:63 adops/services.py:175
 #, python-format
 msgid "You picked a different business than %(bm)s. Nothing was changed."
 msgstr "اخترت نشاطًا تجاريًا غير %(bm)s. لم يتغيّر شيء."
 
-#: ad_channels/meta_ads/sync.py:68
+#: ad_channels/meta_ads/sync.py:69
 #, python-format
 msgid "Meta refused the connection: %(reason)s"
 msgstr "رفضت Meta الربط: %(reason)s"
 
-#: ad_channels/meta_ads/sync.py:115
+#: ad_channels/meta_ads/sync.py:132
 #, python-format
 msgid ""
 "Reconnect %(bm)s with Facebook first, so Meta can confirm the ad account."
 msgstr "أعد ربط %(bm)s بفيسبوك أولًا، لكي تؤكد Meta الحساب الإعلاني."
 
-#: ad_channels/meta_ads/sync.py:125
+#: ad_channels/meta_ads/sync.py:142
 #, python-format
 msgid "%(id)s isn't an ad account of %(bm)s on Meta."
 msgstr "%(id)s ليس حسابًا إعلانيًا لـ %(bm)s على Meta."
@@ -1233,7 +1203,7 @@ msgid "Facebook page ID"
 msgstr "معرّف صفحة فيسبوك"
 
 #: ad_channels/models.py:47 campaigns/models.py:141
-#: reviews/templates/reviews/_meta_build.html:23
+#: reviews/templates/reviews/_meta_build.html:24
 msgid "Facebook page"
 msgstr "صفحة فيسبوك"
 
@@ -1332,70 +1302,97 @@ msgstr "إطلاق على ميتا"
 msgid "Meta launches"
 msgstr "عمليات الإطلاق على ميتا"
 
-#: adops/admin.py:51
+#: adops/admin.py:52
 msgid "Reason"
 msgstr "السبب"
 
-#: adops/admin.py:55
+#: adops/admin.py:56
 msgid "For example what Meta's notice said. Kept in the account's history."
 msgstr "مثلًا ما ورد في إشعار ميتا. يُحفظ في سجل الحساب."
 
-#: adops/admin.py:122
+#: adops/admin.py:123
 msgid "Facebook Login isn't set up: set META_APP_ID and META_LOGIN_CONFIG_ID."
 msgstr ""
 "تسجيل الدخول عبر فيسبوك غير مُعدّ: اضبط META_APP_ID و META_LOGIN_CONFIG_ID."
 
-#: adops/admin.py:162
+#: adops/admin.py:136
+#, python-brace-format
+msgid ""
+"Facebook sends you back to {address}, so connect from there: open {link}, "
+"sign in, and press Connect with Facebook again."
+msgstr ""
+"يعيدك فيسبوك إلى {address}، لذا اربط من هناك: افتح {link}، وسجّل الدخول، ثم "
+"اضغط «الربط عبر فيسبوك» مرة أخرى."
+
+#: adops/admin.py:170
+msgid ""
+"This Facebook login wasn't started from this browser session, or it was "
+"already used. Nothing was changed: start again with Connect with Facebook."
+msgstr ""
+"لم يبدأ تسجيل الدخول هذا بفيسبوك من جلسة المتصفح هذه، أو استُخدم من قبل. لم "
+"يتغيّر شيء: ابدأ من جديد بالضغط على «الربط عبر فيسبوك»."
+
+#: adops/admin.py:187
 msgid "Facebook login was cancelled. Nothing was changed."
 msgstr "أُلغي تسجيل الدخول عبر فيسبوك. لم يتغيّر شيء."
 
-#: adops/admin.py:180
+#: adops/admin.py:208
 #, python-format
-msgid "Connected %(bm)s. Add its ad accounts under Ad accounts."
-msgstr "تم ربط %(bm)s. أضف حساباته الإعلانية من صفحة الحسابات الإعلانية."
+msgid ""
+"Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s. "
+"Reconnect to try again."
+msgstr ""
+"تم ربط %(bm)s، لكن تعذّر تحميل حساباته الإعلانية: %(reason)s. أعد الربط "
+"للمحاولة مرة أخرى."
 
-#: adops/admin.py:194
+#: adops/admin.py:215
+#, python-format
+msgid "Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated."
+msgstr ""
+"تم ربط %(bm)s: أُضيف %(created)d من الحسابات الإعلانية، وحُدّث %(updated)d."
+
+#: adops/admin.py:230
 msgid "Connect with Facebook"
 msgstr "الربط عبر فيسبوك"
 
-#: adops/admin.py:198
+#: adops/admin.py:234
 msgid "Reconnect with Facebook"
 msgstr "إعادة الربط عبر فيسبوك"
 
-#: adops/admin.py:205
+#: adops/admin.py:241
 msgid "Recheck token with Meta"
 msgstr "إعادة التحقق من الرمز مع Meta"
 
-#: adops/admin.py:212
+#: adops/admin.py:248
 #, python-format
 msgid "%(bm)s: token is %(status)s."
 msgstr "%(bm)s: حالة الرمز %(status)s."
 
-#: adops/admin.py:223 adops/models.py:132
+#: adops/admin.py:259 adops/models.py:132
 msgid "ad accounts"
 msgstr "الحسابات الإعلانية"
 
-#: adops/admin.py:227
+#: adops/admin.py:263
 msgid "healthy"
 msgstr "سليم"
 
-#: adops/admin.py:231
+#: adops/admin.py:267
 msgid "token"
 msgstr "الرمز"
 
-#: adops/admin.py:245
+#: adops/admin.py:281
 msgid "health history"
 msgstr "سجل الحالة"
 
-#: adops/admin.py:304
+#: adops/admin.py:340
 msgid "code"
 msgstr "الرمز"
 
-#: adops/admin.py:311
+#: adops/admin.py:347
 msgid "running ad sets"
 msgstr "المجموعات الإعلانية العاملة"
 
-#: adops/admin.py:322
+#: adops/admin.py:358
 #, python-format
 msgid ""
 "Only %(accounts)d healthy Meta ad accounts across %(managers)d Business "
@@ -1405,15 +1402,15 @@ msgstr ""
 "مديري الأعمال. احتفظ بـ %(min_accounts)d حسابًا على الأقل موزعة على "
 "%(min_managers)d (FR-6.11)."
 
-#: adops/admin.py:369
+#: adops/admin.py:405
 msgid "You may not change this account."
 msgstr "لا يحق لك تغيير هذا الحساب."
 
-#: adops/admin.py:376
+#: adops/admin.py:412
 msgid "Mark disabled (Meta disabled them)"
 msgstr "وضع علامة «معطّل» (عطّلتها ميتا)"
 
-#: adops/admin.py:385
+#: adops/admin.py:421
 #, python-format
 msgid ""
 "%(count)d account marked disabled. Its campaigns are halted and their "
@@ -1438,7 +1435,7 @@ msgstr[5] ""
 "عُلِّم %(count)d حساب كمعطّل. أُوقفت حملاتها وأصبحت مهام إعادة إطلاقها في قائمة "
 "المراجعة."
 
-#: adops/admin.py:399
+#: adops/admin.py:435
 #, python-format
 msgid "%(count)d running ad set to relaunch"
 msgid_plural "%(count)d running ad sets to relaunch"
@@ -1449,11 +1446,11 @@ msgstr[3] "%(count)d مجموعات إعلانية عاملة لإعادة إط�
 msgstr[4] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 msgstr[5] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 
-#: adops/admin.py:409
+#: adops/admin.py:445
 msgid "Mark these ad accounts disabled?"
 msgstr "تعليم هذه الحسابات الإعلانية كمعطّلة؟"
 
-#: adops/admin.py:411
+#: adops/admin.py:447
 msgid ""
 "Their campaigns are halted at once: new leads wait in staging. A relaunch "
 "task, due in four hours, opens in the review queue for each ad set. Brokers "
@@ -1463,19 +1460,19 @@ msgstr ""
 "قائمة المراجعة مهمة إعادة إطلاق لكل مجموعة إعلانية، مستحقة خلال أربع ساعات. "
 "لا يلاحظ الوسطاء أي تغيير."
 
-#: adops/admin.py:414
+#: adops/admin.py:450
 msgid "All the selected accounts are already disabled."
 msgstr "كل الحسابات المحددة معطّلة بالفعل."
 
-#: adops/admin.py:415
+#: adops/admin.py:451
 msgid "Yes, mark them disabled"
 msgstr "نعم، علّمها كمعطّلة"
 
-#: adops/admin.py:420
+#: adops/admin.py:456
 msgid "Mark healthy again (Meta reinstated them)"
 msgstr "وضع علامة «سليم» من جديد (أعادتها ميتا)"
 
-#: adops/admin.py:429
+#: adops/admin.py:465
 #, python-format
 msgid "%(count)d account marked healthy."
 msgid_plural "%(count)d accounts marked healthy."
@@ -1486,11 +1483,11 @@ msgstr[3] "عُلِّمت %(count)d حسابات كسليمة."
 msgstr[4] "عُلِّم %(count)d حسابًا كسليم."
 msgstr[5] "عُلِّم %(count)d حساب كسليم."
 
-#: adops/admin.py:438
+#: adops/admin.py:474
 msgid "Mark these ad accounts healthy again?"
 msgstr "تعليم هذه الحسابات الإعلانية كسليمة من جديد؟"
 
-#: adops/admin.py:440
+#: adops/admin.py:476
 msgid ""
 "They can take new campaigns again. Campaigns already being relaunched stay "
 "on their tasks."
@@ -1498,11 +1495,11 @@ msgstr ""
 "يمكنها استقبال حملات جديدة مرة أخرى. الحملات التي يُعاد إطلاقها تبقى على "
 "مهامها."
 
-#: adops/admin.py:442
+#: adops/admin.py:478
 msgid "None of the selected accounts is disabled."
 msgstr "لا يوجد بين الحسابات المحددة حساب معطّل."
 
-#: adops/admin.py:443
+#: adops/admin.py:479
 msgid "Yes, mark them healthy"
 msgstr "نعم، علّمها كسليمة"
 
@@ -1643,30 +1640,30 @@ msgstr "لا يمكن تغيير هذا السجل."
 msgid "This record can't be deleted."
 msgstr "لا يمكن حذف هذا السجل."
 
-#: adops/services.py:53
+#: adops/services.py:54
 #, python-format
 msgid "Keep the reason under %(count)d characters."
 msgstr "اجعل السبب أقل من %(count)d حرف."
 
-#: adops/services.py:72 adops/services.py:104
+#: adops/services.py:73 adops/services.py:105
 msgid "This ad account no longer exists."
 msgstr "هذا الحساب الإعلاني لم يعد موجودًا."
 
-#: adops/services.py:74
+#: adops/services.py:75
 #, python-format
 msgid "%(code)s is already disabled."
 msgstr "%(code)s معطّل بالفعل."
 
-#: adops/services.py:106
+#: adops/services.py:107
 #, python-format
 msgid "%(code)s is already healthy."
 msgstr "%(code)s سليم بالفعل."
 
-#: adops/services.py:139
+#: adops/services.py:140
 msgid "Reported disabled by the network."
 msgstr "أبلغت المنصة أنه معطّل."
 
-#: adops/services.py:180
+#: adops/services.py:181
 #, python-format
 msgid ""
 "%(bm)s is already connected, and you may not change it. Nothing was changed."
@@ -2390,7 +2387,7 @@ msgstr ""
 "في قائمة المراجعة. يراجعه فريق الإعلانات عادةً خلال 4 ساعات، ثم يُنشئ الحملة."
 
 #: campaigns/templates/campaigns/detail.html:31 campaigns/views.py:156
-#: leadshub/navigation.py:84 reviews/templates/reviews/_meta_build.html:61
+#: leadshub/navigation.py:84 reviews/templates/reviews/_meta_build.html:63
 #: reviews/templates/reviews/task.html:112
 msgid "Creatives"
 msgstr "المواد الإعلانية"
@@ -2646,7 +2643,7 @@ msgstr "إجراء"
 
 #: campaigns/templates/campaigns/list.html:110
 #: campaigns/templates/campaigns/list.html:137 campaigns/views.py:133
-#: reviews/templates/reviews/_meta_build.html:43
+#: reviews/templates/reviews/_meta_build.html:45
 #: reviews/templates/reviews/task.html:72
 #: reviews/templates/reviews/task.html:73
 msgid "a day"
@@ -2654,7 +2651,7 @@ msgstr "يوميًا"
 
 #: campaigns/templates/campaigns/list.html:110
 #: campaigns/templates/campaigns/list.html:137 campaigns/views.py:133
-#: reviews/templates/reviews/_meta_build.html:43
+#: reviews/templates/reviews/_meta_build.html:45
 #: reviews/templates/reviews/task.html:72
 #: reviews/templates/reviews/task.html:73
 msgid "in total"
@@ -3885,7 +3882,7 @@ msgstr "حُفظت المرحلة."
 msgid "Note added."
 msgstr "أُضيفت الملاحظة."
 
-#: leads/views.py:267 reviews/views.py:325
+#: leads/views.py:267 reviews/views.py:328
 msgid "Assignment saved."
 msgstr "تم حفظ الإسناد."
 
@@ -3898,8 +3895,8 @@ msgstr ""
 "وphone_number، ثم email وأي إجابات أخرى. حتى 5,000 عميل محتمل."
 
 #: leads/views.py:286 reviews/templates/reviews/_meta_build.html:18
-#: reviews/templates/reviews/_meta_build.html:25
-#: reviews/templates/reviews/_meta_build.html:32
+#: reviews/templates/reviews/_meta_build.html:26
+#: reviews/templates/reviews/_meta_build.html:34
 msgid "Choose…"
 msgstr "اختر…"
 
@@ -4484,7 +4481,8 @@ msgstr "لا تُنشأ حملات هذه المنصة من LeadsHub. أنشئ �
 msgid ""
 "Built on Meta and paused again, because LeadsHub couldn't record it: "
 "%(reason)s"
-msgstr "أُنشئت على Meta ثم أُوقفت مؤقتًا، لأن LeadsHub لم يتمكن من تسجيلها: %(reason)s"
+msgstr ""
+"أُنشئت على Meta ثم أُوقفت مؤقتًا، لأن LeadsHub لم يتمكن من تسجيلها: %(reason)s"
 
 #: reviews/services.py:387
 msgid "Only a relaunch task records a relaunch."
@@ -4546,7 +4544,7 @@ msgstr ""
 "الإدارة (الحسابات الإعلانية)."
 
 #: reviews/templates/reviews/_meta_build.html:4
-#: reviews/templates/reviews/_meta_build.html:72
+#: reviews/templates/reviews/_meta_build.html:77
 msgid "Build on Meta"
 msgstr "ابنِ على ميتا"
 
@@ -4562,55 +4560,59 @@ msgstr ""
 msgid "The last build stopped:"
 msgstr "توقف آخر بناء:"
 
+#: reviews/templates/reviews/_meta_build.html:22
+msgid "Loading Facebook pages…"
+msgstr "جارٍ تحميل صفحات فيسبوك…"
+
 #: reviews/templates/reviews/_meta_build.html:30
+msgid "Loading lead forms…"
+msgstr "جارٍ تحميل نماذج العملاء المحتملين…"
+
+#: reviews/templates/reviews/_meta_build.html:32
 msgid "Lead form"
 msgstr "نموذج العملاء المحتملين"
 
-#: reviews/templates/reviews/_meta_build.html:39
-msgid ""
-"Adjust within what the broker approved. Anything more goes back to the "
-"broker as a change request."
-msgstr ""
-"عدّل في حدود ما وافق عليه الوسيط. أي شيء أكثر من ذلك يعود إلى الوسيط كطلب "
-"تعديل."
-
 #: reviews/templates/reviews/_meta_build.html:41
+msgid "These start from the broker's request. Change anything Meta accepts."
+msgstr "تبدأ هذه القيم من طلب الوسيط. غيّر ما تشاء مما تقبله Meta."
+
+#: reviews/templates/reviews/_meta_build.html:43
 msgid "Ad spend (USD)"
 msgstr "الإنفاق الإعلاني (بالدولار)"
 
-#: reviews/templates/reviews/_meta_build.html:43
-msgid "At most the cap:"
-msgstr "بحد أقصى السقف:"
+#: reviews/templates/reviews/_meta_build.html:45
+msgid "The broker's cap:"
+msgstr "حد الوسيط:"
 
-#: reviews/templates/reviews/_meta_build.html:47
+#: reviews/templates/reviews/_meta_build.html:49
 msgid "Start"
 msgstr "البداية"
 
-#: reviews/templates/reviews/_meta_build.html:51
+#: reviews/templates/reviews/_meta_build.html:53
 msgid "Last day"
 msgstr "آخر يوم"
 
-#: reviews/templates/reviews/_meta_build.html:56
+#: reviews/templates/reviews/_meta_build.html:58
 msgid "Interests (one per line)"
 msgstr "الاهتمامات (واحد في كل سطر)"
 
-#: reviews/templates/reviews/_meta_build.html:58
+#: reviews/templates/reviews/_meta_build.html:60
 msgid "Interests only: Meta's housing rules forbid age and gender targeting."
 msgstr "الاهتمامات فقط: تمنع قواعد ميتا للإسكان الاستهداف حسب العمر والنوع."
 
-#: reviews/templates/reviews/_meta_build.html:69
+#: reviews/templates/reviews/_meta_build.html:74
 msgid "Building on Meta… This takes up to a minute."
 msgstr "جارٍ البناء على ميتا… يستغرق ذلك حتى دقيقة."
 
-#: reviews/templates/reviews/_meta_build.html:72
+#: reviews/templates/reviews/_meta_build.html:77
 msgid "Build again"
 msgstr "أعد البناء"
 
-#: reviews/templates/reviews/_meta_build.html:73
+#: reviews/templates/reviews/_meta_build.html:78
 msgid "Discard build"
 msgstr "تجاهل البناء"
 
-#: reviews/templates/reviews/_meta_build.html:77
+#: reviews/templates/reviews/_meta_build.html:82
 msgid "Or create it by hand in Ads Manager and record it below."
 msgstr "أو أنشئها يدويًا في مدير الإعلانات وسجّلها أدناه."
 
@@ -4914,8 +4916,8 @@ msgstr "أكثر من 4 ساعات"
 msgid "Take this task"
 msgstr "تولَّ هذه المهمة"
 
-#: reviews/templates/reviews/task.html:181 reviews/views.py:314
-#: reviews/views.py:421
+#: reviews/templates/reviews/task.html:181 reviews/views.py:317
+#: reviews/views.py:424
 msgid "This task is assigned to someone else. Ask the lead to reassign it."
 msgstr "هذه المهمة مسندة إلى شخص آخر. اطلب من قائد الفريق إعادة إسنادها."
 
@@ -5046,39 +5048,39 @@ msgstr "كل المفتوحة"
 msgid "Mine"
 msgstr "مهامي"
 
-#: reviews/views.py:330
+#: reviews/views.py:333
 msgid "The task is yours. Decide it before the time runs out."
 msgstr "المهمة لك الآن. اتخذ القرار قبل انتهاء الوقت."
 
-#: reviews/views.py:335
+#: reviews/views.py:338
 msgid "Approved. The brief is ready; create the campaign and record it here."
 msgstr "تمت الموافقة. الموجز جاهز؛ أنشئ الحملة ثم سجّلها هنا."
 
-#: reviews/views.py:342
+#: reviews/views.py:345
 msgid "Sent back to the broker with your reasons."
 msgstr "أُعيدت إلى الوسيط مع أسبابك."
 
-#: reviews/views.py:361
+#: reviews/views.py:364
 msgid "Campaign recorded. The broker's request is Live."
 msgstr "سُجّلت الحملة. طلب الوسيط الآن قيد التشغيل."
 
-#: reviews/views.py:399
+#: reviews/views.py:402
 msgid "Check the budget, dates and creatives."
 msgstr "راجع الميزانية والتواريخ والمواد الإعلانية."
 
-#: reviews/views.py:403
+#: reviews/views.py:406
 msgid "Choose the ad account, the Facebook page and the lead form."
 msgstr "اختر الحساب الإعلاني وصفحة فيسبوك ونموذج العملاء المحتملين."
 
-#: reviews/views.py:417
+#: reviews/views.py:420
 msgid "Built on Meta and switched on. The broker's request is Live."
 msgstr "أُنشئت على Meta وشُغّلت. طلب الوسيط الآن قيد التشغيل."
 
-#: reviews/views.py:429
+#: reviews/views.py:432
 msgid "The build was deleted from Meta. Start again when ready."
 msgstr "حُذف البناء من ميتا. ابدأ من جديد عندما تكون جاهزًا."
 
-#: reviews/views.py:441
+#: reviews/views.py:444
 msgid "Relaunch recorded. Leads that waited go to the campaign now."
 msgstr "سُجّلت إعادة الإطلاق. يذهب العملاء المحتملون المنتظرون إلى الحملة الآن."
 
@@ -5095,12 +5097,38 @@ msgid "Go to my home page"
 msgstr "الذهاب إلى صفحتي الرئيسية"
 
 #, python-format
+#~ msgid "The budget can't go above the media cost cap, %(amount)s USD."
+#~ msgstr "لا يمكن أن تتجاوز الميزانية سقف تكلفة الوسائط، %(amount)s دولار."
+
+#, python-format
+#~ msgid "The start can't be before the broker's start, %(date)s."
+#~ msgstr "لا يمكن أن تكون البداية قبل بداية الوسيط، %(date)s."
+
+#, python-format
+#~ msgid "Keep a last day: the broker's campaign ends on %(date)s."
+#~ msgstr "احتفظ بآخر يوم: تنتهي حملة الوسيط في %(date)s."
+
+#, python-format
+#~ msgid "The last day can't be after the broker's last day, %(date)s."
+#~ msgstr "لا يمكن أن يكون آخر يوم بعد آخر يوم للوسيط، %(date)s."
+
+#, python-format
+#~ msgid "The end date can't be after the broker's end date, %(date)s."
+#~ msgstr "لا يمكن أن يكون تاريخ الانتهاء بعد تاريخ انتهاء الوسيط، %(date)s."
+
+#, python-format
+#~ msgid "Keep an end date: the broker's campaign ends on %(date)s."
+#~ msgstr "احتفظ بتاريخ انتهاء: تنتهي حملة الوسيط في %(date)s."
+
 #~ msgid ""
-#~ "Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s Use "
-#~ "Reconnect with Facebook to try again."
+#~ "Adjust within what the broker approved. Anything more goes back to the "
+#~ "broker as a change request."
 #~ msgstr ""
-#~ "تم ربط %(bm)s، لكن تعذّر تحميل حساباته الإعلانية: %(reason)s استخدم إعادة "
-#~ "الربط عبر فيسبوك للمحاولة مجددًا."
+#~ "عدّل في حدود ما وافق عليه الوسيط. أي شيء أكثر من ذلك يعود إلى الوسيط كطلب "
+#~ "تعديل."
+
+#~ msgid "At most the cap:"
+#~ msgstr "بحد أقصى السقف:"
 
 #~ msgid "ad accounts (enabled / total)"
 #~ msgstr "الحسابات الإعلانية (المفعّلة / الإجمالي)"
