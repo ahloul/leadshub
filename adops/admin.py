@@ -17,7 +17,7 @@ Meta calls are in ``ad_channels.meta_ads.sync``.
 """
 
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django import forms
 from django.contrib import admin, messages
@@ -31,6 +31,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import translation
 from django.utils.decorators import method_decorator
+from django.utils.html import format_html
 from django.views.decorators.debug import sensitive_variables
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -123,6 +124,23 @@ class BusinessManagerAdmin(ModelAdmin):
                 messages.ERROR,
             )
             return HttpResponseRedirect(back)
+        callback = urlsplit(self._callback_uri(request))
+        if callback.netloc and callback.netloc != request.get_host():
+            # Facebook returns to the callback's address, and the browser's
+            # sign-in cookie belongs to the address the admin is open on: start
+            # there, or the callback finds no session.
+            there = f"{callback.scheme}://{callback.netloc}{back}"
+            self.message_user(
+                request,
+                format_html(
+                    _("Facebook sends you back to {address}, so connect from there: open {link}, sign in, "
+                      "and press Connect with Facebook again."),
+                    address=callback.netloc,
+                    link=format_html('<a href="{}" class="underline">{}</a>', there, there),
+                ),
+                messages.WARNING,
+            )
+            return HttpResponseRedirect(back)
         state = secrets.token_urlsafe(32)
         request.session[CONNECT_SESSION_KEY] = {
             "state": state,
@@ -146,7 +164,14 @@ class BusinessManagerAdmin(ModelAdmin):
         pending = request.session.pop(CONNECT_SESSION_KEY, None)  # Single use.
         state = request.GET.get("state", "")
         if not pending or not state or not secrets.compare_digest(state, pending["state"]):
-            raise PermissionDenied
+            # Never exchange a code this browser session didn't ask for.
+            self.message_user(
+                request,
+                _("This Facebook login wasn't started from this browser session, or it was already used. "
+                  "Nothing was changed: start again with Connect with Facebook."),
+                messages.ERROR,
+            )
+            return HttpResponseRedirect(self._url("changelist"))
         # The callback always arrives on /en/ (one registered URL), so answer
         # in the language the admin started in.
         with translation.override(pending.get("lang") or translation.get_language()):

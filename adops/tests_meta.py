@@ -194,19 +194,36 @@ class ConnectViewTests(TestCase):
         self.assertTrue(self.finish()["Location"].startswith("/ar/admin/"))
 
     def test_wrong_or_missing_state_refused_without_calling_meta(self):
-        self.assertEqual(self.client.get(self.CALLBACK, {"code": "c", "state": "x"}).status_code, 403)
-        self.start()
-        self.assertEqual(self.client.get(self.CALLBACK, {"code": "c", "state": "wrong"}).status_code, 403)
-        self.assertEqual(self.client.get(self.CALLBACK, {"code": "c"}).status_code, 403)
+        """Refused with a message on the list, not a bare 403, so the admin knows to start again."""
+        for params, started in (({"code": "c", "state": "x"}, False), ({"code": "c", "state": "wrong"}, True),
+                                ({"code": "c"}, True)):
+            with self.subTest(params=params):
+                if started:
+                    self.start()
+                response = self.client.get(self.CALLBACK, params, follow=True)
+                self.assertEqual(response.redirect_chain[0], (BM_URL, 302))
+                self.assertContains(response, "start again")
         self.assertEqual(self.meta.exchanged, [])
+        self.assertFalse(BusinessManager.objects.exists())
+
+    @override_settings(META_LOGIN_REDIRECT_URI="https://app.example.com/en/admin/adops/businessmanager/connect/callback/",
+                       ALLOWED_HOSTS=["testserver", "app.example.com"])
+    def test_connect_from_another_address_explains_instead_of_leaving(self):
+        """Facebook returns to META_LOGIN_REDIRECT_URI: the sign-in cookie must be for that address."""
+        response = self.client.get(self.CONNECT, follow=True)
+        self.assertEqual(response.redirect_chain, [(BM_URL, 302)])
+        self.assertContains(response, "https://app.example.com/en/admin/adops/businessmanager/")
+        self.assertNotIn("meta_connect", self.client.session)
+        there = self.client.get(self.CONNECT, HTTP_HOST="app.example.com", secure=True)
+        self.assertTrue(there["Location"].startswith("https://www.facebook.com/"))
         self.assertEqual(BusinessManager.objects.count(), 0)
 
     def test_state_is_single_use(self):
         self.start()
         state = self.client.session["meta_connect"]["state"]
         self.client.get(self.CALLBACK, {"state": state, "code": "the-code"})
-        again = self.client.get(self.CALLBACK, {"state": state, "code": "the-code"})
-        self.assertEqual(again.status_code, 403)
+        again = self.client.get(self.CALLBACK, {"state": state, "code": "the-code"}, follow=True)
+        self.assertContains(again, "already used")
         self.assertEqual(len(self.meta.exchanged), 1)
 
     def test_cancelled_login_saves_nothing(self):
