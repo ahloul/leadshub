@@ -14,11 +14,12 @@
     <div class="space-y-3">
         <label class="field block">
             <span class="field-label">{% translate "Ad account" %}</span>
-            <select class="input mt-1 w-full" dj-change="choose_meta_account" {% if building %}disabled{% endif %}>
+            <select class="input mt-1 w-full" dj-change="choose_meta_account" dj-loading.disable {% if building %}disabled{% endif %}>
                 <option value="">{% translate "Choose…" %}</option>
                 {% for value, label in meta_accounts %}<option value="{{ value }}" {% if value == meta_account_id %}selected{% endif %} dir="ltr">{{ label }}</option>{% endfor %}
             </select>
         </label>
+        <p role="status" class="hidden items-center gap-2 text-sm text-slate-600 dark:text-slate-300" dj-loading.for="choose_meta_account" dj-loading.show="flex"><span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent dark:border-indigo-400 dark:border-t-transparent" aria-hidden="true"></span>{% translate "Loading Facebook pages…" %}</p>
         <label class="field block">
             <span class="field-label">{% translate "Facebook page" %}</span>
             <select class="input mt-1 w-full" dj-change="choose_meta_page" {% if building or not meta_pages %}disabled{% endif %}>
@@ -26,6 +27,7 @@
                 {% for value, label in meta_pages %}<option value="{{ value }}" {% if value == meta_page_id %}selected{% endif %} dir="auto">{{ label }}</option>{% endfor %}
             </select>
         </label>
+        <p role="status" class="hidden items-center gap-2 text-sm text-slate-600 dark:text-slate-300" dj-loading.for="choose_meta_page" dj-loading.show="flex"><span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent dark:border-indigo-400 dark:border-t-transparent" aria-hidden="true"></span>{% translate "Loading lead forms…" %}</p>
         <label class="field block">
             <span class="field-label">{% translate "Lead form" %}</span>
             <select class="input mt-1 w-full" dj-change="choose_meta_form" {% if building or not meta_forms %}disabled{% endif %}>
@@ -65,6 +67,9 @@
                 {% endfor %}
             </div>
         </fieldset>
+        {% if meta_error %}
+        <p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" dir="auto">{{ meta_error }}</p>
+        {% endif %}
         {% if building %}
         <p role="status" class="text-sm font-medium text-indigo-700 dark:text-indigo-300">{% translate "Building on Meta… This takes up to a minute." %}</p>
         {% else %}

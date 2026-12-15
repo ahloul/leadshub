@@ -1017,7 +1017,7 @@ class BuildOnMetaTests(ReviewSetup):
         page.render_async()
         self.refresh()
         self.assertEqual(self.campaign.status, Status.LIVE)
-        self.assertEqual(page.get_state()["error"], "")
+        self.assertEqual((page.get_state()["error"], page.get_state()["meta_error"]), ("", ""))
 
     def test_the_page_shows_a_failed_build_and_discards_it(self):
         from ad_channels.meta_ads.client import MetaError
@@ -1029,12 +1029,43 @@ class BuildOnMetaTests(ReviewSetup):
         page.send_event("choose_meta_form", value="f1")
         page.send_event("build_on_meta")
         page.render_async()
-        self.assertIn("Meta is down", page.get_state()["error"])
+        self.assertIn("Meta is down", page.get_state()["meta_error"])
         page.send_event("discard_meta_build")
         from ad_channels.models import MetaLaunch
 
         self.assertEqual(len(self.meta.called("delete_object")), 1)
         self.assertFalse(MetaLaunch.objects.exists())
+
+    def test_choosing_shows_that_meta_is_being_asked(self):
+        """Pages and forms take seconds to come from Meta: say so while they load (djust dj-loading)."""
+        html = self.page().render()
+        for event, text in (("choose_meta_account", "Loading Facebook pages…"),
+                            ("choose_meta_page", "Loading lead forms…")):
+            with self.subTest(event=event):
+                start = html.index(f'dj-loading.for="{event}"')
+                self.assertIn(text, html[start:start + 600])
+        self.assertIn('dj-change="choose_meta_account" dj-loading.disable', html)
+        # Not on the page list: djust restores the state it saw on load (disabled
+        # until an account is chosen), which left it stuck disabled (checked in a browser).
+        self.assertNotIn('dj-change="choose_meta_page" dj-loading.disable', html)
+
+    def test_a_refused_build_says_why_next_to_the_button(self):
+        """2026-12-15: a budget under Meta's minimum showed only at the top of the page, out of sight."""
+        page = self.page()
+        page.send_event("choose_meta_account", value=str(self.meta_account.pk))
+        page.send_event("choose_meta_page", value="p1")
+        page.send_event("choose_meta_form", value="f1")
+        state = page.get_state()
+        form = {"budget_usd": "0.50", "starts_on": state["starts_on"], "ends_on": state["ends_on"],
+                "interests": state["interests"], **{f"creative_{pk}": "on" for pk in state["creative_ids"]}}
+        page.send_event("build_on_meta", **form)
+        page.render_async()
+        html = page.render()
+        section = html[html.index('aria-labelledby="meta-build-heading"'):html.index("</section>",
+                       html.index('aria-labelledby="meta-build-heading"'))]
+        self.assertIn("at least 1 USD", section)
+        self.assertEqual(html.count("at least 1 USD"), 1)
+        self.assertEqual(self.meta.called("create_campaign"), [])
 
     def test_handlers_refuse_a_role_without_the_capability(self):
         from .views import ReviewTaskView

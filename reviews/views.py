@@ -148,6 +148,9 @@ class ReviewTaskView(
         self.meta_page_id = ""
         self.meta_form_id = ""
         self.building = False
+        # Shown inside the Build on Meta section, next to the button: the page's
+        # own error sits at the top, out of sight of the form (2026-12-15).
+        self.meta_error = ""
         self._meta_options = None
         self.budget_usd = self.starts_on = self.ends_on = self.interests = ""
         self.creative_ids = []
@@ -370,14 +373,14 @@ class ReviewTaskView(
     @live.event_handler()
     def choose_meta_account(self, value: str = "", **kwargs):
         self.meta_account_id = int(value) if str(value).isdigit() else None
-        self.meta_page_id, self.meta_form_id, self.error = "", "", ""
+        self.meta_page_id, self.meta_form_id, self.meta_error = "", "", ""
         if self._meta_build_offered():
             self._load_meta_options()
 
     @live.permission_required(REVIEW)
     @live.event_handler()
     def choose_meta_page(self, value: str = "", **kwargs):
-        self.meta_page_id, self.meta_form_id, self.error = str(value)[:64], "", ""
+        self.meta_page_id, self.meta_form_id, self.meta_error = str(value)[:64], "", ""
         if self._meta_build_offered():
             self._load_meta_options()
 
@@ -393,14 +396,14 @@ class ReviewTaskView(
             return
         if "budget_usd" in kwargs:
             self._take_form(kwargs)
-        self.notice, self.error, self.field_errors = "", "", {}
+        self.notice, self.error, self.meta_error, self.field_errors = "", "", "", {}
         self._settings = self._parsed_settings()
         if self._settings is None:
-            self.error = _("Check the budget, dates and creatives.")
+            self.meta_error = _("Check the budget, dates and creatives.")
             return
         account = self._chosen_meta_account()
         if account is None or not (self.meta_page_id and self.meta_form_id):
-            self.error = _("Choose the ad account, the Facebook page and the lead form.")
+            self.meta_error = _("Choose the ad account, the Facebook page and the lead form.")
             return
         self._meta_account = account
         self.building = True
@@ -416,9 +419,9 @@ class ReviewTaskView(
                 )
                 self.notice = _("Built on Meta and switched on. The broker's request is Live.")
             except ValidationError as error:
-                self.error = " ".join(error.messages)
+                self.meta_error = " ".join(error.messages)
             except PermissionDenied:
-                self.error = _("This task is assigned to someone else. Ask the lead to reassign it.")
+                self.meta_error = _("This task is assigned to someone else. Ask the lead to reassign it.")
             finally:
                 self.building = False
                 self._load()
