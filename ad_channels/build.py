@@ -255,7 +255,7 @@ def build_options(campaign, *, ad_account=None, page_id="") -> BuildOptions:
     options = BuildOptions(accounts=_usable_accounts())
     if not options.accounts:
         options.problems.append(
-            _("No Meta ad account is ready. Connect a Business Manager with Facebook and add its ad accounts.")
+            _("No Meta ad account is ready. Connect or reconnect a Business Manager with Facebook to load its ad accounts.")
         )
         return options
     account = next((a for a in options.accounts if ad_account is not None and a.pk == ad_account.pk), None)

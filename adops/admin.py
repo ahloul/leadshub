@@ -200,11 +200,22 @@ class BusinessManagerAdmin(ModelAdmin):
             self.log_addition(request, connected, [{"added": {}}])
         else:
             self.log_change(request, connected, [{"changed": {"fields": ["token"]}}])
-        self.message_user(
-            request,
-            _("Connected %(bm)s. Add its ad accounts under Ad accounts.") % {"bm": connected},
-            messages.SUCCESS,
-        )
+        try:
+            loaded = meta_sync.load_ad_accounts(connected)
+        except meta_sync.SyncError as error:
+            self.message_user(
+                request,
+                _("Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s. Reconnect to try again.")
+                % {"bm": connected, "reason": str(error).rstrip(".")},
+                messages.WARNING,
+            )
+        else:
+            self.message_user(
+                request,
+                _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated.")
+                % {"bm": connected, "created": loaded.created, "updated": loaded.updated},
+                messages.SUCCESS,
+            )
         return HttpResponseRedirect(self._url("change", connected.pk, lang=lang))
 
     # The buttons show even before Facebook Login is set up; connect_view

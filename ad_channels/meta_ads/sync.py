@@ -2,8 +2,9 @@
 
 Called from the adops admin: the Facebook Login callback and the Recheck
 token action. Every Meta call happens here; ``adops.services`` stores the
-result on ``adops.BusinessManager``. Ad accounts are added by staff in the
-adops admin (decided 2026-12-14); nothing is synced and nothing runs on a
+result on ``adops.BusinessManager``. Ad accounts come from two places only:
+staff type one in, or Connect/Reconnect with Facebook loads every account of
+the business (``load_ad_accounts``, decided 2026-12-15). Nothing runs on a
 schedule.
 """
 
@@ -73,6 +74,22 @@ def connect_business(
         )
     except ValidationError as error:
         raise ConnectError(" ".join(error.messages)) from None
+
+
+def load_ad_accounts(bm) -> "adops_services.LoadResult":
+    """Load the ad accounts Meta lists for the connected ``bm`` into adops (US-META-01, FR-6.10).
+
+    Called right after Connect/Reconnect with Facebook. Raises ``SyncError``
+    with Meta's message when Meta fails; a token Meta refuses is marked
+    invalid. The stored token is kept either way.
+    """
+    try:
+        accounts = client_for(bm.get_token()).list_ad_accounts(bm.external_id)
+    except MetaError as error:
+        if error.token_invalid:
+            adops_services.record_token_check(bm, error=str(error), rejected=True)
+        raise SyncError(str(error)) from None
+    return adops_services.load_meta_ad_accounts(bm, accounts)
 
 
 @sensitive_variables("token")

@@ -384,6 +384,17 @@ class BuildOptionsTests(BuildSetup):
         self.assertEqual(([p.id for p in options.pages], [f.id for f in options.forms]), (["p1"], ["f1"]))
         self.assertEqual(options.problems, [])
 
+    def test_accounts_loaded_by_connecting_are_offered(self):
+        """The 2026-12-15 bug: a connected manager's accounts must reach the build form (US-META-01)."""
+        from .meta_ads import sync
+        from .test_utils import account, meta_patches
+
+        fake = meta_patches(self)
+        fake.accounts["111"] = [account("act_5005"), account("act_6006", status=2)]
+        sync.load_ad_accounts(self.bm)
+        offered = {a.external_id for a in build.build_options(self.campaign).accounts}
+        self.assertEqual(offered, {"act_1001", "act_5005"})
+
     def test_page_without_forms_and_meta_errors_are_problems(self):
         self.meta.forms = {}
         options = build.build_options(self.campaign, ad_account=self.account, page_id="p1")

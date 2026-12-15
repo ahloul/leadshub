@@ -11,10 +11,12 @@ from django.test import TestCase, override_settings
 from accounts.roles import Role
 from accounts.test_utils import make_user
 from ad_channels.meta_ads.client import MetaError
-from ad_channels.meta_ads.sync import ConnectError, connect_business, recheck_token
-from ad_channels.test_utils import NEW_TOKEN, REJECTED, TEST_KEYS, TOKEN, make_connected_bm, meta_patches
+from ad_channels.meta_ads.sync import ConnectError, SyncError, connect_business, load_ad_accounts, recheck_token
+from ad_channels.meta_ads.client import SHARED
+from ad_channels.test_utils import NEW_TOKEN, REJECTED, TEST_KEYS, TOKEN, account, make_connected_bm, meta_patches
 
-from .models import AdAccount, BusinessManager
+from .models import AdAccount, BusinessManager, Health
+from .test_utils import make_ad_account
 
 BM_URL = "/en/admin/adops/businessmanager/"
 
@@ -65,14 +67,6 @@ class ConnectBusinessTests(TestCase):
         bm, _ = connect_business("c", "u")
         self.assertEqual(len(bm.name), 100)
 
-    def test_connecting_loads_no_ad_accounts(self):
-        """Decided 2026-12-14: staff add each ad account in adops."""
-        from ad_channels.test_utils import account
-
-        self.meta.accounts["111"] = [account("act_1"), account("act_2")]
-        connect_business("c", "u")
-        self.assertEqual(AdAccount.objects.count(), 0)
-
     def test_reconnect_to_different_business_refused(self):
         other = make_connected_bm(name="Other", business_id="222", token=NEW_TOKEN)
         with self.assertRaisesMessage(ConnectError, "different business"):
@@ -95,6 +89,35 @@ class ConnectBusinessTests(TestCase):
                     connect_business("c", "u")
                 setattr(self.meta, attr, None)
         self.assertEqual(BusinessManager.objects.count(), 0)
+
+
+@TEST_KEYS
+class LoadAdAccountsTests(TestCase):
+    """Reading a connected business's ad accounts from Meta (US-META-01, FR-6.10)."""
+
+    def setUp(self):
+        self.meta = meta_patches(self)
+        self.bm = make_connected_bm()
+
+    def test_loads_the_accounts_meta_lists_with_the_stored_token(self):
+        self.meta.accounts["111"] = [account("act_1"), account("act_2")]
+        result = load_ad_accounts(self.bm)
+        self.assertEqual(result.created, 2)
+        self.assertEqual(self.meta.tokens, [TOKEN])
+
+    def test_a_meta_failure_raises_and_keeps_the_token(self):
+        self.meta.list_error = MetaError("Couldn't reach Meta; try again later.")
+        with self.assertRaisesMessage(SyncError, "Couldn't reach Meta"):
+            load_ad_accounts(self.bm)
+        self.bm.refresh_from_db()
+        self.assertTrue(self.bm.has_valid_token)
+
+    def test_an_expired_token_is_marked_invalid(self):
+        self.meta.list_error = REJECTED
+        with self.assertRaises(SyncError):
+            load_ad_accounts(self.bm)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
 
 
 @TEST_KEYS
@@ -248,6 +271,77 @@ class ConnectViewTests(TestCase):
         self.assertRedirects(response, f"{BM_URL}{bm.pk}/change/", fetch_redirect_response=False)
         bm.refresh_from_db()
         self.assertEqual((bm.get_token(), bm.token_status), (TOKEN, "valid"))
+
+    def test_connect_loads_the_business_ad_accounts(self):
+        self.meta.accounts["111"] = [
+            account("act_1", name="Cairo ads", currency="EGP"), account("act_2", name="Giza ads"),
+        ]
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "2 ad accounts added, 0 updated")
+        bm = BusinessManager.objects.get(external_id="111")
+        cairo = AdAccount.objects.get(external_id="act_1")
+        self.assertEqual(
+            (cairo.business_manager, cairo.name, cairo.currency, cairo.health), (bm, "Cairo ads", "EGP", Health.HEALTHY)
+        )
+        self.assertEqual(bm.ad_accounts.count(), 2)
+
+    def test_an_inactive_meta_account_is_loaded_disabled(self):
+        from reviews.models import ReviewTask
+
+        self.meta.accounts["111"] = [account("act_1", status=2)]
+        self.start()
+        self.finish()
+        self.assertEqual(AdAccount.objects.get().health, Health.DISABLED)
+        self.assertFalse(ReviewTask.objects.exists())
+
+    def test_reconnect_updates_without_duplicates(self):
+        bm = make_connected_bm(token=NEW_TOKEN)
+        make_ad_account(external_id="act_1", business_manager=bm, name="Old", health=Health.DISABLED)
+        self.meta.accounts["111"] = [account("act_1", name="New"), account("act_2")]
+        self.start(f"{self.CONNECT}?bm={bm.pk}")
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "1 ad accounts added, 1 updated")
+        self.assertEqual(AdAccount.objects.count(), 2)
+        one = AdAccount.objects.get(external_id="act_1")
+        self.assertEqual((one.name, one.health), ("New", Health.DISABLED))
+
+    def test_an_account_owned_elsewhere_stays_there(self):
+        owner = BusinessManager.objects.create(name="Owner BM", external_id="777")
+        make_ad_account(external_id="act_1", business_manager=owner)
+        self.meta.accounts["111"] = [account("act_1", ownership=SHARED)]
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "0 ad accounts added, 0 updated")
+        self.assertEqual(AdAccount.objects.get().business_manager, owner)
+
+    def test_an_owned_account_moves_here(self):
+        old = BusinessManager.objects.create(name="Old BM", external_id="777")
+        make_ad_account(external_id="act_1", business_manager=old)
+        self.meta.accounts["111"] = [account("act_1")]
+        self.start()
+        self.finish()
+        self.assertEqual(AdAccount.objects.get().business_manager.external_id, "111")
+
+    def test_loading_failure_keeps_the_token_and_warns(self):
+        self.meta.list_error = MetaError("Couldn't reach Meta; try again later.")
+        self.start()
+        response = self.finish()
+        bm = BusinessManager.objects.get(external_id="111")
+        self.assertRedirects(response, f"{BM_URL}{bm.pk}/change/", fetch_redirect_response=False)
+        page = self.client.get(response["Location"])
+        self.assertContains(page, "its ad accounts couldn&#x27;t be loaded: Couldn&#x27;t reach Meta")
+        self.assertContains(page, "Reconnect to try again")
+        self.assertTrue(bm.has_valid_token)
+        self.assertFalse(AdAccount.objects.exists())
+
+    def test_an_expired_token_while_loading_is_marked_invalid(self):
+        self.meta.list_error = REJECTED
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "couldn&#x27;t be loaded")
+        bm = BusinessManager.objects.get(external_id="111")
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.INVALID)
 
     def test_reconnect_to_other_business_refused(self):
         bm = make_connected_bm(name="Other", business_id="222", token=NEW_TOKEN)

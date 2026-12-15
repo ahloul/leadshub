@@ -199,6 +199,14 @@ lead. A token Meta reports expired or revoked (error 190 or 102) is marked
 invalid and skipped until it is reconnected; a permission error on one Page
 (10 or 200) is not.
 
+Connecting (or reconnecting) also loads the business's ad accounts into
+`adops.AdAccount`: owned ones first, then ones shared with it. A new account
+is healthy if Meta says it is active, otherwise disabled. An account already
+known keeps its health and gets Meta's name and currency; one kept under
+another Business Manager moves only if this business owns it. Nothing is
+deleted. If Meta fails while loading, the token is kept and the admin shows
+a warning; reconnect to try again.
+
 Each Business Manager's token needs `leads_retrieval` (set in the Facebook
 Login configuration, `.env.example`), the Pages as assets, and the app
 allowed under each Page's *Settings → Leads access* (Lead Access Manager),

@@ -145,8 +145,12 @@ live views and base templates. The domain apps:
   - Meta tokens (US-META-01): "Connect with Facebook" on the Business
     Manager admin (`adops/admin.py`, Facebook Login for Business) stores
     each one's system-user token encrypted (`BusinessManager.set_token`,
-    `META_TOKEN_KEYS`) through `services.store_meta_token`. Adding a Meta
-    ad account under a connected manager is checked against Meta.
+    `META_TOKEN_KEYS`) through `services.store_meta_token`, then loads
+    every ad account of the business (`meta_sync.load_ad_accounts` →
+    `services.load_meta_ad_accounts`: new ones healthy if active on Meta,
+    otherwise disabled; known ones keep their health). Adding a Meta ad
+    account by hand under a connected manager is checked against Meta. No
+    schedule or Sync button loads accounts.
   - Tests: `adops/test_utils.make_ad_account()`.
 - **`ad_channels/`**: the Meta SDK code (US-META-01, US-META-02). Business
   Managers and ad accounts live in `adops`.

@@ -17,6 +17,7 @@ change during a relaunch: account health never reaches the portal (§2.2).
 """
 
 import logging
+from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -188,6 +189,68 @@ def store_meta_token(*, business_id, name, token, expected=None, may_replace=lam
     manager.token_checked_at = timezone.now()
     manager.save()
     return manager, created
+
+
+@dataclass(frozen=True)
+class LoadResult:
+    """What ``load_meta_ad_accounts`` did: accounts created, updated and left with another manager."""
+
+    created: int = 0
+    updated: int = 0
+    skipped: int = 0
+
+
+ACCOUNT_NAME_LENGTH = AdAccount._meta.get_field("name").max_length
+_META_ACTIVE = 1  # Meta's account_status for an active account.
+_OWNED = "owned"  # ad_channels.meta_ads.client.OWNED; adops doesn't import the Meta SDK code.
+
+
+@transaction.atomic
+def load_meta_ad_accounts(manager, accounts, *, now=None) -> LoadResult:
+    """Save the ad accounts Meta lists for ``manager`` after Connect/Reconnect (US-META-01, FR-6.10).
+
+    ``accounts`` are ``AdAccountInfo``: ``id`` (act_…), ``name``, ``status``,
+    ``ownership`` and ``currency``. A new account is healthy when Meta says it
+    is active, otherwise disabled (decided 2026-12-15). A known one gets its
+    name and currency; its health stays with the health check and the admin's
+    disable action, which halt campaigns. An account under another manager
+    (or none) moves here only if this business owns it, or it had none.
+    Accounts Meta no longer lists, and Google accounts, are left alone.
+    """
+    now = now or timezone.now()
+    by_id = {info.id: info for info in accounts}
+    existing = {
+        account.external_id: account
+        for account in AdAccount.objects.select_for_update().filter(channel="meta", external_id__in=by_id)
+    }
+    created = updated = skipped = 0
+    for external_id, info in by_id.items():
+        name = (info.name or "")[:ACCOUNT_NAME_LENGTH]
+        account = existing.get(external_id)
+        if account is None:
+            healthy = info.status == _META_ACTIVE
+            AdAccount.objects.create(
+                channel="meta",
+                external_id=external_id,
+                name=name,
+                currency=info.currency or "",
+                business_manager=manager,
+                health=Health.HEALTHY if healthy else Health.DISABLED,
+                health_changed_at=None if healthy else now,
+            )
+            created += 1
+            continue
+        moves_here = account.business_manager_id in (None, manager.pk) or info.ownership == _OWNED
+        if not moves_here:
+            skipped += 1
+            continue
+        account.name = name
+        account.currency = info.currency or account.currency
+        account.business_manager = manager
+        account.save(update_fields=["name", "currency", "business_manager"])
+        updated += 1
+    logger.info("Loaded Meta ad accounts of %s: %d created, %d updated, %d skipped", manager, created, updated, skipped)
+    return LoadResult(created=created, updated=updated, skipped=skipped)
 
 
 def record_token_check(manager, *, error="", rejected=False, now=None):

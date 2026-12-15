@@ -633,3 +633,78 @@ class MetaTokenTests(TestCase):
     def test_an_ad_account_keeps_its_currency(self):
         account = make_ad_account(currency="EGP")
         self.assertEqual(AdAccount.objects.get(pk=account.pk).currency, "EGP")
+
+
+class LoadMetaAdAccountsTests(TestCase):
+    """US-META-01, FR-6.10: Connect/Reconnect with Facebook loads the business's ad accounts."""
+
+    def setUp(self):
+        from ad_channels.test_utils import account
+
+        self.account = account
+        self.bm = BusinessManager.objects.create(name="Main BM", external_id="555")
+
+    def load(self, *accounts, manager=None):
+        return services.load_meta_ad_accounts(manager or self.bm, list(accounts))
+
+    def test_new_accounts_are_created_under_the_manager(self):
+        result = self.load(self.account("act_1", name="One", currency="EGP"), self.account("act_2"))
+        self.assertEqual((result.created, result.updated, result.skipped), (2, 0, 0))
+        one = AdAccount.objects.get(external_id="act_1")
+        self.assertEqual(
+            (one.channel, one.name, one.currency, one.business_manager, one.health),
+            ("meta", "One", "EGP", self.bm, Health.HEALTHY),
+        )
+
+    def test_an_inactive_account_is_created_disabled_without_a_health_change(self):
+        self.load(self.account("act_1", status=2))
+        one = AdAccount.objects.get(external_id="act_1")
+        self.assertEqual(one.health, Health.DISABLED)
+        self.assertFalse(HealthChange.objects.exists())
+        self.assertFalse(ReviewTask.objects.exists())
+
+    def test_a_long_name_is_cut_to_fit(self):
+        self.load(self.account("act_1", name="N" * 300))
+        self.assertEqual(len(AdAccount.objects.get().name), 100)
+
+    def test_loading_again_updates_name_and_currency_but_not_health(self):
+        self.load(self.account("act_1", name="Old", currency="USD"))
+        AdAccount.objects.update(health=Health.DISABLED)
+        result = self.load(self.account("act_1", name="New", currency="EGP", status=1))
+        self.assertEqual((result.created, result.updated, result.skipped), (0, 1, 0))
+        one = AdAccount.objects.get()
+        self.assertEqual((one.name, one.currency, one.health), ("New", "EGP", Health.DISABLED))
+
+    def test_an_account_shared_here_but_kept_by_another_manager_stays(self):
+        from ad_channels.meta_ads.client import SHARED
+
+        other = BusinessManager.objects.create(name="Owner BM", external_id="777")
+        kept = make_ad_account(external_id="act_1", business_manager=other, name="Theirs")
+        result = self.load(self.account("act_1", name="Shared name", ownership=SHARED))
+        self.assertEqual((result.created, result.updated, result.skipped), (0, 0, 1))
+        kept.refresh_from_db()
+        self.assertEqual((kept.business_manager, kept.name), (other, "Theirs"))
+
+    def test_an_account_this_business_owns_moves_here(self):
+        other = BusinessManager.objects.create(name="Old BM", external_id="777")
+        moved = make_ad_account(external_id="act_1", business_manager=other)
+        result = self.load(self.account("act_1", name="Ours"))
+        self.assertEqual(result.updated, 1)
+        moved.refresh_from_db()
+        self.assertEqual((moved.business_manager, moved.name), (self.bm, "Ours"))
+
+    def test_a_shared_account_without_a_manager_moves_here(self):
+        from ad_channels.meta_ads.client import SHARED
+
+        AdAccount.objects.bulk_create([AdAccount(channel="meta", external_id="act_1")])  # no manager
+        self.load(self.account("act_1", ownership=SHARED))
+        self.assertEqual(AdAccount.objects.get().business_manager, self.bm)
+
+    def test_accounts_meta_no_longer_lists_and_google_accounts_are_left_alone(self):
+        mine = make_ad_account(external_id="act_9", business_manager=self.bm, name="Kept")
+        google = make_ad_account("google", external_id="123-456-7890", name="Search")
+        self.load(self.account("act_1"))
+        self.assertEqual(AdAccount.objects.count(), 3)
+        mine.refresh_from_db()
+        google.refresh_from_db()
+        self.assertEqual((mine.name, mine.health, google.name), ("Kept", Health.HEALTHY, "Search"))
