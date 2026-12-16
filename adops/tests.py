@@ -731,6 +731,41 @@ class AdminTests(AdAccountSetup):
         })
         self.assertTrue(AdAccount.objects.filter(external_id="act_9999999999").exists())
 
+    def test_adding_a_deleted_account_by_hand_brings_it_back(self):
+        gone = make_ad_account(external_id="act_5555555555", name="Old name")
+        services.delete_ad_accounts(self.lead, [gone.pk])
+        count = AdAccount.objects.count()
+        self.client.force_login(self.lead)
+        response = self.client.post(self.URL + "add/", {
+            "channel": "meta", "external_id": "act_5555555555", "name": "New name",
+            "business_manager": str(self.account.business_manager_id),
+            "health_changes-TOTAL_FORMS": "0", "health_changes-INITIAL_FORMS": "0",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AdAccount.objects.count(), count)
+        gone.refresh_from_db()
+        self.assertEqual((gone.deleted_at, gone.deleted_by, gone.name), (None, None, "New name"))
+
+    def test_adding_a_deleted_manager_by_hand_brings_it_back(self):
+        gone = BusinessManager.objects.create(name="Old", external_id="4040")
+        services.delete_business_managers(self.lead, [gone.pk])
+        self.client.force_login(self.lead)
+        response = self.client.post("/en/admin/adops/businessmanager/add/", {"name": "Renamed", "external_id": "4040"})
+        self.assertEqual(response.status_code, 302)
+        gone.refresh_from_db()
+        self.assertEqual((gone.deleted_at, gone.name), (None, "Renamed"))
+
+    def test_a_manager_with_a_deleted_managers_name_but_another_id_is_new(self):
+        gone = BusinessManager.objects.create(name="Old", external_id="1")
+        services.delete_business_managers(self.lead, [gone.pk])
+        count = BusinessManager.objects.count()
+        self.client.force_login(self.lead)
+        response = self.client.post("/en/admin/adops/businessmanager/add/", {"name": "Old", "external_id": "2"})
+        self.assertEqual(response.status_code, 200)  # the form again, with the name taken
+        self.assertEqual(BusinessManager.objects.count(), count)
+        gone.refresh_from_db()
+        self.assertTrue(gone.is_deleted)
+
     def test_the_menu(self):
         from leadshub.navigation import menu_for
 
@@ -898,6 +933,19 @@ class LoadMetaAdAccountsTests(TestCase):
 
     def load(self, *accounts, manager=None):
         return services.load_meta_ad_accounts(manager or self.bm, list(accounts))
+
+    def test_reconnect_brings_back_deleted_accounts_meta_lists(self):
+        listed = make_ad_account(external_id="act_1", business_manager=self.bm, health=Health.DISABLED)
+        unlisted = make_ad_account(external_id="act_2", business_manager=self.bm)
+        for gone in (listed, unlisted):
+            soft_delete(gone)
+        result = self.load(self.account("act_1", name="Back"))
+        self.assertEqual((result.created, result.updated, result.restored), (0, 1, 1))
+        listed.refresh_from_db()
+        unlisted.refresh_from_db()
+        self.assertFalse(listed.is_deleted)
+        self.assertEqual((listed.name, listed.health), ("Back", Health.DISABLED))  # health is kept
+        self.assertTrue(unlisted.is_deleted)
 
     def test_new_accounts_are_created_under_the_manager(self):
         result = self.load(self.account("act_1", name="One", currency="EGP"), self.account("act_2"))

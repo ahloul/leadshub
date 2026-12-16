@@ -201,8 +201,22 @@ class SoftDeleteAdmin(ModelAdmin):
 CONNECT_SESSION_KEY = "meta_connect"
 
 
+class BusinessManagerForm(forms.ModelForm):
+    """Adding a deleted manager's Meta ID again brings that one back (§4.2)."""
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance.pk is None and not self.errors:
+            deleted = services.deleted_business_manager(cleaned.get("external_id"))
+            if deleted is not None:
+                services.undelete(deleted)
+                self.instance = deleted  # The save writes the typed values onto it.
+        return cleaned
+
+
 @admin.register(BusinessManager)
 class BusinessManagerAdmin(SoftDeleteAdmin):
+    form = BusinessManagerForm
     list_display = ["name", "external_id", "token", "accounts", "healthy_accounts", "created_at"]
     list_filter = [DeletedFilter]
     search_fields = ["name", "external_id"]
@@ -376,12 +390,14 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
                 messages.WARNING,
             )
         else:
-            self.message_user(
-                request,
-                _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated.")
-                % {"bm": connected, "created": loaded.created, "updated": loaded.updated},
-                messages.SUCCESS,
+            counts = {"bm": connected, "created": loaded.created, "updated": loaded.updated,
+                      "restored": loaded.restored}
+            text = (
+                _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated, %(restored)d brought back.")
+                if loaded.restored
+                else _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated.")
             )
+            self.message_user(request, text % counts, messages.SUCCESS)
         return HttpResponseRedirect(self._url("change", connected.pk, lang=lang))
 
     # The buttons show even before Facebook Login is set up; connect_view
@@ -467,6 +483,8 @@ class AdAccountForm(forms.ModelForm):
 
     Meta gives its name (unless staff typed one) and its billing currency,
     which the launch needs (US-META-02).
+
+    Adding a deleted account's ID again brings that account back (§4.2).
     """
 
     def clean(self):
@@ -487,6 +505,12 @@ class AdAccountForm(forms.ModelForm):
             if not cleaned.get("name"):
                 cleaned["name"] = info.name[: AdAccount._meta.get_field("name").max_length]
             self.instance.currency = info.currency
+        if self.instance.pk is None and not self.errors:
+            deleted = services.deleted_ad_account(cleaned.get("channel"), cleaned.get("external_id"))
+            if deleted is not None:
+                deleted.currency = self.instance.currency or deleted.currency
+                services.undelete(deleted)
+                self.instance = deleted  # The save writes the typed values onto it.
         return cleaned
 
 
