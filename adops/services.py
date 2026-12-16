@@ -124,21 +124,8 @@ def restore_account(actor, account_id, reason="", now=None):
     )
 
 
-def _refuse_running(blocked):
-    """Raise one error naming what runs, per row that can't be deleted; nothing is changed."""
-    if blocked:
-        raise ValidationError(blocked, code="running")
-
-
-@transaction.atomic
-def delete_ad_accounts(actor, account_ids, now=None) -> int:
-    """Soft delete the ad accounts ``account_ids``; returns how many were deleted.
-
-    Already deleted ones are skipped. If anything runs on any of them
-    (``selectors.running_on``, checked now, under lock), none is deleted.
-    """
-    _require(actor)
-    accounts = list(AdAccount.objects.alive().select_for_update().filter(pk__in=account_ids).order_by("pk"))
+def account_delete_blockers(accounts):
+    """One message per account in ``accounts`` that can't be deleted, naming what runs on it (§4.2)."""
     blocked = []
     for account in accounts:
         running = selectors.running_on([account.pk])
@@ -148,11 +135,44 @@ def delete_ad_accounts(actor, account_ids, now=None) -> int:
                   "Stop or move them first, then delete it.")
                 % {"code": account.code, "what": running.describe()}
             )
-    _refuse_running(blocked)
+    return blocked
+
+
+def manager_delete_blockers(managers):
+    """One message per Business Manager in ``managers`` with anything running on its ad accounts."""
+    blocked = []
+    for manager in managers:
+        running = selectors.running_on(manager.ad_accounts.alive().values_list("pk", flat=True))
+        if running.any:
+            blocked.append(
+                _("%(bm)s can't be deleted while something runs on its ad accounts: %(what)s. "
+                  "Stop or move them first, then delete it.")
+                % {"bm": manager, "what": running.describe()}
+            )
+    return blocked
+
+
+def _mark_deleted(obj, actor, now, *more_fields):
+    obj.deleted_at, obj.deleted_by = now, actor
+    obj.save(update_fields=["deleted_at", "deleted_by", *more_fields])
+
+
+@transaction.atomic
+def delete_ad_accounts(actor, account_ids, now=None) -> int:
+    """Soft delete the ad accounts ``account_ids``; returns how many were deleted.
+
+    Already deleted ones are skipped. If anything runs on any of them
+    (checked now, with the rows locked), none is deleted: ``ValidationError``
+    with one message per blocked account.
+    """
+    _require(actor)
+    accounts = list(AdAccount.objects.alive().select_for_update().filter(pk__in=account_ids).order_by("pk"))
+    blocked = account_delete_blockers(accounts)
+    if blocked:
+        raise ValidationError(blocked, code="running")
     now = now or timezone.now()
     for account in accounts:
-        account.deleted_at, account.deleted_by = now, actor
-        account.save(update_fields=["deleted_at", "deleted_by"])
+        _mark_deleted(account, actor, now)
     logger.info("%s deleted ad accounts %s", actor, [account.code for account in accounts])
     return len(accounts)
 
@@ -161,37 +181,26 @@ def delete_ad_accounts(actor, account_ids, now=None) -> int:
 def delete_business_managers(actor, manager_ids, now=None) -> int:
     """Soft delete the Business Managers ``manager_ids`` with their ad accounts; returns how many.
 
-    Their tokens are forgotten. Refused, with nothing changed, if anything
-    runs on any of their accounts.
+    Their tokens are forgotten. Refused like ``delete_ad_accounts`` if
+    anything runs on any of their accounts.
     """
     _require(actor)
     managers = list(
         BusinessManager.objects.alive().select_for_update().filter(pk__in=manager_ids).order_by("pk")
     )
-    accounts = {
-        manager.pk: list(manager.ad_accounts.alive().select_for_update().order_by("pk")) for manager in managers
-    }
-    blocked = []
-    for manager in managers:
-        running = selectors.running_on([account.pk for account in accounts[manager.pk]])
-        if running.any:
-            blocked.append(
-                _("%(bm)s can't be deleted while something runs on its ad accounts: %(what)s. "
-                  "Stop or move them first, then delete it.")
-                % {"bm": manager, "what": running.describe()}
-            )
-    _refuse_running(blocked)
+    accounts = list(
+        AdAccount.objects.alive().select_for_update().filter(business_manager__in=managers).order_by("pk")
+    )
+    blocked = manager_delete_blockers(managers)
+    if blocked:
+        raise ValidationError(blocked, code="running")
     now = now or timezone.now()
+    for account in accounts:
+        _mark_deleted(account, actor, now)
     for manager in managers:
-        for account in accounts[manager.pk]:
-            account.deleted_at, account.deleted_by = now, actor
-            account.save(update_fields=["deleted_at", "deleted_by"])
-        manager.deleted_at, manager.deleted_by = now, actor
         manager.token_ciphertext = manager.token_hint = manager.token_error = ""
         manager.token_status = BusinessManager.TokenStatus.NONE
-        manager.save(
-            update_fields=["deleted_at", "deleted_by", "token_ciphertext", "token_hint", "token_error", "token_status"]
-        )
+        _mark_deleted(manager, actor, now, "token_ciphertext", "token_hint", "token_error", "token_status")
     logger.info("%s deleted Business Managers %s", actor, [manager.name for manager in managers])
     return len(managers)
 

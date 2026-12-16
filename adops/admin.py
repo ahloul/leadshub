@@ -4,8 +4,12 @@ Staff with ``manage_master_data`` add Business Managers and ad accounts,
 and mark an account disabled when Meta disables it, or healthy again when
 Meta reinstates it (ROADMAP Q24). Marking it disabled halts its campaigns
 and opens their relaunch tasks (``adops.services``), so it asks for
-confirmation and a reason first. Accounts are never deleted: campaigns keep
-pointing at the account they ran on.
+confirmation and a reason first.
+
+Deleting (§4.2) only sets ``deleted_at``: campaigns keep pointing at the
+account they ran on. It asks for confirmation, and is refused with a large
+error while anything runs. Deleted rows are hidden from the lists (the
+"deleted" filter shows them), offered in no dropdown, and read only.
 
 The list warns when the Meta accounts fall below FR-6.11's minimum.
 
@@ -38,6 +42,7 @@ from django.utils.translation import gettext_lazy
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
+from unfold.enums import ActionVariant
 from unfold.widgets import UnfoldAdminTextareaWidget
 
 from ad_channels.meta_ads import sync as meta_sync
@@ -57,21 +62,182 @@ class ReasonForm(forms.Form):
     )
 
 
+class DeletedFilter(admin.SimpleListFilter):
+    """Lists show rows not deleted unless asked; Django's own "All" would mean the opposite here."""
+
+    title = gettext_lazy("deleted")
+    parameter_name = "deleted"
+
+    def lookups(self, request, model_admin):
+        return [("yes", gettext_lazy("Deleted")), ("all", gettext_lazy("All"))]
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.deleted()
+        if self.value() == "all":
+            return queryset
+        return queryset.alive()
+
+    def choices(self, changelist):
+        yield {
+            "selected": self.value() is None,
+            "query_string": changelist.get_query_string(remove=[self.parameter_name]),
+            "display": _("Not deleted"),
+        }
+        for lookup, title in self.lookup_choices:
+            yield {
+                "selected": self.value() == lookup,
+                "query_string": changelist.get_query_string({self.parameter_name: lookup}),
+                "display": title,
+            }
+
+
+class SoftDeleteAdmin(ModelAdmin):
+    """What the two admins share: confirmation pages, soft delete, read-only deleted rows (§4.2).
+
+    Subclasses set ``delete_texts`` and implement ``_delete_service`` and ``_blockers``.
+    """
+
+    delete_texts = {}
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # Django's delete would remove the row: the actions below soft delete.
+
+    def has_change_permission(self, request, obj=None):
+        if obj is not None and obj.is_deleted:
+            return False  # A deleted row's page is read only.
+        return super().has_change_permission(request, obj)
+
+    def has_manage_permission(self, request):
+        """Changing health and deleting need ``manage_master_data`` (adops.services)."""
+        return services.may_manage(request.user)
+
+    def has_delete_one_permission(self, request, object_id):
+        obj = self.get_object(request, object_id)
+        return obj is not None and not obj.is_deleted and self.has_manage_permission(request)
+
+    def get_fields(self, request, obj=None):
+        fields = list(super().get_fields(request, obj))
+        if obj is not None and obj.is_deleted:
+            fields += ["deleted_at", "deleted_by"]
+        return fields
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj is not None and obj.is_deleted:
+            fields += ["deleted_at", "deleted_by"]
+        return fields
+
+    def get_list_display(self, request):
+        columns = list(super().get_list_display(request))
+        if request.GET.get(DeletedFilter.parameter_name):
+            columns += ["deleted_at", "deleted_by"]
+        return columns
+
+    def _confirm(self, request, *, action, question, consequence, nothing, submit, variant, rows,
+                 ask_reason=True, blocked=()):
+        form = ReasonForm(request.POST if request.POST.get("post") == "yes" else None)
+        opts = self.model._meta
+        context = {
+            **self.admin_site.each_context(request),
+            "title": question,
+            "question": question,
+            "consequence": consequence,
+            "nothing_to_do": nothing,
+            "submit_label": submit,
+            "variant": variant,
+            "rows": rows,
+            "blocked": list(blocked),
+            "ask_reason": ask_reason,
+            "form": form,
+            "form_url": reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist"),
+            "action": action,
+            "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
+            "opts": opts,
+            "media": self.media,
+        }
+        return TemplateResponse(request, "admin/adops/confirmation.html", context)
+
+    def _delete(self, request, objects, action_name):
+        """The delete action: a confirmation page, or with ``post=yes`` the delete itself."""
+        texts = self.delete_texts
+        if request.POST.get("post") == "yes":
+            try:
+                count = self._delete_service(request.user, [obj.pk for obj in objects])
+            except PermissionDenied:
+                self.message_user(request, _("You may not delete these."), messages.ERROR)
+            except ValidationError as error:
+                for message in error.messages:
+                    self.message_user(request, message, messages.ERROR)
+            else:
+                if count:
+                    self.message_user(request, texts["done"](count), messages.SUCCESS)
+            return None
+        return self._confirm(
+            request,
+            action=action_name,
+            question=texts["question"],
+            consequence=texts["consequence"],
+            nothing=texts["nothing"],
+            submit=_("Yes, delete them"),
+            variant="danger",
+            rows=[{"object": obj, "detail": ""} for obj in objects],
+            ask_reason=False,
+            blocked=self._blockers(objects),
+        )
+
+    def _delete_one(self, request, object_id, action_name):
+        """The page's Delete button: the same confirmation, for this one row."""
+        obj = self.get_object(request, object_id)
+        if obj is None or obj.is_deleted:
+            raise Http404
+        if not self.has_manage_permission(request):
+            raise PermissionDenied
+        return self._delete(request, [obj], action_name)
+
+
 # Session key for one Facebook Login round trip: the CSRF state, the
 # Business Manager being reconnected (or None) and the admin's language.
 CONNECT_SESSION_KEY = "meta_connect"
 
 
 @admin.register(BusinessManager)
-class BusinessManagerAdmin(ModelAdmin):
+class BusinessManagerAdmin(SoftDeleteAdmin):
     list_display = ["name", "external_id", "token", "accounts", "healthy_accounts", "created_at"]
+    list_filter = [DeletedFilter]
     search_fields = ["name", "external_id"]
     # US-META-01: the token is only ever shown masked.
     fields = ["name", "external_id", "token", "token_status", "token_checked_at", "token_error", "created_at"]
     readonly_fields = ["token", "token_status", "token_checked_at", "token_error", "created_at"]
-    actions = ["recheck_tokens"]
+    actions = ["recheck_tokens", "delete_business_managers"]
     actions_list = ["connect_with_facebook"]
-    actions_detail = ["reconnect_with_facebook"]
+    actions_detail = ["reconnect_with_facebook", "delete_business_manager"]
+    delete_texts = {
+        "question": gettext_lazy("Delete these Business Managers?"),
+        "consequence": gettext_lazy(
+            "Their ad accounts are deleted with them and their tokens are forgotten. Nothing changes on Meta. "
+            "Connecting the business again brings them back."
+        ),
+        "nothing": gettext_lazy("All the selected Business Managers are already deleted."),
+        "done": lambda count: ngettext(
+            "%(count)d Business Manager deleted.", "%(count)d Business Managers deleted.", count
+        ) % {"count": count},
+    }
+
+    def _delete_service(self, actor, ids):
+        return services.delete_business_managers(actor, ids)
+
+    def _blockers(self, objects):
+        return services.manager_delete_blockers(objects)
+
+    @admin.action(description=gettext_lazy("Delete selected Business Managers"), permissions=["manage"])
+    def delete_business_managers(self, request, queryset):
+        return self._delete(request, list(queryset.alive().order_by("pk")), "delete_business_managers")
+
+    @action(description=gettext_lazy("Delete"), permissions=["delete_one"], icon="delete",
+            variant=ActionVariant.DANGER)
+    def delete_business_manager(self, request, object_id):
+        return self._delete_one(request, object_id, "delete_business_managers")
 
     # Facebook Login for Business (US-META-01, FR-6.10).
 
@@ -252,8 +418,10 @@ class BusinessManagerAdmin(ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
-            account_count=Count("ad_accounts"),
-            healthy_count=Count("ad_accounts", filter=Q(ad_accounts__health=Health.HEALTHY)),
+            account_count=Count("ad_accounts", filter=Q(ad_accounts__deleted_at__isnull=True)),
+            healthy_count=Count(
+                "ad_accounts", filter=Q(ad_accounts__deleted_at__isnull=True, ad_accounts__health=Health.HEALTHY)
+            ),
         )
 
     @admin.display(description=gettext_lazy("ad accounts"), ordering="account_count")
@@ -267,9 +435,6 @@ class BusinessManagerAdmin(ModelAdmin):
     @admin.display(description=gettext_lazy("token"))
     def token(self, obj):
         return obj.masked_token or "—"
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 class HealthChangeInline(TabularInline):
@@ -326,23 +491,55 @@ class AdAccountForm(forms.ModelForm):
 
 
 @admin.register(AdAccount)
-class AdAccountAdmin(ModelAdmin):
+class AdAccountAdmin(SoftDeleteAdmin):
     form = AdAccountForm
     list_display = ["code", "external_id", "channel", "business_manager", "health", "running", "health_changed_at"]
     list_display_links = ["code", "external_id"]
-    list_filter = ["health", "channel", ("business_manager", AliveManagerFilter)]
+    list_filter = [DeletedFilter, "health", "channel", ("business_manager", AliveManagerFilter)]
     search_fields = ["external_id", "name", "business_manager__name"]
     list_select_related = ["business_manager"]
     inlines = [HealthChangeInline]
-    actions = ["disable_accounts", "restore_accounts"]
+    actions = ["disable_accounts", "restore_accounts", "delete_ad_accounts"]
+    actions_detail = ["delete_ad_account"]
+    delete_texts = {
+        "question": gettext_lazy("Delete these ad accounts?"),
+        "consequence": gettext_lazy(
+            "They stay in LeadsHub's history but are offered nowhere. Nothing changes on Meta. "
+            "Reconnecting their Business Manager brings them back."
+        ),
+        "nothing": gettext_lazy("All the selected ad accounts are already deleted."),
+        "done": lambda count: ngettext(
+            "%(count)d ad account deleted.", "%(count)d ad accounts deleted.", count
+        ) % {"count": count},
+    }
+
+    def _delete_service(self, actor, ids):
+        return services.delete_ad_accounts(actor, ids)
+
+    def _blockers(self, objects):
+        return services.account_delete_blockers(objects)
+
+    @admin.action(description=gettext_lazy("Delete selected ad accounts"), permissions=["manage"])
+    def delete_ad_accounts(self, request, queryset):
+        return self._delete(request, list(queryset.alive().order_by("pk")), "delete_ad_accounts")
+
+    @action(description=gettext_lazy("Delete"), permissions=["delete_one"], icon="delete",
+            variant=ActionVariant.DANGER)
+    def delete_ad_account(self, request, object_id):
+        return self._delete_one(request, object_id, "delete_ad_accounts")
 
     def get_fields(self, request, obj=None):
-        return ["code", "channel", "external_id", "name", "currency", "business_manager", "health", "health_changed_at", "created_at"]
+        fields = super().get_fields(request, obj)  # the deleted_at / deleted_by of a deleted row
+        return ["code", "channel", "external_id", "name", "currency", "business_manager", "health", "health_changed_at", "created_at"] + [
+            field for field in fields if field in ("deleted_at", "deleted_by")
+        ]
 
     def get_readonly_fields(self, request, obj=None):
         # Health changes only through the actions; the IDs are fixed once campaigns use the account.
         fixed = ["code", "currency", "health", "health_changed_at", "created_at"]
-        return fixed + (["channel", "external_id"] if obj is not None else [])
+        return super().get_readonly_fields(request, obj) + fixed + (
+            ["channel", "external_id"] if obj is not None else []
+        )
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "business_manager":
@@ -380,32 +577,6 @@ class AdAccountAdmin(ModelAdmin):
             )
         return super().changelist_view(request, extra_context)
 
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def has_manage_permission(self, request):
-        """The actions change health and halt campaigns: ``manage_master_data`` (adops.services)."""
-        return services.may_manage(request.user)
-
-    def _confirm(self, request, queryset, *, action, question, consequence, nothing, submit, variant, rows):
-        form = ReasonForm(request.POST if request.POST.get("post") == "yes" else None)
-        context = {
-            **self.admin_site.each_context(request),
-            "title": question,
-            "question": question,
-            "consequence": consequence,
-            "nothing_to_do": nothing,
-            "submit_label": submit,
-            "variant": variant,
-            "rows": rows,
-            "form": form,
-            "action": action,
-            "action_checkbox_name": helpers.ACTION_CHECKBOX_NAME,
-            "opts": self.model._meta,
-            "media": self.media,
-        }
-        return TemplateResponse(request, "admin/adops/adaccount/health_confirmation.html", context)
-
     def _apply(self, request, queryset, change, done_message):
         form = ReasonForm(request.POST)
         reason = form.cleaned_data["reason"] if form.is_valid() else ""
@@ -423,7 +594,7 @@ class AdAccountAdmin(ModelAdmin):
 
     @admin.action(description=gettext_lazy("Mark disabled (Meta disabled them)"), permissions=["manage"])
     def disable_accounts(self, request, queryset):
-        accounts = list(queryset.filter(health=Health.HEALTHY).order_by("pk"))
+        accounts = list(queryset.alive().filter(health=Health.HEALTHY).order_by("pk"))
         if request.POST.get("post") == "yes":
             self._apply(
                 request,
@@ -442,7 +613,7 @@ class AdAccountAdmin(ModelAdmin):
             records, pools = campaign_selectors.running_on_account(account.pk)
             rows.append(
                 {
-                    "account": account,
+                    "object": account,
                     "detail": ngettext(
                         "%(count)d running ad set to relaunch", "%(count)d running ad sets to relaunch",
                         len(records) + len(pools),
@@ -452,7 +623,6 @@ class AdAccountAdmin(ModelAdmin):
             )
         return self._confirm(
             request,
-            queryset,
             action="disable_accounts",
             question=_("Mark these ad accounts disabled?"),
             consequence=_(
@@ -467,7 +637,7 @@ class AdAccountAdmin(ModelAdmin):
 
     @admin.action(description=gettext_lazy("Mark healthy again (Meta reinstated them)"), permissions=["manage"])
     def restore_accounts(self, request, queryset):
-        accounts = list(queryset.filter(health=Health.DISABLED).order_by("pk"))
+        accounts = list(queryset.alive().filter(health=Health.DISABLED).order_by("pk"))
         if request.POST.get("post") == "yes":
             self._apply(
                 request,
@@ -481,7 +651,6 @@ class AdAccountAdmin(ModelAdmin):
             return None
         return self._confirm(
             request,
-            queryset,
             action="restore_accounts",
             question=_("Mark these ad accounts healthy again?"),
             consequence=_(
@@ -490,5 +659,5 @@ class AdAccountAdmin(ModelAdmin):
             nothing=_("None of the selected accounts is disabled."),
             submit=_("Yes, mark them healthy"),
             variant="primary",
-            rows=[{"account": account, "detail": ""} for account in accounts],
+            rows=[{"object": account, "detail": ""} for account in accounts],
         )

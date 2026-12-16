@@ -212,6 +212,31 @@ class ConnectViewTests(TestCase):
         self.assertContains(self.client.get(BM_URL), "Connect with Facebook")
         self.assertContains(self.client.get(f"{BM_URL}{bm.pk}/change/"), "Reconnect with Facebook")
 
+    def test_deleting_a_manager_from_the_list_and_its_page(self):
+        bm = make_connected_bm()
+        make_ad_account(business_manager=bm)
+        page = f"{BM_URL}{bm.pk}/change/"
+        self.assertContains(self.client.get(page), "delete_business_manager/")
+        self.assertContains(self.client.get(f"{BM_URL}{bm.pk}/delete_business_manager/"),
+                            "Delete these Business Managers?")
+        data = {"action": "delete_business_managers", "_selected_action": [str(bm.pk)]}
+        self.assertContains(self.client.post(BM_URL, data), "Their ad accounts are deleted with them")
+        done = self.client.post(BM_URL, {**data, "post": "yes"}, follow=True)
+        self.assertContains(done, "1 Business Manager deleted.")
+        self.assertNotContains(self.client.get(BM_URL), "BM One")
+        self.assertContains(self.client.get(BM_URL + "?deleted=yes"), "BM One")
+        deleted = self.client.get(page)
+        self.assertNotContains(deleted, "Reconnect with Facebook")
+        self.assertNotContains(deleted, "delete_business_manager/")
+
+    def test_a_manager_counts_only_its_live_accounts(self):
+        bm = make_connected_bm()
+        make_ad_account(business_manager=bm)
+        gone = make_ad_account(business_manager=bm)
+        gone.deleted_at = gone.created_at
+        gone.save(update_fields=["deleted_at"])
+        self.assertEqual(self.client.get(BM_URL).context["cl"].result_list.get(pk=bm.pk).account_count, 1)
+
     def test_callback_returns_to_the_language_it_started_in(self):
         self.start(self.CONNECT.replace("/en/", "/ar/"))
         self.assertTrue(self.finish()["Location"].startswith("/ar/admin/"))

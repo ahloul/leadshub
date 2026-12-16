@@ -640,6 +640,75 @@ class AdminTests(AdAccountSetup):
         self.account.refresh_from_db()
         self.assertTrue(self.account.is_healthy)
 
+    def test_deleting_asks_for_confirmation_then_hides_the_row(self):
+        idle = make_ad_account(name="Idle one")
+        self.client.force_login(self.lead)
+        data = {"action": "delete_ad_accounts", "_selected_action": [str(idle.pk)]}
+        confirm = self.client.post(self.URL, data)
+        self.assertContains(confirm, "Delete these ad accounts?")
+        self.assertContains(confirm, "Nothing changes on Meta.")
+        self.assertContains(confirm, "Yes, delete them")
+        self.assertNotContains(confirm, 'name="reason"')
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+        done = self.client.post(self.URL, {**data, "post": "yes"}, follow=True)
+        self.assertContains(done, "1 ad account deleted.")
+        idle.refresh_from_db()
+        self.assertEqual(idle.deleted_by, self.lead)
+        self.assertNotContains(self.client.get(self.URL), idle.external_id)
+        self.assertContains(self.client.get(self.URL + "?deleted=yes"), idle.external_id)
+        self.assertContains(self.client.get(self.URL + "?deleted=all"), idle.external_id)
+
+    def test_a_running_account_shows_the_big_error_and_no_button(self):
+        self.single()
+        self.client.force_login(self.lead)
+        data = {"action": "delete_ad_accounts", "_selected_action": [str(self.account.pk)]}
+        page = self.client.post(self.URL, data)
+        self.assertContains(page, "Nothing was deleted.")
+        self.assertContains(page, "can&#x27;t be deleted while something runs on it: 1 running campaign.")
+        self.assertNotContains(page, "Yes, delete them")
+        forced = self.client.post(self.URL, {**data, "post": "yes"}, follow=True)
+        self.assertContains(forced, "can&#x27;t be deleted while something runs on it")
+        self.account.refresh_from_db()
+        self.assertIsNone(self.account.deleted_at)
+
+    def test_a_buyer_cant_delete(self):
+        idle = make_ad_account()
+        self.client.force_login(self.buyer)
+        self.assertNotContains(self.client.get(self.URL), "delete_ad_accounts")
+        self.client.post(self.URL, {"action": "delete_ad_accounts", "_selected_action": [str(idle.pk)], "post": "yes"})
+        self.assertEqual(self.client.get(f"{self.URL}{idle.pk}/delete_ad_account/").status_code, 403)
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+    def test_the_detail_page_offers_delete_and_a_deleted_page_is_read_only(self):
+        idle = make_ad_account(name="Before")
+        self.client.force_login(self.lead)
+        page = f"{self.URL}{idle.pk}/change/"
+        self.assertContains(self.client.get(page), "delete_ad_account/")
+        confirm = self.client.get(f"{self.URL}{idle.pk}/delete_ad_account/")
+        self.assertContains(confirm, "Delete these ad accounts?")
+        self.assertContains(confirm, f'action="{self.URL}"')
+        self.client.post(self.URL, {"action": "delete_ad_accounts", "_selected_action": [str(idle.pk)], "post": "yes"})
+
+        deleted = self.client.get(page)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertNotContains(deleted, "delete_ad_account/")
+        self.assertNotContains(deleted, 'name="_save"')
+        self.assertEqual(self.client.get(f"{self.URL}{idle.pk}/delete_ad_account/").status_code, 403)
+        self.client.post(page, {"name": "After", "business_manager": str(idle.business_manager_id)})
+        idle.refresh_from_db()
+        self.assertEqual(idle.name, "Before")
+
+    def test_the_disable_action_skips_deleted_accounts(self):
+        idle = make_ad_account()
+        services.delete_ad_accounts(self.lead, [idle.pk])
+        self.client.force_login(self.lead)
+        self.client.post(self.URL, {"action": "disable_accounts", "_selected_action": [str(idle.pk)], "post": "yes"})
+        idle.refresh_from_db()
+        self.assertTrue(idle.is_healthy)
+
     def test_the_ids_are_fixed_once_saved(self):
         self.client.force_login(self.lead)
         html = self.client.get(f"{self.URL}{self.account.pk}/change/").content.decode()
