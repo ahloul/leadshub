@@ -51,6 +51,16 @@ class AdAccountModelTests(TestCase):
             AdAccount(channel="meta", external_id="act_1234567890",
                       business_manager=BusinessManager.objects.get()).full_clean()
 
+    def test_deleted_accounts_are_kept_and_set_apart(self):
+        kept, gone = make_ad_account(), make_ad_account()
+        gone.deleted_at = timezone.now()
+        gone.save(update_fields=["deleted_at"])
+        self.assertEqual(list(AdAccount.objects.alive()), [kept])
+        self.assertEqual(list(AdAccount.objects.deleted()), [gone])
+        self.assertEqual(AdAccount.objects.count(), 2)
+        self.assertTrue(gone.is_deleted)
+        self.assertFalse(kept.is_deleted)
+
     def test_health_history_is_never_changed(self):
         account = make_ad_account()
         change = HealthChange.objects.create(account=account, from_health=Health.HEALTHY, to_health=Health.DISABLED)
@@ -629,6 +639,12 @@ class MetaTokenTests(TestCase):
         BusinessManager.objects.create(name="Blank two")  # several without an ID are fine
         with self.assertRaises(IntegrityError), transaction.atomic():
             BusinessManager.objects.create(name="Two", external_id="777")
+
+    def test_deleted_managers_are_set_apart(self):
+        bm = BusinessManager.objects.create(name="Old", deleted_at=timezone.now())
+        self.assertNotIn(bm, BusinessManager.objects.alive())
+        self.assertIn(bm, BusinessManager.objects.deleted())
+        self.assertTrue(bm.is_deleted)
 
     def test_an_ad_account_keeps_its_currency(self):
         account = make_ad_account(currency="EGP")

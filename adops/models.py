@@ -8,6 +8,10 @@ disabled (ROADMAP Q24: by hand until the integration checks it); its
 campaigns are halted and relaunched on a healthy account (FR-6.12,
 ``adops.services``).
 
+Deleting a Business Manager or an account only sets ``deleted_at``: the row
+stays for the campaigns and history that point at it, and Connect/Reconnect
+or adding it again clears it (``adops.services``).
+
 Internal only: account codes, IDs and health never reach the portal
 (SRS §2.2, FR-9.14).
 """
@@ -39,6 +43,31 @@ class Health(models.TextChoices):
     DISABLED = "disabled", _("Disabled")
 
 
+class SoftDeleteQuerySet(models.QuerySet):
+    """``alive()`` and ``deleted()``; the default manager still returns every row."""
+
+    def alive(self):
+        return self.filter(deleted_at__isnull=True)
+
+    def deleted(self):
+        return self.filter(deleted_at__isnull=False)
+
+
+def _deleted_fields():
+    return (
+        models.DateTimeField(_("deleted at"), null=True, blank=True, editable=False),
+        models.ForeignKey(
+            settings.AUTH_USER_MODEL,
+            on_delete=models.SET_NULL,
+            null=True,
+            blank=True,
+            related_name="+",
+            editable=False,
+            verbose_name=_("deleted by"),
+        ),
+    )
+
+
 class BusinessManager(models.Model):
     """A Meta Business Manager that holds some of the platform's ad accounts (FR-6.11).
 
@@ -66,6 +95,9 @@ class BusinessManager(models.Model):
     # Meta's reason when the last check failed. Never contains the token.
     token_error = models.TextField(_("token problem"), blank=True, editable=False)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    deleted_at, deleted_by = _deleted_fields()
+
+    objects = SoftDeleteQuerySet.as_manager()
 
     class Meta:
         verbose_name = _("Business Manager")
@@ -97,6 +129,10 @@ class BusinessManager(models.Model):
         return f"••••{self.token_hint}" if self.token_hint else ""
 
     @property
+    def is_deleted(self):
+        return self.deleted_at is not None
+
+    @property
     def has_valid_token(self):
         return self.token_status == self.TokenStatus.VALID and bool(self.token_ciphertext)
 
@@ -126,6 +162,9 @@ class AdAccount(models.Model):
     health = models.CharField(_("health"), max_length=10, choices=Health.choices, default=Health.HEALTHY)
     health_changed_at = models.DateTimeField(_("health changed at"), null=True, blank=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    deleted_at, deleted_by = _deleted_fields()
+
+    objects = SoftDeleteQuerySet.as_manager()
 
     class Meta:
         verbose_name = _("ad account")
@@ -143,6 +182,10 @@ class AdAccount(models.Model):
     def code(self):
         """The reference staff quote, e.g. ACC-03 (SRS §4.2)."""
         return f"ACC-{self.pk:02d}" if self.pk else "ACC-…"
+
+    @property
+    def is_deleted(self):
+        return self.deleted_at is not None
 
     @property
     def is_healthy(self):
