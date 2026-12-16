@@ -5,12 +5,23 @@ this app keeps only what the Meta integration needs on top of them.
 """
 
 import datetime
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+
+def new_name_key() -> str:
+    """Six random hex characters that make a build's names on Meta its own.
+
+    The request code alone repeats after a database reset and in every
+    environment sharing an ad account, so a lookup by name found another
+    build's ad set (2026-12-16).
+    """
+    return secrets.token_hex(3)
 
 
 class MetaLaunch(models.Model):
@@ -30,6 +41,7 @@ class MetaLaunch(models.Model):
 
     # A build left "building" this long ago crashed; it may be resumed.
     STALE_AFTER = datetime.timedelta(minutes=5)
+    TITLE_MAX = 100
 
     campaign = models.OneToOneField(
         "campaigns.Campaign",
@@ -48,6 +60,12 @@ class MetaLaunch(models.Model):
     instagram_actor_id = models.CharField(_("Instagram account ID"), max_length=64, blank=True)
     lead_form_id = models.CharField(_("lead form ID"), max_length=64)
     lead_form_name = models.CharField(_("lead form"), max_length=255, blank=True)
+
+    # The media buyer's name for the campaign and the random key, both fixed
+    # once the build starts: a resumed build finds its own objects by
+    # ``meta_name`` after a lost reply.
+    title = models.CharField(_("name on Meta"), max_length=TITLE_MAX, blank=True)
+    name_key = models.CharField(_("name key"), max_length=12, blank=True, editable=False)
 
     meta_campaign_id = models.CharField(_("Meta campaign ID"), max_length=64, blank=True)
     meta_adset_id = models.CharField(_("Meta ad set ID"), max_length=64, blank=True, db_index=True)
@@ -98,6 +116,11 @@ class MetaLaunch(models.Model):
 
     def __str__(self) -> str:
         return f"{self.campaign_id} on {self.ad_account_id} ({self.status})"
+
+    @property
+    def meta_name(self) -> str:
+        """The campaign's and ad set's name on Meta, e.g. "LH-C-0002 · Spring push · 3f9a2c"."""
+        return " · ".join(part for part in (self.campaign.code, self.title, self.name_key) if part)
 
     def is_stale_build(self, now=None) -> bool:
         """A build that has said "building" for over five minutes crashed (Review Focus 1)."""

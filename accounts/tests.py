@@ -72,6 +72,8 @@ class RoleMatrixTests(TestCase):
             "adops.add_businessmanager": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
             "adops.view_healthchange": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
             "campaigns.view_relaunch": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD, Role.MEDIA_BUYER},
+            # Staff pause, resume and end a campaign on Meta (owner, 2026-12-16).
+            "accounts.manage_live_campaigns": {Role.PLATFORM_ADMIN, Role.MEDIA_BUYING_LEAD},
         }
         for perm, roles in allowed.items():
             for role in Role:

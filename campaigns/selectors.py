@@ -194,7 +194,7 @@ def routing_id_taken(channel, routing_id):
     )
 
 
-ROUTABLE = (Status.LIVE, Status.PAUSED_LOW_BALANCE, Status.ENDED)
+ROUTABLE = (Status.LIVE, Status.PAUSED_LOW_BALANCE, Status.PAUSED, Status.ENDED)
 
 
 def routing_candidates(channel, routing_id):
@@ -241,7 +241,7 @@ def routing_candidates(channel, routing_id):
 # in the adops app; these read what runs on them.
 
 # A request whose campaign still delivers ads: what a disabled account stops.
-RUNNING = (Status.LIVE, Status.PAUSED_LOW_BALANCE)
+RUNNING = (Status.LIVE, Status.PAUSED_LOW_BALANCE, Status.PAUSED)
 
 
 def account_loads(channel):
@@ -344,7 +344,7 @@ def project_activity(project_ids, *, since):
     """Per project, ``{project_id: {"brokers": n, "live": n}}`` (ROADMAP Q31, the projects view).
 
     ``brokers``: how many offices have a campaign request on the project that
-    is running (Live or Paused (Low Balance)) or ended since ``since``.
+    is running (Live or either Paused) or ended since ``since``.
     ``live``: how many of its requests are Live now. Category campaigns name no
     project and aren't counted.
     """

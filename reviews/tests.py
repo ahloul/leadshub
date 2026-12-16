@@ -1067,6 +1067,64 @@ class BuildOnMetaTests(ReviewSetup):
         self.assertEqual(html.count("at least 1 USD"), 1)
         self.assertEqual(self.meta.called("create_campaign"), [])
 
+    def chosen_page(self):
+        page = self.page()
+        page.send_event("choose_meta_account", value=str(self.meta_account.pk))
+        page.send_event("choose_meta_page", value="p1")
+        page.send_event("choose_meta_form", value="f1")
+        return page
+
+    def submitted(self, page, **fields):
+        state = page.get_state()
+        form = {"budget_usd": state["budget_usd"], "starts_on": state["starts_on"], "ends_on": state["ends_on"],
+                "interests": state["interests"], "meta_title": state["meta_title"],
+                **{f"creative_{pk}": "on" for pk in state["creative_ids"]}, **fields}
+        page.send_event("build_on_meta", **form)
+        page.render_async()
+
+    def test_form_starts_with_what_the_campaign_advertises(self):
+        """2026-12-16: the buyer names the campaign on Meta; the form offers the target."""
+        self.assertEqual(self.page().get_state()["meta_title"], str(self.campaign.target_label))
+
+    def test_build_sends_the_typed_title(self):
+        page = self.chosen_page()
+        self.submitted(page, meta_title="Spring push")
+        launch = self.stored_launch()
+        self.assertEqual(launch.title, "Spring push")
+        self.assertEqual(self.meta.called("create_campaign")[0]["name"], launch.meta_name)
+
+    def test_failed_build_shows_its_name_locked(self):
+        from ad_channels.meta_ads.client import MetaError
+
+        self.meta.fail_on["create_adset"] = MetaError("Meta is down")
+        self.submitted(self.chosen_page(), meta_title="Spring push")
+        page = self.page()
+        context = page.view_instance.get_context_data()
+        self.assertTrue(context["meta_title_locked"])
+        html = page.render()
+        field = html[html.index('name="meta_title"') - 200:html.index('name="meta_title"') + 600]
+        self.assertIn("disabled", field)
+        self.assertIn("Discard the build to rename it.", field)
+        self.assertIn(self.stored_launch().meta_name, field)
+
+    def test_a_tab_opened_before_another_build_resumes_under_that_name(self):
+        """Review 2026-12-16: the locked field showed the old default and every submit was refused."""
+        from ad_channels.meta_ads.client import MetaError
+
+        page = self.chosen_page()  # Opened first: the default name.
+        self.meta.fail_on["create_adset"] = MetaError("Meta is down")
+        self.submitted(self.chosen_page(), meta_title="Spring push")  # Another tab builds and fails.
+        self.assertIn(">", page.render())
+        self.assertEqual(page.view_instance.get_context_data()["meta_title"], "Spring push")
+        state = page.get_state()
+        form = {"budget_usd": state["budget_usd"], "starts_on": state["starts_on"], "ends_on": state["ends_on"],
+                "interests": state["interests"], **{f"creative_{pk}": "on" for pk in state["creative_ids"]}}
+        page.send_event("build_on_meta", **form)  # The locked field isn't sent.
+        page.render_async()
+        self.assertEqual(page.get_state()["meta_error"], "")
+        self.assertEqual(self.stored_launch().title, "Spring push")
+        self.assertEqual(self.stored_launch().status, "active")
+
     def test_handlers_refuse_a_role_without_the_capability(self):
         from .views import ReviewTaskView
 

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 05:19+0200\n"
+"POT-Creation-Date: 2026-12-16 16:01+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -96,7 +96,7 @@ msgstr "غير مسموح بها لهذه الفئة: %(perms)s"
 msgid "This role must keep: %(perms)s"
 msgstr "يجب أن يحتفظ هذا الدور بما يلي: %(perms)s"
 
-#: accounts/admin.py:249 campaigns/admin.py:108 campaigns/admin.py:152
+#: accounts/admin.py:249 campaigns/admin.py:262 campaigns/admin.py:308
 msgid "members"
 msgstr "الأعضاء"
 
@@ -271,7 +271,7 @@ msgstr "بلاتيني"
 msgid "Pending review"
 msgstr "قيد المراجعة"
 
-#: accounts/models.py:47 ad_channels/models.py:27 campaigns/models.py:576
+#: accounts/models.py:47 ad_channels/models.py:38 campaigns/models.py:591
 msgid "Active"
 msgstr "نشط"
 
@@ -299,14 +299,14 @@ msgstr "فئة الإنفاق"
 msgid "feedback score"
 msgstr "درجة التقييم"
 
-#: accounts/models.py:69 ad_channels/models.py:60 campaigns/admin.py:118
-#: campaigns/models.py:195 campaigns/models.py:263 campaigns/models.py:651
+#: accounts/models.py:69 ad_channels/models.py:78 campaigns/admin.py:272
+#: campaigns/models.py:202 campaigns/models.py:270 campaigns/models.py:666
 #: creatives/admin.py:65 creatives/models.py:146 leads/models.py:88
 #: reviews/models.py:62
 msgid "status"
 msgstr "الحالة"
 
-#: accounts/models.py:83 campaigns/models.py:291 campaigns/models.py:620
+#: accounts/models.py:83 campaigns/models.py:298 campaigns/models.py:635
 #: catalog/models.py:34 catalog/models.py:55 creatives/models.py:112
 msgid "developer"
 msgstr "المطوّر"
@@ -317,13 +317,13 @@ msgid ""
 msgstr "لمكتب المطوّر نفسه فقط: يرى أيضًا مشروعات هذا المطوّر."
 
 #: accounts/models.py:86 adops/models.py:68 adops/models.py:128
-#: campaigns/models.py:209 campaigns/models.py:384 campaigns/models.py:664
-#: campaigns/models.py:781 creatives/models.py:172
+#: campaigns/models.py:216 campaigns/models.py:391 campaigns/models.py:679
+#: campaigns/models.py:796 creatives/models.py:172
 msgid "created at"
 msgstr "تاريخ الإنشاء"
 
-#: accounts/models.py:89 campaigns/admin.py:81 campaigns/admin.py:110
-#: campaigns/models.py:186 campaigns/models.py:252
+#: accounts/models.py:89 campaigns/admin.py:118 campaigns/admin.py:264
+#: campaigns/models.py:193 campaigns/models.py:259
 msgid "broker office"
 msgstr "مكتب وساطة"
 
@@ -403,7 +403,7 @@ msgstr "الاسم (بالإنجليزية)"
 msgid "name (Arabic)"
 msgstr "الاسم (بالعربية)"
 
-#: accounts/models.py:199 campaigns/models.py:352 campaigns/models.py:642
+#: accounts/models.py:199 campaigns/models.py:359 campaigns/models.py:657
 msgid "audience"
 msgstr "الفئة"
 
@@ -471,57 +471,61 @@ msgstr "عرض كل العملاء المحتملين للمكتب وإسناد�
 msgid "Upload organic lead batches"
 msgstr "رفع دفعات العملاء المحتملين العضويين"
 
-#: accounts/roles.py:62
+#: accounts/roles.py:61
+msgid "Pause, resume and end running campaigns on the ad networks"
+msgstr "إيقاف الحملات الجارية على المنصات الإعلانية مؤقتاً واستئنافها وإنهاؤها"
+
+#: accounts/roles.py:63
 msgid "Open the internal back office"
 msgstr "الدخول إلى المكتب الخلفي الداخلي"
 
-#: accounts/roles.py:63
+#: accounts/roles.py:64
 msgid "Open the broker client portal"
 msgstr "الدخول إلى بوابة عملاء الوسطاء"
 
-#: accounts/roles.py:70
+#: accounts/roles.py:71
 msgid "Platform Admin"
 msgstr "مدير المنصة"
 
-#: accounts/roles.py:71
+#: accounts/roles.py:72
 msgid "Media Buying Lead"
 msgstr "قائد شراء الوسائط"
 
-#: accounts/roles.py:72
+#: accounts/roles.py:73
 msgid "Media Buyer"
 msgstr "مشتري الوسائط"
 
-#: accounts/roles.py:73
+#: accounts/roles.py:74
 msgid "Content Manager"
 msgstr "مدير المحتوى"
 
-#: accounts/roles.py:74
+#: accounts/roles.py:75
 msgid "Finance Manager"
 msgstr "المدير المالي"
 
-#: accounts/roles.py:75
+#: accounts/roles.py:76
 msgid "Broker Owner"
 msgstr "مالك مكتب الوساطة"
 
-#: accounts/roles.py:76
+#: accounts/roles.py:77
 msgid "Broker Team Member"
 msgstr "عضو فريق الوساطة"
 
-#: accounts/roles.py:78 campaigns/templates/campaigns/list.html:55
+#: accounts/roles.py:79 campaigns/templates/campaigns/list.html:55
 #: leadshub/templates/leadshub/project_figures.html:15
 #: reviews/templates/reviews/task.html:63
 msgid "Developer"
 msgstr "مطوّر"
 
-#: accounts/roles.py:84
+#: accounts/roles.py:85
 msgid "Internal staff"
 msgstr "الموظفون الداخليون"
 
-#: accounts/roles.py:85 reviews/templates/reviews/task.html:84
+#: accounts/roles.py:86 reviews/templates/reviews/task.html:84
 msgid "Broker office"
 msgstr "مكتب وساطة"
 
-#: accounts/roles.py:336
+#: accounts/roles.py:341
 msgid "A user's roles must all be internal or all broker roles."
 msgstr "يجب أن تكون أدوار المستخدم كلها داخلية أو كلها أدوار مكاتب وساطة."
 
@@ -955,50 +959,59 @@ msgstr "إرسال الرابط مرة أخرى"
 msgid "Meta ads"
 msgstr "إعلانات Meta"
 
-#: ad_channels/build.py:104
+#: ad_channels/build.py:113
 msgid "Enter the budget in USD, for example 30."
 msgstr "أدخل الميزانية بالدولار، مثل 30."
 
-#: ad_channels/build.py:126 campaigns/services.py:275
+#: ad_channels/build.py:135
+msgid "Name the campaign for Meta."
+msgstr "اكتب اسماً للحملة على Meta."
+
+#: ad_channels/build.py:137
+#, python-format
+msgid "Keep the name to %(count)d characters."
+msgstr "اجعل الاسم في حدود %(count)d حرفاً."
+
+#: ad_channels/build.py:140 campaigns/services.py:279
 msgid "The budget must be at least 1 USD."
 msgstr "يجب ألا تقل الميزانية عن 1 دولار أمريكي."
 
-#: ad_channels/build.py:130
+#: ad_channels/build.py:144
 msgid "A total budget needs a last day."
 msgstr "تحتاج الميزانية الإجمالية إلى آخر يوم."
 
-#: ad_channels/build.py:133
+#: ad_channels/build.py:147
 msgid "The last day has passed. Choose a later one."
 msgstr "مرّ آخر يوم. اختر يومًا لاحقًا."
 
-#: ad_channels/build.py:135
+#: ad_channels/build.py:149
 msgid "The start must be on or before the last day."
 msgstr "يجب أن تكون البداية في آخر يوم أو قبله."
 
-#: ad_channels/build.py:138
+#: ad_channels/build.py:152
 msgid "Choose dates within the next 5 years."
 msgstr "اختر تواريخ خلال السنوات الخمس القادمة."
 
-#: ad_channels/build.py:140
+#: ad_channels/build.py:154
 #, python-format
 msgid "Use at most %(count)d interests."
 msgstr "استخدم %(count)d اهتمامًا على الأكثر."
 
-#: ad_channels/build.py:142 campaigns/views.py:659
+#: ad_channels/build.py:156 campaigns/views.py:659
 msgid "Choose at least one creative."
 msgstr "اختر مادة إعلانية واحدة على الأقل."
 
-#: ad_channels/build.py:146
+#: ad_channels/build.py:160
 msgid "Choose only creatives on this campaign, each once."
 msgstr "اختر المواد الإعلانية الموجودة في هذه الحملة فقط، كل منها مرة واحدة."
 
-#: ad_channels/build.py:171
+#: ad_channels/build.py:185
 msgid "EGP ad accounts need the USD to EGP rate. Set META_EGP_PER_USD first."
 msgstr ""
 "تحتاج الحسابات الإعلانية بالجنيه إلى سعر الدولار مقابل الجنيه. اضبط "
 "META_EGP_PER_USD أولًا."
 
-#: ad_channels/build.py:174
+#: ad_channels/build.py:188
 #, python-format
 msgid ""
 "This ad account bills in %(currency)s. Only USD and EGP ad accounts launch."
@@ -1006,24 +1019,24 @@ msgstr ""
 "يحاسب هذا الحساب الإعلاني بعملة %(currency)s. تُطلق الحملات على الحسابات "
 "بالدولار والجنيه فقط."
 
-#: ad_channels/build.py:200
+#: ad_channels/build.py:214
 msgid "That ad account can't take a campaign right now. Choose another one."
 msgstr "لا يمكن لهذا الحساب الإعلاني استقبال حملة الآن. اختر حسابًا آخر."
 
-#: ad_channels/build.py:203
+#: ad_channels/build.py:217
 #, python-format
 msgid "Reconnect %(bm)s with Facebook before building on its ad accounts."
 msgstr "أعد ربط %(bm)s بفيسبوك قبل الإنشاء على حساباته الإعلانية."
 
-#: ad_channels/build.py:221
+#: ad_channels/build.py:235
 msgid "Campaigns for the platform landing page don't launch here yet."
 msgstr "حملات صفحة الهبوط الخاصة بالمنصة لا تُطلق من هنا بعد."
 
-#: ad_channels/build.py:225
+#: ad_channels/build.py:239
 msgid "The broker's own page isn't verified yet. Verify it before launching."
 msgstr "صفحة الوسيط الخاصة لم يتم التحقق منها بعد. تحقق منها قبل الإطلاق."
 
-#: ad_channels/build.py:244
+#: ad_channels/build.py:258
 msgid ""
 "No Meta ad account is ready. Connect or reconnect a Business Manager with "
 "Facebook to load its ad accounts."
@@ -1031,7 +1044,7 @@ msgstr ""
 "لا يوجد حساب إعلاني جاهز على Meta. اربط مدير أعمال بفيسبوك أو أعد ربطه "
 "لتحميل حساباته الإعلانية."
 
-#: ad_channels/build.py:258
+#: ad_channels/build.py:272
 msgid ""
 "This Business Manager can't use any Facebook page. Share the page with it in "
 "Meta first."
@@ -1039,7 +1052,7 @@ msgstr ""
 "لا يستطيع مدير الأعمال هذا استخدام أي صفحة فيسبوك. شارك الصفحة معه في ميتا "
 "أولًا."
 
-#: ad_channels/build.py:264
+#: ad_channels/build.py:278
 msgid ""
 "This page has no active lead form. Create one in Meta, then choose the page "
 "again."
@@ -1047,22 +1060,28 @@ msgstr ""
 "لا يوجد في هذه الصفحة نموذج عملاء محتملين نشط. أنشئ نموذجًا في ميتا، ثم اختر "
 "الصفحة مرة أخرى."
 
-#: ad_channels/build.py:281 ad_channels/build.py:313
+#: ad_channels/build.py:295 ad_channels/build.py:337
 msgid "This campaign is already being built on Meta. Wait a moment."
 msgstr "هذه الحملة قيد البناء على ميتا بالفعل. انتظر قليلًا."
 
-#: ad_channels/build.py:283
+#: ad_channels/build.py:297
 msgid "This campaign is already on Meta."
 msgstr "هذه الحملة موجودة على Meta بالفعل."
 
-#: ad_channels/build.py:286
+#: ad_channels/build.py:300
 #, python-format
 msgid ""
 "This build already started on %(account)s. Build again there, or discard it "
 "first."
 msgstr "بدأ هذا البناء على %(account)s. أعد البناء هناك، أو تجاهله أولًا."
 
-#: ad_channels/build.py:299
+#: ad_channels/build.py:307
+#, python-format
+msgid ""
+"This build already started as “%(name)s”. Discard the build to rename it."
+msgstr "بدأ هذا البناء باسم «%(name)s». تجاهل البناء لتغيير الاسم."
+
+#: ad_channels/build.py:323
 msgid ""
 "The ad set is already on Meta with the saved settings. Discard the build to "
 "change them."
@@ -1070,84 +1089,84 @@ msgstr ""
 "المجموعة الإعلانية موجودة بالفعل على ميتا بالإعدادات المحفوظة. احذف البناء "
 "لتغييرها."
 
-#: ad_channels/build.py:324
+#: ad_channels/build.py:348
 msgid "Only Meta campaigns launch here."
 msgstr "تُطلق هنا حملات ميتا فقط."
 
-#: ad_channels/build.py:329
+#: ad_channels/build.py:353
 #, python-format
 msgid "%(title)s is no longer published or its offer ended."
 msgstr "لم تعد %(title)s منشورة أو انتهى عرضها."
 
-#: ad_channels/build.py:332
+#: ad_channels/build.py:356
 #, python-format
 msgid "%(title)s is a %(type)s; only images and reels launch on Meta for now."
 msgstr "%(title)s من نوع %(type)s؛ تُطلق الصور والريلز فقط على ميتا حاليًا."
 
-#: ad_channels/build.py:385
+#: ad_channels/build.py:409
 #, python-format
 msgid ""
 "The file of %(title)s can't be read. Ask a Content Manager to upload it "
 "again."
 msgstr "تعذّرت قراءة ملف %(title)s. اطلب من مدير المحتوى رفعه مرة أخرى."
 
-#: ad_channels/build.py:395
+#: ad_channels/build.py:419
 #, python-format
 msgid ""
 "Meta is still processing the video of %(title)s. Build again in a minute."
 msgstr "ما زالت ميتا تعالج فيديو %(title)s. أعد البناء بعد دقيقة."
 
-#: ad_channels/build.py:462
+#: ad_channels/build.py:486
 msgid ""
 "This Business Manager can't use that Facebook page. Choose the page again."
 msgstr ""
 "لا يستطيع مدير الأعمال هذا استخدام صفحة فيسبوك تلك. اختر الصفحة مرة أخرى."
 
-#: ad_channels/build.py:465
+#: ad_channels/build.py:489
 msgid "This campaign runs on the broker's own page. Choose that page."
 msgstr "تعمل هذه الحملة على صفحة الوسيط الخاصة. اختر تلك الصفحة."
 
-#: ad_channels/build.py:466
+#: ad_channels/build.py:490
 msgid ""
 "Dark page campaigns run on a page the platform owns. Choose one of those."
 msgstr "تعمل حملات الصفحة الداكنة على صفحة تملكها المنصة. اختر إحداها."
 
-#: ad_channels/build.py:469
+#: ad_channels/build.py:493
 msgid "That lead form isn't active on the page. Choose the form again."
 msgstr "نموذج العملاء المحتملين هذا غير نشط على الصفحة. اختر النموذج مرة أخرى."
 
-#: ad_channels/build.py:485
+#: ad_channels/build.py:509
 msgid ""
 "Something went wrong while building. Build again; if it keeps failing, tell "
 "a developer."
 msgstr "حدث خطأ أثناء البناء. أعد البناء؛ وإن استمر الفشل فأبلغ مطورًا."
 
-#: ad_channels/build.py:540
+#: ad_channels/build.py:566
 msgid "Only a build that failed can be discarded."
 msgstr "لا يمكن تجاهل إلا بناء تعذّر."
 
-#: ad_channels/build.py:570
+#: ad_channels/build.py:596
 msgid "This campaign isn't running on Meta."
 msgstr "هذه الحملة لا تعمل على ميتا."
 
-#: ad_channels/build.py:594
+#: ad_channels/build.py:620
 msgid "Someone changed this campaign meanwhile. Reload the page and try again."
 msgstr "غيّر شخص آخر هذه الحملة في الأثناء. أعد تحميل الصفحة وحاول مرة أخرى."
 
-#: ad_channels/build.py:630
+#: ad_channels/build.py:673
 msgid "Enter a budget above zero."
 msgstr "أدخل ميزانية أكبر من صفر."
 
-#: ad_channels/build.py:632
+#: ad_channels/build.py:675
 msgid "Choose an end date after today."
 msgstr "اختر تاريخ انتهاء بعد اليوم."
 
-#: ad_channels/build.py:634
+#: ad_channels/build.py:677
 #, python-format
 msgid "The end date can't be before the start, %(date)s."
 msgstr "لا يمكن أن يكون تاريخ الانتهاء قبل البداية، %(date)s."
 
-#: ad_channels/build.py:637 campaigns/services.py:279
+#: ad_channels/build.py:680 campaigns/services.py:283
 msgid "A total budget needs an end date."
 msgstr "تحتاج الميزانية الإجمالية إلى تاريخ انتهاء."
 
@@ -1172,133 +1191,141 @@ msgstr "أعد ربط %(bm)s بفيسبوك أولًا، لكي تؤكد Meta ا
 msgid "%(id)s isn't an ad account of %(bm)s on Meta."
 msgstr "%(id)s ليس حسابًا إعلانيًا لـ %(bm)s على Meta."
 
-#: ad_channels/models.py:25
+#: ad_channels/models.py:36
 msgid "Building"
 msgstr "قيد البناء"
 
-#: ad_channels/models.py:26
+#: ad_channels/models.py:37
 msgid "Build failed"
 msgstr "تعذّر البناء"
 
-#: ad_channels/models.py:28 campaigns/models.py:577
+#: ad_channels/models.py:39 campaigns/models.py:48 campaigns/models.py:592
 msgid "Paused"
 msgstr "موقوف مؤقتًا"
 
-#: ad_channels/models.py:29
+#: ad_channels/models.py:40
 msgid "Stopped"
 msgstr "متوقفة"
 
-#: ad_channels/models.py:38 campaigns/models.py:784 campaigns/models.py:818
+#: ad_channels/models.py:50 campaigns/models.py:799 campaigns/models.py:833
 #: leads/models.py:122 reviews/models.py:58
 msgid "campaign"
 msgstr "حملة"
 
-#: ad_channels/models.py:44 adops/models.py:131 adops/models.py:170
-#: campaigns/models.py:602 campaigns/models.py:740
+#: ad_channels/models.py:56 adops/models.py:131 adops/models.py:170
+#: campaigns/models.py:617 campaigns/models.py:755
 msgid "ad account"
 msgstr "الحساب الإعلاني"
 
-#: ad_channels/models.py:46
+#: ad_channels/models.py:58
 msgid "Facebook page ID"
 msgstr "معرّف صفحة فيسبوك"
 
-#: ad_channels/models.py:47 campaigns/models.py:141
+#: ad_channels/models.py:59 campaigns/models.py:148
 #: reviews/templates/reviews/_meta_build.html:24
 msgid "Facebook page"
 msgstr "صفحة فيسبوك"
 
-#: ad_channels/models.py:48
+#: ad_channels/models.py:60
 msgid "Instagram account ID"
 msgstr "معرّف حساب إنستغرام"
 
-#: ad_channels/models.py:49
+#: ad_channels/models.py:61
 msgid "lead form ID"
 msgstr "معرّف نموذج العملاء المحتملين"
 
-#: ad_channels/models.py:50
+#: ad_channels/models.py:62
 msgid "lead form"
 msgstr "نموذج العملاء المحتملين"
 
-#: ad_channels/models.py:52 campaigns/models.py:748
+#: ad_channels/models.py:67
+msgid "name on Meta"
+msgstr "الاسم على Meta"
+
+#: ad_channels/models.py:68
+msgid "name key"
+msgstr "مفتاح الاسم"
+
+#: ad_channels/models.py:70 campaigns/models.py:763
 #: reviews/templates/reviews/task.html:248
 msgid "Meta campaign ID"
 msgstr "معرّف الحملة في ميتا"
 
-#: ad_channels/models.py:53 reviews/templates/reviews/task.html:227
+#: ad_channels/models.py:71 reviews/templates/reviews/task.html:227
 #: reviews/templates/reviews/task.html:247
 msgid "Meta ad set ID"
 msgstr "معرّف المجموعة الإعلانية في ميتا"
 
-#: ad_channels/models.py:55
+#: ad_channels/models.py:73
 msgid "ads"
 msgstr "الإعلانات"
 
-#: ad_channels/models.py:57
+#: ad_channels/models.py:75
 msgid "interests not found on Meta"
 msgstr "اهتمامات لم تُعثر عليها في ميتا"
 
-#: ad_channels/models.py:63 leads/models.py:90
+#: ad_channels/models.py:81 leads/models.py:90
 msgid "last error"
 msgstr "آخر خطأ"
 
-#: ad_channels/models.py:66 campaigns/models.py:362 campaigns/models.py:760
+#: ad_channels/models.py:84 campaigns/models.py:369 campaigns/models.py:775
 msgid "budget type"
 msgstr "نوع الميزانية"
 
-#: ad_channels/models.py:67
+#: ad_channels/models.py:85
 msgid "budget (USD)"
 msgstr "الميزانية (بالدولار)"
 
-#: ad_channels/models.py:68 campaigns/models.py:374
+#: ad_channels/models.py:86 campaigns/models.py:381
 msgid "end date"
 msgstr "تاريخ الانتهاء"
 
-#: ad_channels/models.py:76
+#: ad_channels/models.py:94
 msgid "launched by"
 msgstr "أطلقها"
 
-#: ad_channels/models.py:78
+#: ad_channels/models.py:96
 msgid "launched at"
 msgstr "وقت الإطلاق"
 
-#: ad_channels/models.py:79 campaigns/models.py:210 campaigns/models.py:385
+#: ad_channels/models.py:97 campaigns/models.py:217 campaigns/models.py:392
 #: creatives/models.py:173 leads/models.py:202
 msgid "updated at"
 msgstr "آخر تحديث"
 
-#: ad_channels/models.py:80
+#: ad_channels/models.py:98
 msgid "last checked on Meta"
 msgstr "آخر تحقق على ميتا"
 
-#: ad_channels/models.py:82
+#: ad_channels/models.py:100
 msgid "status on Meta"
 msgstr "الحالة على ميتا"
 
-#: ad_channels/models.py:86 campaigns/models.py:372
+#: ad_channels/models.py:104 campaigns/models.py:379
 msgid "start date"
 msgstr "تاريخ البدء"
 
-#: ad_channels/models.py:87
+#: ad_channels/models.py:105
 msgid "interests"
 msgstr "الاهتمامات"
 
-#: ad_channels/models.py:88 campaigns/models.py:341 creatives/models.py:179
+#: ad_channels/models.py:106 campaigns/models.py:348 creatives/models.py:179
 msgid "creatives"
 msgstr "المواد الإعلانية"
 
-#: ad_channels/models.py:91
+#: ad_channels/models.py:109
 msgid "ad account currency"
 msgstr "عملة الحساب الإعلاني"
 
-#: ad_channels/models.py:92
+#: ad_channels/models.py:110
 msgid "rate (per USD)"
 msgstr "السعر (لكل دولار)"
 
-#: ad_channels/models.py:96
+#: ad_channels/models.py:114
 msgid "Meta launch"
 msgstr "إطلاق على ميتا"
 
-#: ad_channels/models.py:97
+#: ad_channels/models.py:115
 msgid "Meta launches"
 msgstr "عمليات الإطلاق على ميتا"
 
@@ -1567,8 +1594,8 @@ msgstr "مدير الأعمال"
 msgid "Business Managers"
 msgstr "مديرو الأعمال"
 
-#: adops/models.py:107 campaigns/models.py:312 campaigns/models.py:594
-#: campaigns/models.py:735 campaigns/models.py:828
+#: adops/models.py:107 campaigns/models.py:319 campaigns/models.py:609
+#: campaigns/models.py:750 campaigns/models.py:843
 msgid "channel"
 msgstr "القناة"
 
@@ -1670,14 +1697,15 @@ msgid ""
 msgstr "%(bm)s مربوط بالفعل، ولا يحق لك تغييره. لم يتغيّر شيء."
 
 #: adops/templates/admin/adops/adaccount/health_confirmation.html:48
+#: campaigns/templates/admin/campaigns/platformcampaign/switch_confirmation.html:37
 msgid "No, take me back"
 msgstr "لا، أعدني"
 
-#: campaigns/admin.py:47
+#: campaigns/admin.py:58
 msgid "Mark as verified"
 msgstr "تأكيد التحقق"
 
-#: campaigns/admin.py:54
+#: campaigns/admin.py:65
 #, python-format
 msgid "%(count)d account marked as verified."
 msgid_plural "%(count)d accounts marked as verified."
@@ -1688,52 +1716,216 @@ msgstr[3] "تم التحقق من %(count)d حسابات."
 msgstr[4] "تم التحقق من %(count)d حسابًا."
 msgstr[5] "تم التحقق من %(count)d حساب."
 
-#: campaigns/admin.py:85
+#: campaigns/admin.py:114
+msgid "request status"
+msgstr "حالة الطلب"
+
+#: campaigns/admin.py:122
 msgid "halted"
 msgstr "متوقف"
 
-#: campaigns/admin.py:107
+#: campaigns/admin.py:165
+msgid "You may not change this campaign."
+msgstr "لا يحق لك تغيير هذه الحملة."
+
+#: campaigns/admin.py:177
+msgid "Pause these campaigns on the network?"
+msgstr "إيقاف هذه الحملات مؤقتاً على المنصة؟"
+
+#: campaigns/admin.py:178
+msgid ""
+"They stop delivering and their requests become Paused. Resume them at any "
+"time."
+msgstr "يتوقف عرضها وتصبح طلباتها «موقوفة مؤقتاً». يمكنك استئنافها في أي وقت."
+
+#: campaigns/admin.py:179 campaigns/admin.py:366
+msgid "Yes, pause"
+msgstr "نعم، أوقفها مؤقتاً"
+
+#: campaigns/admin.py:182
+msgid "Resume these campaigns on the network?"
+msgstr "استئناف هذه الحملات على المنصة؟"
+
+#: campaigns/admin.py:183
+msgid "They deliver again and their requests become Live."
+msgstr "يعود عرضها وتصبح طلباتها «نشطة»."
+
+#: campaigns/admin.py:184 campaigns/admin.py:371
+msgid "Yes, resume"
+msgstr "نعم، استأنفها"
+
+#: campaigns/admin.py:187
+msgid "End these campaigns on the network?"
+msgstr "إنهاء هذه الحملات على المنصة؟"
+
+#: campaigns/admin.py:189
+msgid ""
+"They stop for good (archived on Meta) and their requests become Ended. Leads "
+"that still arrive keep reaching the offices. This can't be undone."
+msgstr ""
+"تتوقف نهائياً (تُؤرشف على Meta) وتصبح طلباتها «منتهية». العملاء المحتملون "
+"الذين يصلون بعد ذلك يظلون يصلون إلى المكاتب. لا يمكن التراجع عن ذلك."
+
+#: campaigns/admin.py:192 campaigns/admin.py:379
+msgid "Yes, end them"
+msgstr "نعم، أنهِها"
+
+#: campaigns/admin.py:201
+#, python-format
+msgid "%(count)d campaign paused on the network."
+msgid_plural "%(count)d campaigns paused on the network."
+msgstr[0] "تم إيقاف %(count)d حملة مؤقتاً على المنصة."
+msgstr[1] "تم إيقاف %(count)d حملة مؤقتاً على المنصة."
+msgstr[2] "تم إيقاف %(count)d حملة مؤقتاً على المنصة."
+msgstr[3] "تم إيقاف %(count)d حملة مؤقتاً على المنصة."
+msgstr[4] "تم إيقاف %(count)d حملة مؤقتاً على المنصة."
+msgstr[5] "تم إيقاف %(count)d حملة مؤقتاً على المنصة."
+
+#: campaigns/admin.py:206
+#, python-format
+msgid "%(count)d campaign resumed on the network."
+msgid_plural "%(count)d campaigns resumed on the network."
+msgstr[0] "تم استئناف %(count)d حملة على المنصة."
+msgstr[1] "تم استئناف %(count)d حملة على المنصة."
+msgstr[2] "تم استئناف %(count)d حملة على المنصة."
+msgstr[3] "تم استئناف %(count)d حملة على المنصة."
+msgstr[4] "تم استئناف %(count)d حملة على المنصة."
+msgstr[5] "تم استئناف %(count)d حملة على المنصة."
+
+#: campaigns/admin.py:211
+#, python-format
+msgid "%(count)d campaign ended on the network."
+msgid_plural "%(count)d campaigns ended on the network."
+msgstr[0] "تم إنهاء %(count)d حملة على المنصة."
+msgstr[1] "تم إنهاء %(count)d حملة على المنصة."
+msgstr[2] "تم إنهاء %(count)d حملة على المنصة."
+msgstr[3] "تم إنهاء %(count)d حملة على المنصة."
+msgstr[4] "تم إنهاء %(count)d حملة على المنصة."
+msgstr[5] "تم إنهاء %(count)d حملة على المنصة."
+
+#: campaigns/admin.py:214 campaigns/admin.py:241
+msgid "Pause on the network"
+msgstr "إيقاف مؤقت على المنصة"
+
+#: campaigns/admin.py:218 campaigns/admin.py:245
+msgid "Resume on the network"
+msgstr "استئناف على المنصة"
+
+#: campaigns/admin.py:222 campaigns/admin.py:249
+msgid "End on the network"
+msgstr "إنهاء على المنصة"
+
+#: campaigns/admin.py:261
 msgid "member"
 msgstr "عضو"
 
-#: campaigns/admin.py:114
+#: campaigns/admin.py:268
 msgid "daily budget (USD)"
 msgstr "الميزانية اليومية (دولار)"
 
-#: campaigns/admin.py:156
+#: campaigns/admin.py:312
 msgid "target"
 msgstr "الهدف"
 
-#: campaigns/admin.py:161
+#: campaigns/admin.py:317
 msgid "combined daily budget (USD)"
 msgstr "الميزانية اليومية المجمّعة (دولار)"
 
-#: campaigns/admin.py:179
+#: campaigns/admin.py:352
 msgid "You may not change this pool."
 msgstr "لا يحق لك تغيير هذا التجمّع."
 
-#: campaigns/admin.py:186
+#: campaigns/admin.py:363
+msgid "Pause these pools on the network?"
+msgstr "إيقاف هذه التجمّعات مؤقتاً على المنصة؟"
+
+#: campaigns/admin.py:364
+msgid ""
+"Every campaign in them stops delivering, and their Live requests become "
+"Paused. No new request joins a paused pool. Resume them at any time."
+msgstr ""
+"يتوقف عرض كل حملة فيها، وتصبح طلباتها النشطة «موقوفة مؤقتاً». لا ينضم أي طلب "
+"جديد إلى تجمّع موقوف. يمكنك استئنافها في أي وقت."
+
+#: campaigns/admin.py:369
+msgid "Resume these pools on the network?"
+msgstr "استئناف هذه التجمّعات على المنصة؟"
+
+#: campaigns/admin.py:370
+msgid ""
+"Every campaign in them delivers again, and their Paused requests become Live."
+msgstr "يعود عرض كل حملة فيها، وتصبح طلباتها الموقوفة «نشطة»."
+
+#: campaigns/admin.py:374
+msgid "End these pools on the network?"
+msgstr "إنهاء هذه التجمّعات على المنصة؟"
+
+#: campaigns/admin.py:376
+msgid ""
+"Every campaign in them stops for good (archived on Meta) and their requests "
+"become Ended. Leads that still arrive keep reaching the offices. This can't "
+"be undone."
+msgstr ""
+"تتوقف كل حملة فيها نهائياً (تُؤرشف على Meta) وتصبح طلباتها «منتهية». العملاء "
+"المحتملون الذين يصلون بعد ذلك يظلون يصلون إلى المكاتب. لا يمكن التراجع عن "
+"ذلك."
+
+#: campaigns/admin.py:391
 #, python-format
-msgid "%(count)d pool changed."
-msgid_plural "%(count)d pools changed."
-msgstr[0] "لم يتغير أي تجمّع."
-msgstr[1] "تغيّر تجمّع واحد."
-msgstr[2] "تغيّر تجمّعان."
-msgstr[3] "تغيّرت %(count)d تجمّعات."
-msgstr[4] "تغيّر %(count)d تجمّعًا."
-msgstr[5] "تغيّر %(count)d تجمّع."
+msgid "%(count)d pool paused on the network, with its campaigns."
+msgid_plural "%(count)d pools paused on the network, with their campaigns."
+msgstr[0] "تم إيقاف %(count)d تجمّع مؤقتاً على المنصة مع حملاته."
+msgstr[1] "تم إيقاف %(count)d تجمّع مؤقتاً على المنصة مع حملاته."
+msgstr[2] "تم إيقاف %(count)d تجمّع مؤقتاً على المنصة مع حملاته."
+msgstr[3] "تم إيقاف %(count)d تجمّع مؤقتاً على المنصة مع حملاته."
+msgstr[4] "تم إيقاف %(count)d تجمّع مؤقتاً على المنصة مع حملاته."
+msgstr[5] "تم إيقاف %(count)d تجمّع مؤقتاً على المنصة مع حملاته."
 
-#: campaigns/admin.py:189
-msgid "Pause the selected pools"
-msgstr "إيقاف التجمّعات المحددة مؤقتًا"
+#: campaigns/admin.py:396
+#, python-format
+msgid "%(count)d pool resumed on the network, with its campaigns."
+msgid_plural "%(count)d pools resumed on the network, with their campaigns."
+msgstr[0] "تم استئناف %(count)d تجمّع على المنصة مع حملاته."
+msgstr[1] "تم استئناف %(count)d تجمّع على المنصة مع حملاته."
+msgstr[2] "تم استئناف %(count)d تجمّع على المنصة مع حملاته."
+msgstr[3] "تم استئناف %(count)d تجمّع على المنصة مع حملاته."
+msgstr[4] "تم استئناف %(count)d تجمّع على المنصة مع حملاته."
+msgstr[5] "تم استئناف %(count)d تجمّع على المنصة مع حملاته."
 
-#: campaigns/admin.py:193
-msgid "Reopen the selected pools"
-msgstr "إعادة فتح التجمّعات المحددة"
+#: campaigns/admin.py:401
+#, python-format
+msgid "%(count)d pool ended on the network, with its campaigns."
+msgid_plural "%(count)d pools ended on the network, with their campaigns."
+msgstr[0] "تم إنهاء %(count)d تجمّع على المنصة مع حملاته."
+msgstr[1] "تم إنهاء %(count)d تجمّع على المنصة مع حملاته."
+msgstr[2] "تم إنهاء %(count)d تجمّع على المنصة مع حملاته."
+msgstr[3] "تم إنهاء %(count)d تجمّع على المنصة مع حملاته."
+msgstr[4] "تم إنهاء %(count)d تجمّع على المنصة مع حملاته."
+msgstr[5] "تم إنهاء %(count)d تجمّع على المنصة مع حملاته."
 
-#: campaigns/admin.py:197
-msgid "End the selected pools (no new members)"
-msgstr "إنهاء التجمّعات المحددة (بلا أعضاء جدد)"
+#: campaigns/admin.py:413
+msgid "Pause pools on the network"
+msgstr "إيقاف التجمّعات مؤقتاً على المنصة"
+
+#: campaigns/admin.py:417
+msgid "Resume pools on the network"
+msgstr "استئناف التجمّعات على المنصة"
+
+#: campaigns/admin.py:421
+msgid "End pools on the network"
+msgstr "إنهاء التجمّعات على المنصة"
+
+#: campaigns/admin.py:435
+msgid "Pause pool on the network"
+msgstr "إيقاف التجمّع مؤقتاً على المنصة"
+
+#: campaigns/admin.py:439
+msgid "Resume pool on the network"
+msgstr "استئناف التجمّع على المنصة"
+
+#: campaigns/admin.py:443
+msgid "End pool on the network"
+msgstr "إنهاء التجمّع على المنصة"
 
 #: campaigns/apps.py:8 leadshub/navigation.py:86
 msgid "Campaigns"
@@ -1747,7 +1939,7 @@ msgstr "أين تظهر الإعلانات"
 msgid "Any developer"
 msgstr "أي مطور"
 
-#: campaigns/forms.py:86 campaigns/models.py:499
+#: campaigns/forms.py:86 campaigns/models.py:506
 msgid "The platform dark page runs on Meta only."
 msgstr "صفحة المنصة الداخلية تعمل على ميتا فقط."
 
@@ -1755,480 +1947,514 @@ msgstr "صفحة المنصة الداخلية تعمل على ميتا فقط."
 msgid "This account is for the other channel."
 msgstr "هذا الحساب خاص بالقناة الأخرى."
 
-#: campaigns/models.py:41 creatives/models.py:48
+#: campaigns/models.py:42 creatives/models.py:48
 msgid "Draft"
 msgstr "مسودة"
 
-#: campaigns/models.py:42
+#: campaigns/models.py:43
 msgid "AI Building"
 msgstr "قيد الإعداد بالذكاء الاصطناعي"
 
-#: campaigns/models.py:43
+#: campaigns/models.py:44
 msgid "Live"
 msgstr "قيد التشغيل"
 
-#: campaigns/models.py:44
+#: campaigns/models.py:45
 msgid "Needs Changes"
 msgstr "تحتاج إلى تعديلات"
 
-#: campaigns/models.py:45
+#: campaigns/models.py:46
 msgid "Paused (Low Balance)"
 msgstr "متوقفة (رصيد منخفض)"
 
-#: campaigns/models.py:46
+#: campaigns/models.py:49
 msgid "Ended"
 msgstr "انتهت"
 
-#: campaigns/models.py:73
+#: campaigns/models.py:80
 msgid "Specific campaign"
 msgstr "حملة محددة"
 
-#: campaigns/models.py:74 campaigns/templates/campaigns/step_target.html:29
+#: campaigns/models.py:81 campaigns/templates/campaigns/step_target.html:29
 msgid "General campaign"
 msgstr "حملة عامة"
 
-#: campaigns/models.py:80
+#: campaigns/models.py:87
 msgid "Meta: Facebook and Instagram"
 msgstr "ميتا: فيسبوك وإنستغرام"
 
-#: campaigns/models.py:81
+#: campaigns/models.py:88
 msgid "Google: Search and YouTube"
 msgstr "جوجل: البحث ويوتيوب"
 
-#: campaigns/models.py:85 leads/models.py:49
+#: campaigns/models.py:92 leads/models.py:49
 msgid "Meta"
 msgstr "ميتا"
 
-#: campaigns/models.py:85 leads/models.py:50
+#: campaigns/models.py:92 leads/models.py:50
 msgid "Google"
 msgstr "جوجل"
 
-#: campaigns/models.py:91
+#: campaigns/models.py:98
 msgid "Platform dark page"
 msgstr "صفحة المنصة الداخلية"
 
-#: campaigns/models.py:92
+#: campaigns/models.py:99
 msgid "Platform landing page"
 msgstr "صفحة هبوط من المنصة"
 
-#: campaigns/models.py:93
+#: campaigns/models.py:100
 msgid "Your own page or account"
 msgstr "صفحتك أو حسابك"
 
-#: campaigns/models.py:108
+#: campaigns/models.py:115
 msgid "Lowest cost per lead"
 msgstr "أقل تكلفة للعميل المحتمل"
 
-#: campaigns/models.py:109 campaigns/models.py:116
+#: campaigns/models.py:116 campaigns/models.py:123
 msgid "More leads"
 msgstr "عملاء محتملون أكثر"
 
-#: campaigns/models.py:110 campaigns/models.py:117
+#: campaigns/models.py:117 campaigns/models.py:124
 msgid "Better quality"
 msgstr "جودة أعلى"
 
-#: campaigns/models.py:115
+#: campaigns/models.py:122
 msgid "Lowest CPL"
 msgstr "أقل تكلفة للعميل"
 
-#: campaigns/models.py:122
+#: campaigns/models.py:129
 msgid "Daily budget"
 msgstr "ميزانية يومية"
 
-#: campaigns/models.py:123
+#: campaigns/models.py:130
 msgid "Total budget"
 msgstr "ميزانية إجمالية"
 
-#: campaigns/models.py:129 campaigns/views.py:152
+#: campaigns/models.py:136 campaigns/views.py:152
 #: leadshub/templates/leadshub/library.html:34
 #: reviews/templates/reviews/task.html:61
 msgid "Type"
 msgstr "النوع"
 
-#: campaigns/models.py:130 campaigns/views.py:153
+#: campaigns/models.py:137 campaigns/views.py:153
 msgid "Target"
 msgstr "الهدف"
 
-#: campaigns/models.py:131
+#: campaigns/models.py:138
 msgid "Creative"
 msgstr "المادة الإعلانية"
 
-#: campaigns/models.py:132 campaigns/templates/campaigns/step_audience.html:16
+#: campaigns/models.py:139 campaigns/templates/campaigns/step_audience.html:16
 #: campaigns/views.py:157 reviews/templates/reviews/task.html:93
 msgid "Audience"
 msgstr "الفئة المستهدفة"
 
-#: campaigns/models.py:133
+#: campaigns/models.py:140
 msgid "Budget and run"
 msgstr "الميزانية والتشغيل"
 
-#: campaigns/models.py:140
+#: campaigns/models.py:147
 msgid "Instagram account"
 msgstr "حساب إنستغرام"
 
-#: campaigns/models.py:142
+#: campaigns/models.py:149
 msgid "Google Ads account"
 msgstr "حساب إعلانات جوجل"
 
-#: campaigns/models.py:156
+#: campaigns/models.py:163
 msgid "Not verified yet"
 msgstr "لم يُتحقق منه بعد"
 
-#: campaigns/models.py:157
+#: campaigns/models.py:164
 msgid "Verified"
 msgstr "تم التحقق"
 
-#: campaigns/models.py:158
+#: campaigns/models.py:165
 msgid "Disconnected"
 msgstr "غير مرتبط"
 
-#: campaigns/models.py:165
+#: campaigns/models.py:172
 msgid ""
 "Enter the handle as it appears on Instagram or Facebook, for example "
 "@nour.realty."
 msgstr "أدخل اسم الحساب كما يظهر على إنستغرام أو فيسبوك، مثل @nour.realty."
 
-#: campaigns/models.py:169
+#: campaigns/models.py:176
 msgid "Enter the Google Ads customer ID, for example 123-456-7890."
 msgstr "أدخل رقم عميل إعلانات جوجل، مثل 123-456-7890."
 
-#: campaigns/models.py:188
+#: campaigns/models.py:195
 msgid "platform"
 msgstr "المنصة"
 
-#: campaigns/models.py:190
+#: campaigns/models.py:197
 msgid "handle or account ID"
 msgstr "اسم الحساب أو رقمه"
 
-#: campaigns/models.py:192
+#: campaigns/models.py:199
 msgid "@handle for Instagram and Facebook, the customer ID for Google Ads."
 msgstr "@اسم الحساب لإنستغرام وفيسبوك، ورقم العميل لإعلانات جوجل."
 
-#: campaigns/models.py:198
+#: campaigns/models.py:205
 msgid "platform ID"
 msgstr "المعرّف على المنصة"
 
-#: campaigns/models.py:198
+#: campaigns/models.py:205
 msgid "Set by the Meta or Google connection."
 msgstr "يُضبط عند الربط مع ميتا أو جوجل."
 
-#: campaigns/models.py:206
+#: campaigns/models.py:213
 msgid "added by"
 msgstr "أضافه"
 
-#: campaigns/models.py:208
+#: campaigns/models.py:215
 msgid "verified at"
 msgstr "وقت التحقق"
 
-#: campaigns/models.py:213
+#: campaigns/models.py:220
 msgid "connected account"
 msgstr "حساب مرتبط"
 
-#: campaigns/models.py:214
+#: campaigns/models.py:221
 msgid "connected accounts"
 msgstr "حسابات مرتبطة"
 
-#: campaigns/models.py:260 campaigns/models.py:662 campaigns/models.py:779
+#: campaigns/models.py:267 campaigns/models.py:677 campaigns/models.py:794
 #: creatives/models.py:170
 msgid "created by"
 msgstr "أنشأها"
 
-#: campaigns/models.py:268
+#: campaigns/models.py:275
 msgid "campaign type"
 msgstr "نوع الحملة"
 
-#: campaigns/models.py:283 campaigns/models.py:610 catalog/models.py:73
+#: campaigns/models.py:290 campaigns/models.py:625 catalog/models.py:73
 #: creatives/models.py:120
 msgid "project"
 msgstr "المشروع"
 
-#: campaigns/models.py:299 campaigns/models.py:628 catalog/models.py:41
+#: campaigns/models.py:306 campaigns/models.py:643 catalog/models.py:41
 #: catalog/models.py:58 catalog/models.py:99 creatives/models.py:128
 msgid "area"
 msgstr "المنطقة"
 
-#: campaigns/models.py:307 campaigns/models.py:636 catalog/models.py:48
+#: campaigns/models.py:314 campaigns/models.py:651 catalog/models.py:48
 #: creatives/models.py:137
 msgid "unit type"
 msgstr "نوع الوحدة"
 
-#: campaigns/models.py:315
+#: campaigns/models.py:322
 msgid "where the ads appear"
 msgstr "أين تظهر الإعلانات"
 
-#: campaigns/models.py:326
+#: campaigns/models.py:333
 msgid "your page or account"
 msgstr "صفحتك أو حسابك"
 
-#: campaigns/models.py:332
+#: campaigns/models.py:339
 msgid "also take leads from other projects in the same area"
 msgstr "استقبال عملاء من مشروعات أخرى في المنطقة نفسها أيضًا"
 
-#: campaigns/models.py:335
+#: campaigns/models.py:342
 msgid "also take leads from other projects by the same developer"
 msgstr "استقبال عملاء من مشروعات أخرى للمطور نفسه أيضًا"
 
-#: campaigns/models.py:355
+#: campaigns/models.py:362
 msgid "optimization goal"
 msgstr "هدف التحسين"
 
-#: campaigns/models.py:365
+#: campaigns/models.py:372
 msgid "amount (USD)"
 msgstr "المبلغ (دولار أمريكي)"
 
-#: campaigns/models.py:377
+#: campaigns/models.py:384
 msgid ""
 "Needed for a total budget. Leave empty to run a daily budget until you stop "
 "it."
 msgstr ""
 "مطلوب للميزانية الإجمالية. اتركه فارغًا لتستمر الميزانية اليومية حتى توقفها."
 
-#: campaigns/models.py:381 reviews/models.py:84
+#: campaigns/models.py:388 reviews/models.py:84
 msgid "changes asked for"
 msgstr "التعديلات المطلوبة"
 
-#: campaigns/models.py:382
+#: campaigns/models.py:389
 msgid "submitted at"
 msgstr "وقت الإرسال"
 
-#: campaigns/models.py:388 campaigns/models.py:733 leads/models.py:163
+#: campaigns/models.py:395 campaigns/models.py:748 leads/models.py:163
 msgid "campaign request"
 msgstr "طلب حملة"
 
-#: campaigns/models.py:389
+#: campaigns/models.py:396
 msgid "campaign requests"
 msgstr "طلبات الحملات"
 
-#: campaigns/models.py:417 campaigns/models.py:423
+#: campaigns/models.py:424 campaigns/models.py:430
 msgid "No target yet"
 msgstr "لم يُحدَّد الهدف بعد"
 
-#: campaigns/models.py:495
+#: campaigns/models.py:502
 msgid "Choose a project."
 msgstr "اختر مشروعًا."
 
-#: campaigns/models.py:497
+#: campaigns/models.py:504
 msgid "Choose at least two of area, developer and unit type."
 msgstr "اختر عنصرين على الأقل من المنطقة والمطور ونوع الوحدة."
 
-#: campaigns/models.py:503
+#: campaigns/models.py:510
 msgid "Choose one of your pages or accounts for this channel."
 msgstr "اختر إحدى صفحاتك أو حساباتك لهذه القناة."
 
-#: campaigns/models.py:541
+#: campaigns/models.py:548 campaigns/services.py:654
 #, python-format
 msgid "A campaign that is %(status)s can't do that."
 msgstr "لا يمكن تنفيذ ذلك على حملة حالتها %(status)s."
 
-#: campaigns/models.py:578
+#: campaigns/models.py:593
 msgid "Terminated"
 msgstr "منتهٍ"
 
-#: campaigns/models.py:596
+#: campaigns/models.py:611
 msgid "ad set ID"
 msgstr "معرّف المجموعة الإعلانية"
 
-#: campaigns/models.py:596
+#: campaigns/models.py:611
 msgid "The Meta ad set the pool runs on."
 msgstr "المجموعة الإعلانية في ميتا التي يعمل عليها التجمّع."
 
-#: campaigns/models.py:648 creatives/models.py:178
+#: campaigns/models.py:663 creatives/models.py:178
 msgid "creative"
 msgstr "مادة إعلانية"
 
-#: campaigns/models.py:655 campaigns/models.py:772
+#: campaigns/models.py:670 campaigns/models.py:787
 msgid "halted at"
 msgstr "وقت الإيقاف"
 
-#: campaigns/models.py:667
+#: campaigns/models.py:682
 msgid "campaign pool"
 msgstr "تجمّع حملات"
 
-#: campaigns/models.py:668
+#: campaigns/models.py:683
 msgid "campaign pools"
 msgstr "تجمّعات الحملات"
 
-#: campaigns/models.py:743 leads/models.py:84 leads/models.py:176
+#: campaigns/models.py:758 leads/models.py:84 leads/models.py:176
 #: leads/models.py:294
 msgid "routing ID"
 msgstr "معرّف التوجيه"
 
-#: campaigns/models.py:745
+#: campaigns/models.py:760
 msgid "The Meta ad set ID, or the Google Ads campaign ID."
 msgstr "معرّف المجموعة الإعلانية في ميتا، أو معرّف الحملة في إعلانات جوجل."
 
-#: campaigns/models.py:758 campaigns/models.py:826 leads/models.py:130
+#: campaigns/models.py:773 campaigns/models.py:841 leads/models.py:130
 #: leads/models.py:301 reviews/models.py:112
 msgid "pool"
 msgstr "التجمّع"
 
-#: campaigns/models.py:762
+#: campaigns/models.py:777
 msgid "ad spend cap (USD)"
 msgstr "سقف الإنفاق الإعلاني (بالدولار)"
 
-#: campaigns/models.py:767
+#: campaigns/models.py:782
 msgid ""
 "The request's budget ÷ 1.16: the most the network may spend (ROADMAP Q2)."
 msgstr "ميزانية الطلب ÷ 1.16: أقصى ما يجوز للمنصة إنفاقه (ROADMAP Q2)."
 
-#: campaigns/models.py:785
+#: campaigns/models.py:800
 msgid "campaigns"
 msgstr "حملات"
 
-#: campaigns/models.py:829
+#: campaigns/models.py:844
 msgid "old routing ID"
 msgstr "معرّف التوجيه القديم"
 
-#: campaigns/models.py:830
+#: campaigns/models.py:845
 msgid "old Meta campaign ID"
 msgstr "معرّف الحملة القديم في ميتا"
 
-#: campaigns/models.py:832
+#: campaigns/models.py:847
 msgid "old ad account"
 msgstr "الحساب الإعلاني القديم"
 
-#: campaigns/models.py:834
+#: campaigns/models.py:849
 msgid "new routing ID"
 msgstr "معرّف التوجيه الجديد"
 
-#: campaigns/models.py:835
+#: campaigns/models.py:850
 msgid "new Meta campaign ID"
 msgstr "معرّف الحملة الجديد في ميتا"
 
-#: campaigns/models.py:837
+#: campaigns/models.py:852
 msgid "new ad account"
 msgstr "الحساب الإعلاني الجديد"
 
-#: campaigns/models.py:845
+#: campaigns/models.py:860
 msgid "relaunched by"
 msgstr "أعاد إطلاقها"
 
-#: campaigns/models.py:847
+#: campaigns/models.py:862
 msgid "relaunched at"
 msgstr "وقت إعادة الإطلاق"
 
-#: campaigns/models.py:850
+#: campaigns/models.py:865
 msgid "relaunch"
 msgstr "إعادة إطلاق"
 
-#: campaigns/models.py:851
+#: campaigns/models.py:866
 msgid "relaunches"
 msgstr "عمليات إعادة الإطلاق"
 
-#: campaigns/models.py:867 campaigns/models.py:871
+#: campaigns/models.py:882 campaigns/models.py:886
 msgid "A relaunch is recorded once and kept."
 msgstr "تُسجَّل إعادة الإطلاق مرة واحدة وتُحفظ."
 
-#: campaigns/services.py:114
+#: campaigns/services.py:118
 #, python-format
 msgid "This campaign can't be changed while it is %(status)s."
 msgstr "لا يمكن تعديل هذه الحملة وحالتها %(status)s."
 
-#: campaigns/services.py:188
+#: campaigns/services.py:192
 msgid "Choose a project from the list."
 msgstr "اختر مشروعًا من القائمة."
 
-#: campaigns/services.py:189
+#: campaigns/services.py:193
 msgid "Choose a developer from the list."
 msgstr "اختر مطورًا من القائمة."
 
-#: campaigns/services.py:190
+#: campaigns/services.py:194
 msgid "Choose an area from the list."
 msgstr "اختر منطقة من القائمة."
 
-#: campaigns/services.py:191
+#: campaigns/services.py:195
 msgid "Choose a unit type from the list."
 msgstr "اختر نوع وحدة من القائمة."
 
-#: campaigns/services.py:234
+#: campaigns/services.py:238
 msgid ""
 "This creative can't be used for this campaign. Its offer may have ended."
 msgstr "لا يمكن استخدام هذه المادة الإعلانية في هذه الحملة. ربما انتهى عرضها."
 
-#: campaigns/services.py:260
+#: campaigns/services.py:264
 msgid "Choose one of the audiences listed."
 msgstr "اختر إحدى الفئات المعروضة."
 
-#: campaigns/services.py:277
+#: campaigns/services.py:281
 msgid "The start date can't be in the past."
 msgstr "لا يمكن أن يكون تاريخ البدء في الماضي."
 
-#: campaigns/services.py:281
+#: campaigns/services.py:285
 msgid "The end date must be on or after the start date."
 msgstr "يجب أن يكون تاريخ الانتهاء في يوم البدء أو بعده."
 
-#: campaigns/services.py:307
+#: campaigns/services.py:311
 #, python-format
 msgid "Complete the %(step)s step."
 msgstr "أكمل خطوة «%(step)s»."
 
-#: campaigns/services.py:313
+#: campaigns/services.py:317
 msgid ""
 "A chosen creative can no longer be used (its offer may have ended). Choose "
 "another."
 msgstr ""
 "لم يعد من الممكن استخدام مادة إعلانية مختارة (ربما انتهى عرضها). اختر غيرها."
 
-#: campaigns/services.py:318
+#: campaigns/services.py:322
 msgid "The chosen audience is no longer offered. Choose another."
 msgstr "الفئة المختارة لم تعد متاحة. اختر غيرها."
 
-#: campaigns/services.py:320
+#: campaigns/services.py:324
 msgid "The start date has passed. Choose a new one."
 msgstr "مرّ تاريخ البدء. اختر تاريخًا جديدًا."
 
-#: campaigns/services.py:347
+#: campaigns/services.py:351
 msgid "Only a draft can be discarded."
 msgstr "لا يمكن حذف إلا المسودات."
 
-#: campaigns/services.py:383
+#: campaigns/services.py:387
 msgid "This account is already on your list."
 msgstr "هذا الحساب موجود في قائمتك بالفعل."
 
-#: campaigns/services.py:406
+#: campaigns/services.py:410
 msgid "A campaign in review or live uses this account. Wait until it ends."
 msgstr "حملة قيد المراجعة أو قيد التشغيل تستخدم هذا الحساب. انتظر حتى تنتهي."
 
-#: campaigns/services.py:433 reviews/services.py:238
+#: campaigns/services.py:437 reviews/services.py:238
 msgid "Choose a healthy ad account from the list."
 msgstr "اختر حسابًا إعلانيًا سليمًا من القائمة."
 
-#: campaigns/services.py:468
+#: campaigns/services.py:472
 msgid "Only a dark-page Meta campaign joins a pool."
 msgstr "لا تنضم إلى التجمّع إلا حملات ميتا على صفحة المنصة الداخلية."
 
-#: campaigns/services.py:474
+#: campaigns/services.py:478
 msgid ""
 "This pool is not active, or it doesn't match the request. Choose another."
 msgstr "هذا التجمّع غير نشط أو لا يطابق الطلب. اختر تجمّعًا آخر."
 
-#: campaigns/services.py:481 campaigns/services.py:571
+#: campaigns/services.py:485 campaigns/services.py:575
 msgid "Another campaign already has this ID. Check it in Ads Manager."
 msgstr "هذا المعرّف مسجّل لحملة أخرى. تحقّق منه في مدير الإعلانات."
 
-#: campaigns/services.py:487
+#: campaigns/services.py:491
 msgid "A pooled campaign needs exactly one creative and an audience."
 msgstr "تحتاج الحملة ضمن تجمّع إلى إعلان واحد بالضبط وإلى جمهور."
 
-#: campaigns/services.py:565
+#: campaigns/services.py:569
 msgid "This campaign isn't waiting for a relaunch."
 msgstr "هذه الحملة ليست بانتظار إعادة الإطلاق."
 
-#: campaigns/services.py:568
+#: campaigns/services.py:572
 msgid "Choose another account: this one was disabled."
 msgstr "اختر حسابًا آخر: هذا الحساب معطّل."
 
-#: campaigns/services.py:626
+#: campaigns/services.py:642 campaigns/services.py:695
+msgid "Choose pause, resume or end."
+msgstr "اختر الإيقاف المؤقت أو الاستئناف أو الإنهاء."
+
+#: campaigns/services.py:647
+msgid "This campaign shares a pool's ad set. Pause or end the pool instead."
+msgstr ""
+"تشارك هذه الحملة مجموعة إعلانات تجمّع. أوقف التجمّع مؤقتاً أو أنهِه بدلاً منها."
+
+#: campaigns/services.py:650 campaigns/services.py:700
+msgid "Its ad account was disabled. Relaunch it on a healthy account first."
+msgstr "تم تعطيل حسابها الإعلاني. أعد إطلاقها على حساب سليم أولاً."
+
+#: campaigns/services.py:660
+msgid ""
+"LeadsHub didn't build this campaign on the network, so it can't switch it. "
+"Change it in the network's ads manager."
+msgstr ""
+"لم تُنشئ LeadsHub هذه الحملة على المنصة، لذا لا يمكنها تغيير حالتها. غيّرها من "
+"مدير الإعلانات في المنصة."
+
+#: campaigns/services.py:704
+#, python-format
+msgid "A pool that is %(status)s can't do that."
+msgstr "لا يمكن لتجمّع حالته %(status)s القيام بذلك."
+
+#: campaigns/services.py:711
+msgid ""
+"LeadsHub didn't build this pool's ad set on the network, so it can't switch "
+"it. Change it in the network's ads manager."
+msgstr ""
+"لم تُنشئ LeadsHub مجموعة إعلانات هذا التجمّع على المنصة، لذا لا يمكنها تغيير "
+"حالتها. غيّرها من مدير الإعلانات في المنصة."
+
+#: campaigns/services.py:754
 #, python-format
 msgid "A pool can't move from %(old)s to %(new)s."
 msgstr "لا يمكن نقل التجمّع من %(old)s إلى %(new)s."
 
-#: campaigns/services.py:654 leads/templates/leads/detail.html:32
+#: campaigns/services.py:782 leads/templates/leads/detail.html:32
 #: leads/templates/leads/list.html:73
 msgid "Campaign request"
 msgstr "طلب الحملة"
 
-#: campaigns/services.py:655 reviews/templates/reviews/task.html:86
+#: campaigns/services.py:783 reviews/templates/reviews/task.html:86
 msgid "Office"
 msgstr "المكتب"
 
@@ -2387,7 +2613,7 @@ msgstr ""
 "في قائمة المراجعة. يراجعه فريق الإعلانات عادةً خلال 4 ساعات، ثم يُنشئ الحملة."
 
 #: campaigns/templates/campaigns/detail.html:31 campaigns/views.py:156
-#: leadshub/navigation.py:84 reviews/templates/reviews/_meta_build.html:63
+#: leadshub/navigation.py:84 reviews/templates/reviews/_meta_build.html:68
 #: reviews/templates/reviews/task.html:112
 msgid "Creatives"
 msgstr "المواد الإعلانية"
@@ -2643,7 +2869,7 @@ msgstr "إجراء"
 
 #: campaigns/templates/campaigns/list.html:110
 #: campaigns/templates/campaigns/list.html:137 campaigns/views.py:133
-#: reviews/templates/reviews/_meta_build.html:45
+#: reviews/templates/reviews/_meta_build.html:50
 #: reviews/templates/reviews/task.html:72
 #: reviews/templates/reviews/task.html:73
 msgid "a day"
@@ -2651,7 +2877,7 @@ msgstr "يوميًا"
 
 #: campaigns/templates/campaigns/list.html:110
 #: campaigns/templates/campaigns/list.html:137 campaigns/views.py:133
-#: reviews/templates/reviews/_meta_build.html:45
+#: reviews/templates/reviews/_meta_build.html:50
 #: reviews/templates/reviews/task.html:72
 #: reviews/templates/reviews/task.html:73
 msgid "in total"
@@ -3288,6 +3514,8 @@ msgid "title"
 msgstr "العنوان"
 
 #: creatives/models.py:95
+#, fuzzy, python-format
+#| msgid "As the ad states it, for example \"5% down payment, 10-year plan\"."
 msgid "As the ad states it, for example \"5% down payment, 10-year plan\"."
 msgstr "كما يذكره الإعلان، مثل \"مقدم 5% وتقسيط على 10 سنوات\"."
 
@@ -3882,7 +4110,7 @@ msgstr "حُفظت المرحلة."
 msgid "Note added."
 msgstr "أُضيفت الملاحظة."
 
-#: leads/views.py:267 reviews/views.py:328
+#: leads/views.py:267 reviews/views.py:342
 msgid "Assignment saved."
 msgstr "تم حفظ الإسناد."
 
@@ -4544,7 +4772,7 @@ msgstr ""
 "الإدارة (الحسابات الإعلانية)."
 
 #: reviews/templates/reviews/_meta_build.html:4
-#: reviews/templates/reviews/_meta_build.html:77
+#: reviews/templates/reviews/_meta_build.html:82
 msgid "Build on Meta"
 msgstr "ابنِ على ميتا"
 
@@ -4577,42 +4805,58 @@ msgid "These start from the broker's request. Change anything Meta accepts."
 msgstr "تبدأ هذه القيم من طلب الوسيط. غيّر ما تشاء مما تقبله Meta."
 
 #: reviews/templates/reviews/_meta_build.html:43
+msgid "Name on Meta"
+msgstr "الاسم على Meta"
+
+#: reviews/templates/reviews/_meta_build.html:45
+msgid "Ads Manager shows"
+msgstr "يعرض مدير الإعلانات"
+
+#: reviews/templates/reviews/_meta_build.html:45
+msgid "Discard the build to rename it."
+msgstr "تجاهل البناء لتغيير الاسم."
+
+#: reviews/templates/reviews/_meta_build.html:45
+msgid "Ads Manager shows the request code, this name and a short random key."
+msgstr "يعرض مدير الإعلانات رمز الطلب وهذا الاسم ومفتاحاً عشوائياً قصيراً."
+
+#: reviews/templates/reviews/_meta_build.html:48
 msgid "Ad spend (USD)"
 msgstr "الإنفاق الإعلاني (بالدولار)"
 
-#: reviews/templates/reviews/_meta_build.html:45
+#: reviews/templates/reviews/_meta_build.html:50
 msgid "The broker's cap:"
 msgstr "حد الوسيط:"
 
-#: reviews/templates/reviews/_meta_build.html:49
+#: reviews/templates/reviews/_meta_build.html:54
 msgid "Start"
 msgstr "البداية"
 
-#: reviews/templates/reviews/_meta_build.html:53
+#: reviews/templates/reviews/_meta_build.html:58
 msgid "Last day"
 msgstr "آخر يوم"
 
-#: reviews/templates/reviews/_meta_build.html:58
+#: reviews/templates/reviews/_meta_build.html:63
 msgid "Interests (one per line)"
 msgstr "الاهتمامات (واحد في كل سطر)"
 
-#: reviews/templates/reviews/_meta_build.html:60
+#: reviews/templates/reviews/_meta_build.html:65
 msgid "Interests only: Meta's housing rules forbid age and gender targeting."
 msgstr "الاهتمامات فقط: تمنع قواعد ميتا للإسكان الاستهداف حسب العمر والنوع."
 
-#: reviews/templates/reviews/_meta_build.html:74
+#: reviews/templates/reviews/_meta_build.html:79
 msgid "Building on Meta… This takes up to a minute."
 msgstr "جارٍ البناء على ميتا… يستغرق ذلك حتى دقيقة."
 
-#: reviews/templates/reviews/_meta_build.html:77
+#: reviews/templates/reviews/_meta_build.html:82
 msgid "Build again"
 msgstr "أعد البناء"
 
-#: reviews/templates/reviews/_meta_build.html:78
+#: reviews/templates/reviews/_meta_build.html:83
 msgid "Discard build"
 msgstr "تجاهل البناء"
 
-#: reviews/templates/reviews/_meta_build.html:82
+#: reviews/templates/reviews/_meta_build.html:87
 msgid "Or create it by hand in Ads Manager and record it below."
 msgstr "أو أنشئها يدويًا في مدير الإعلانات وسجّلها أدناه."
 
@@ -4916,8 +5160,8 @@ msgstr "أكثر من 4 ساعات"
 msgid "Take this task"
 msgstr "تولَّ هذه المهمة"
 
-#: reviews/templates/reviews/task.html:181 reviews/views.py:317
-#: reviews/views.py:424
+#: reviews/templates/reviews/task.html:181 reviews/views.py:331
+#: reviews/views.py:438
 msgid "This task is assigned to someone else. Ask the lead to reassign it."
 msgstr "هذه المهمة مسندة إلى شخص آخر. اطلب من قائد الفريق إعادة إسنادها."
 
@@ -5048,39 +5292,39 @@ msgstr "كل المفتوحة"
 msgid "Mine"
 msgstr "مهامي"
 
-#: reviews/views.py:333
+#: reviews/views.py:347
 msgid "The task is yours. Decide it before the time runs out."
 msgstr "المهمة لك الآن. اتخذ القرار قبل انتهاء الوقت."
 
-#: reviews/views.py:338
+#: reviews/views.py:352
 msgid "Approved. The brief is ready; create the campaign and record it here."
 msgstr "تمت الموافقة. الموجز جاهز؛ أنشئ الحملة ثم سجّلها هنا."
 
-#: reviews/views.py:345
+#: reviews/views.py:359
 msgid "Sent back to the broker with your reasons."
 msgstr "أُعيدت إلى الوسيط مع أسبابك."
 
-#: reviews/views.py:364
+#: reviews/views.py:378
 msgid "Campaign recorded. The broker's request is Live."
 msgstr "سُجّلت الحملة. طلب الوسيط الآن قيد التشغيل."
 
-#: reviews/views.py:402
+#: reviews/views.py:416
 msgid "Check the budget, dates and creatives."
 msgstr "راجع الميزانية والتواريخ والمواد الإعلانية."
 
-#: reviews/views.py:406
+#: reviews/views.py:420
 msgid "Choose the ad account, the Facebook page and the lead form."
 msgstr "اختر الحساب الإعلاني وصفحة فيسبوك ونموذج العملاء المحتملين."
 
-#: reviews/views.py:420
+#: reviews/views.py:434
 msgid "Built on Meta and switched on. The broker's request is Live."
 msgstr "أُنشئت على Meta وشُغّلت. طلب الوسيط الآن قيد التشغيل."
 
-#: reviews/views.py:432
+#: reviews/views.py:446
 msgid "The build was deleted from Meta. Start again when ready."
 msgstr "حُذف البناء من ميتا. ابدأ من جديد عندما تكون جاهزًا."
 
-#: reviews/views.py:444
+#: reviews/views.py:458
 msgid "Relaunch recorded. Leads that waited go to the campaign now."
 msgstr "سُجّلت إعادة الإطلاق. يذهب العملاء المحتملون المنتظرون إلى الحملة الآن."
 
@@ -5095,6 +5339,25 @@ msgstr "دورك لا يسمح بالوصول إلى هذه الصفحة."
 #: templates/403.html:11
 msgid "Go to my home page"
 msgstr "الذهاب إلى صفحتي الرئيسية"
+
+#, python-format
+#~ msgid "%(count)d pool changed."
+#~ msgid_plural "%(count)d pools changed."
+#~ msgstr[0] "لم يتغير أي تجمّع."
+#~ msgstr[1] "تغيّر تجمّع واحد."
+#~ msgstr[2] "تغيّر تجمّعان."
+#~ msgstr[3] "تغيّرت %(count)d تجمّعات."
+#~ msgstr[4] "تغيّر %(count)d تجمّعًا."
+#~ msgstr[5] "تغيّر %(count)d تجمّع."
+
+#~ msgid "Pause the selected pools"
+#~ msgstr "إيقاف التجمّعات المحددة مؤقتًا"
+
+#~ msgid "Reopen the selected pools"
+#~ msgstr "إعادة فتح التجمّعات المحددة"
+
+#~ msgid "End the selected pools (no new members)"
+#~ msgstr "إنهاء التجمّعات المحددة (بلا أعضاء جدد)"
 
 #, python-format
 #~ msgid "The budget can't go above the media cost cap, %(amount)s USD."
@@ -5213,7 +5476,6 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 #~ msgstr[4] "تم إيقاف %(count)d من الحسابات الإعلانية."
 #~ msgstr[5] "تم إيقاف %(count)d من الحسابات الإعلانية."
 
-#
 #~ msgid ""
 #~ "A user can have several roles, all internal, all broker, or all developer."
 #~ msgstr ""
@@ -5234,7 +5496,6 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 #~ msgstr ""
 #~ "يجب أن تكون أدوار المستخدم كلها داخلية، أو كلها للوسطاء، أو كلها للمطوّرين."
 
-#
 #~ msgid "Only developer accounts are linked to a developer."
 #~ msgstr "تُربط بالمطوّر حسابات المطوّرين وحدها."
 

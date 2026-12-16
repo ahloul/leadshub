@@ -14,7 +14,7 @@ whose ID is saved; ``discard_build`` deletes what was made on Meta.
 import datetime
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings as django_settings
@@ -27,7 +27,7 @@ from adops import services as adops_services
 
 from .meta_ads import sync
 from .meta_ads.client import LeadFormInfo, MetaError, PageInfo
-from .models import MetaLaunch
+from .models import MetaLaunch, new_name_key
 
 # Creative types the first version builds.
 _IMAGE = "image"
@@ -76,6 +76,8 @@ class LaunchSettings:
     ends_on: datetime.date | None
     interests: tuple[str, ...]
     creative_ids: tuple[int, ...]
+    # The buyer's name for the campaign on Meta, inside ``MetaLaunch.meta_name``.
+    title: str = ""
 
 
 def existing_launch(campaign):
@@ -89,12 +91,19 @@ def default_settings(campaign, launch=None) -> LaunchSettings:
         return LaunchSettings(
             budget_usd=launch.budget_usd, starts_on=launch.starts_on, ends_on=launch.ends_on,
             interests=tuple(launch.interests), creative_ids=tuple(launch.creative_ids),
+            title=launch.title or _default_title(campaign),
         )
     return LaunchSettings(
         budget_usd=campaign.platform_budget_usd, starts_on=campaign.starts_on, ends_on=campaign.ends_on,
         interests=tuple(campaign.audience.interests) if campaign.audience_id else (),
         creative_ids=tuple(campaign.creatives.order_by("pk").values_list("pk", flat=True)),
+        title=_default_title(campaign),
     )
+
+
+def _default_title(campaign) -> str:
+    """What the form offers as the name on Meta: what the campaign advertises."""
+    return str(campaign.target_label).strip()[:MetaLaunch.TITLE_MAX]
 
 
 def _normalized(settings: LaunchSettings) -> LaunchSettings:
@@ -112,6 +121,7 @@ def _normalized(settings: LaunchSettings) -> LaunchSettings:
         budget_usd=budget.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
         starts_on=settings.starts_on, ends_on=settings.ends_on,
         interests=tuple(interests), creative_ids=tuple(int(pk) for pk in settings.creative_ids),
+        title=str(settings.title).strip(),
     )
 
 
@@ -121,6 +131,10 @@ def settings_errors(campaign, settings: LaunchSettings, today) -> list[str]:
     The broker's request limits nothing here (owner, 2026-12-15).
     """
     errors = []
+    if not settings.title.strip():
+        errors.append(_("Name the campaign for Meta."))
+    elif len(settings.title) > MetaLaunch.TITLE_MAX:
+        errors.append(_("Keep the name to %(count)d characters.") % {"count": MetaLaunch.TITLE_MAX})
     budget = settings.budget_usd
     if not budget.is_finite() or budget < 1:
         errors.append(_("The budget must be at least 1 USD."))
@@ -286,15 +300,25 @@ def _claim(campaign, account, page, form, launched_by, now, settings, currency, 
                     _("This build already started on %(account)s. Build again there, or discard it first.")
                     % {"account": launch.ad_account.external_id}
                 )
+            if launch.title and settings.title != launch.title:
+                # Renamed, a resumed build would miss what Meta already made
+                # after a lost reply, and build it twice.
+                raise LaunchError(
+                    _("This build already started as “%(name)s”. Discard the build to rename it.")
+                    % {"name": launch.meta_name}
+                )
         else:
             launch = MetaLaunch(campaign=campaign, launched_by=launched_by)
+        launch.title = settings.title
+        if not launch.name_key:
+            launch.name_key = new_name_key()
         launch.ad_account = account
         launch.page_id, launch.page_name, launch.instagram_actor_id = page.id, page.name, page.instagram_actor_id
         launch.lead_form_id, launch.lead_form_name = form.id, form.name
         if launch.meta_adset_id:
             # The ad set already carries the saved budget, dates and interests:
             # changing them now would be silently ignored.
-            if settings != default_settings(campaign, launch):
+            if replace(settings, title="") != replace(default_settings(campaign, launch), title=""):
                 raise LaunchError(
                     _("The ad set is already on Meta with the saved settings. Discard the build to change them.")
                 )
@@ -406,7 +430,7 @@ def _build_ad(meta, launch, campaign, creative):
                  "creative_id": "", "ad_id": ""}
         launch.ads = [*launch.ads, entry]
     account_id = launch.ad_account.external_id
-    name = f"{campaign.code} · {creative.pk}"
+    name = f"{launch.meta_name} · {creative.pk}"
     filename = creative.file.name.rsplit("/", 1)[-1]
     if creative.asset_type == _REEL:
         if not entry["video_id"]:
@@ -494,13 +518,15 @@ def build(campaign, *, ad_account, page_id, lead_form_id, settings=None, launche
 
 def _run_build(meta, launch, campaign, creatives, now):
     account_id = launch.ad_account.external_id
-    name = campaign.code
+    # Unique to this build (MetaLaunch.meta_name): a lookup never finds another's.
+    name = launch.meta_name
     if not launch.meta_campaign_id:
         launch.meta_campaign_id = (meta.find_by_name(account_id, "campaigns", name)
                                    or meta.create_campaign(account_id, name))
         _save(launch, "meta_campaign_id")
     if not launch.meta_adset_id:
-        launch.meta_adset_id = meta.find_by_name(account_id, "adsets", name) or meta.create_adset(
+        # Only inside this build's campaign.
+        launch.meta_adset_id = meta.find_by_name(launch.meta_campaign_id, "adsets", name) or meta.create_adset(
             account_id, name=name, campaign_id=launch.meta_campaign_id, page_id=launch.page_id,
             budget_kind=launch.budget_kind, budget_cents=meta_minor_units(launch.budget_usd, launch.fx_rate),
             start=_start(launch, now), end=_end_of(launch.ends_on), targeting=_targeting(meta, launch),
@@ -521,7 +547,7 @@ def mark_failed(campaign, reason):
     returns the same ad set, without creating anything twice.
     """
     MetaLaunch.objects.filter(campaign=campaign).update(
-        status=MetaLaunch.Status.BUILD_FAILED, last_error=str(reason)[:2000], updated_at=timezone.now()
+        status=MetaLaunch.Status.BUILD_FAILED, last_error=str(reason), updated_at=timezone.now()
     )
 
 
@@ -600,6 +626,23 @@ _META_STATUS = {
     MetaLaunch.Status.PAUSED: "PAUSED",
     MetaLaunch.Status.ARCHIVED: "ARCHIVED",
 }
+
+
+def switchable(campaign):
+    """Whether ``set_status`` would reach Meta: built here, ACTIVE or PAUSED on Meta."""
+    return MetaLaunch.objects.filter(campaign=campaign, status__in=_LIVE_ON_META).exists()
+
+
+def campaign_with_adset(adset_id):
+    """The request whose build made this ad set and still runs it on Meta, or None."""
+    if not adset_id:
+        return None
+    launch = (
+        MetaLaunch.objects.select_related("campaign")
+        .filter(meta_adset_id=adset_id, status__in=_LIVE_ON_META)
+        .first()
+    )
+    return launch.campaign if launch else None
 
 
 def set_status(campaign, status):

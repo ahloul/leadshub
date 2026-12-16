@@ -152,7 +152,7 @@ class ReviewTaskView(
         # own error sits at the top, out of sight of the form (2026-12-15).
         self.meta_error = ""
         self._meta_options = None
-        self.budget_usd = self.starts_on = self.ends_on = self.interests = ""
+        self.budget_usd = self.starts_on = self.ends_on = self.interests = self.meta_title = ""
         self.creative_ids = []
         self._load()
         self._resume_meta_build()
@@ -191,6 +191,7 @@ class ReviewTaskView(
         self.ends_on = settings.ends_on.isoformat() if settings.ends_on else ""
         self.interests = "\n".join(settings.interests)
         self.creative_ids = [int(pk) for pk in settings.creative_ids]
+        self.meta_title = settings.title
 
     def _take_form(self, fields):
         """Keep what the media buyer typed, so a refused build shows it again."""
@@ -198,6 +199,8 @@ class ReviewTaskView(
         self.starts_on = str(fields.get("starts_on", "")).strip()[:10]
         self.ends_on = str(fields.get("ends_on", "")).strip()[:10]
         self.interests = str(fields.get("interests", ""))[:5000]
+        if "meta_title" in fields:  # A locked (disabled) field isn't sent: keep the saved name.
+            self.meta_title = str(fields["meta_title"])[:200]
         # One checkbox per creative, named creative_<pk>: dj-submit keeps only
         # the last value of a repeated name.
         self.creative_ids = [int(key[9:]) for key, value in fields.items()
@@ -216,7 +219,13 @@ class ReviewTaskView(
         return meta_build.LaunchSettings(
             budget_usd=budget, starts_on=starts_on, ends_on=ends_on,
             interests=tuple(self.interests.splitlines()), creative_ids=tuple(self.creative_ids),
+            title=self._saved_meta_title() or self.meta_title,
         )
+
+    def _saved_meta_title(self):
+        """A started build's name, fixed (ad_channels.build._claim): it wins over what this tab last saw."""
+        launch = meta_build.existing_launch(self._task.campaign)
+        return launch.title if launch is not None else ""
 
     def _chosen_meta_account(self):
         return next((a for a in self._meta_options.accounts if a.pk == self.meta_account_id), None) \
@@ -289,6 +298,11 @@ class ReviewTaskView(
             "can_build": True,
             "meta_launch": launch,
             "meta_failed": launch is not None and launch.status == launch.Status.BUILD_FAILED,
+            # Fixed once a build started (ad_channels.build._claim); Discard frees it.
+            "meta_title_locked": launch is not None and bool(launch.title),
+            "meta_title": launch.title if launch is not None and launch.title else self.meta_title,
+            "meta_title_max": meta_build.MetaLaunch.TITLE_MAX,
+            "meta_name": launch.meta_name if launch is not None else "",
             "meta_accounts": [(a.pk, f"{a.code} · {a.name or a.external_id} ({a.external_id})")
                               for a in options.accounts] if options else [],
             "meta_pages": [(p.id, p.name) for p in options.pages] if options else [],

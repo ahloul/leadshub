@@ -55,7 +55,7 @@ def seed_campaigns(office, owner, projects):
 
 
 def _seed_history(office, owner, projects, today):
-    """Campaigns further along: live on Google, needing changes, paused and ended."""
+    """Campaigns further along: live on Google, needing changes, paused (low balance and by staff) and ended."""
     phnc, o_west = projects["palm_hills_new_cairo"], projects["o_west"]
     started = today - datetime.timedelta(days=20)
 
@@ -88,6 +88,10 @@ def _seed_history(office, owner, projects, today):
     make(
         phnc, goal=Goal.MORE_LEADS, budget_usd=Decimal("35"),
         moves=[Campaign.submit, Campaign.go_live, Campaign.pause_for_low_balance],
+    )
+    make(  # Staff paused it on the network (owner, 2026-12-16).
+        o_west, goal=Goal.MORE_LEADS, budget_usd=Decimal("40"),
+        moves=[Campaign.submit, Campaign.go_live, Campaign.pause],
     )
     make(
         o_west, channel=Channel.GOOGLE, destination=Destination.LANDING_PAGE,
