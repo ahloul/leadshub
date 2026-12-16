@@ -14,8 +14,8 @@ MIN_BUSINESS_MANAGERS = 3
 
 
 def usable_accounts(channel):
-    """Healthy accounts a new or relaunched campaign on ``channel`` may run on."""
-    return AdAccount.objects.filter(channel=channel, health=Health.HEALTHY).select_related(
+    """Healthy accounts a new or relaunched campaign on ``channel`` may run on (never deleted ones)."""
+    return AdAccount.objects.alive().filter(channel=channel, health=Health.HEALTHY).select_related(
         "business_manager"
     )
 
@@ -89,11 +89,12 @@ class Spread:
 
 def spread():
     """How well the Meta accounts are spread (FR-6.11), for the queue's and the admin's warning."""
-    healthy = AdAccount.objects.filter(channel="meta", health=Health.HEALTHY)
+    alive = AdAccount.objects.alive().filter(channel="meta")
+    healthy = alive.filter(health=Health.HEALTHY)
     return Spread(
         healthy_accounts=healthy.count(),
-        business_managers=BusinessManager.objects.filter(ad_accounts__in=healthy).distinct().count(),
-        disabled_accounts=AdAccount.objects.filter(channel="meta", health=Health.DISABLED).count(),
+        business_managers=BusinessManager.objects.alive().filter(ad_accounts__in=healthy).distinct().count(),
+        disabled_accounts=alive.filter(health=Health.DISABLED).count(),
     )
 
 
@@ -103,7 +104,7 @@ def account(account_id):
 
 def healthy_accounts_to_check():
     """Healthy accounts for the network's own health check (the integration; ROADMAP Q24)."""
-    return AdAccount.objects.filter(health=Health.HEALTHY).order_by("pk")
+    return AdAccount.objects.alive().filter(health=Health.HEALTHY).order_by("pk")
 
 
 def with_running(accounts):
@@ -134,6 +135,6 @@ def with_running(accounts):
 
 def connected_business_managers():
     """Business Managers with a valid Facebook Login token, oldest first (US-META-01)."""
-    return BusinessManager.objects.filter(token_status=BusinessManager.TokenStatus.VALID).exclude(
+    return BusinessManager.objects.alive().filter(token_status=BusinessManager.TokenStatus.VALID).exclude(
         token_ciphertext=""
     ).order_by("created_at", "pk")

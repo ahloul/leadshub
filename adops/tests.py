@@ -179,6 +179,42 @@ class SpreadingTests(AdAccountSetup):
         self.assertNotIn("act_5555555555", html)
 
 
+def soft_delete(obj):
+    """Mark ``obj`` deleted as the delete service does, without its checks."""
+    obj.deleted_at = timezone.now()
+    obj.save(update_fields=["deleted_at"])
+
+
+class DeletedAreHiddenTests(AdAccountSetup):
+    """Task 1 (soft delete): a deleted account or manager is offered nowhere (FR-6.11)."""
+
+    def test_a_deleted_account_is_offered_nowhere(self):
+        gone = make_ad_account()
+        soft_delete(gone)
+        self.assertNotIn(gone, selectors.usable_accounts("meta"))
+        self.assertIsNone(selectors.usable_account("meta", gone.pk))
+        self.assertNotIn(gone.pk, [choice["pk"] for choice in selectors.account_choices("meta")])
+        self.assertNotIn(gone, selectors.healthy_accounts_to_check())
+
+    def test_a_deleted_account_does_not_count_toward_the_minimum(self):
+        before = selectors.spread()
+        soft_delete(self.account)
+        after = selectors.spread()
+        self.assertEqual(after.healthy_accounts, before.healthy_accounts - 1)
+        self.assertEqual(after.business_managers, before.business_managers - 1)
+
+    def test_a_deleted_manager_is_offered_nowhere(self):
+        bm = BusinessManager(name="Gone BM", external_id="999")
+        bm.set_token("t" * 20)
+        bm.token_status = BusinessManager.TokenStatus.VALID
+        bm.save()
+        soft_delete(bm)
+        self.assertNotIn(bm, selectors.connected_business_managers())
+        self.client.force_login(self.lead)
+        self.assertNotContains(self.client.get("/en/admin/adops/adaccount/add/"), "Gone BM")
+        self.assertNotContains(self.client.get("/en/admin/adops/adaccount/"), "Gone BM")  # the list filter
+
+
 class DisableTests(AdAccountSetup):
     """FR-6.12: a disabled account halts its campaigns and opens their relaunch tasks."""
 

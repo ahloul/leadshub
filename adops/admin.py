@@ -287,6 +287,13 @@ class HealthChangeInline(TabularInline):
         return False
 
 
+class AliveManagerFilter(admin.RelatedFieldListFilter):
+    """Filter by Business Manager, offering only those not deleted."""
+
+    def field_choices(self, field, request, model_admin):
+        return [(bm.pk, str(bm)) for bm in BusinessManager.objects.alive()]
+
+
 class AdAccountForm(forms.ModelForm):
     """A new Meta ad account under a connected Business Manager is checked on Meta (US-META-01).
 
@@ -323,7 +330,7 @@ class AdAccountAdmin(ModelAdmin):
     form = AdAccountForm
     list_display = ["code", "external_id", "channel", "business_manager", "health", "running", "health_changed_at"]
     list_display_links = ["code", "external_id"]
-    list_filter = ["health", "channel", "business_manager"]
+    list_filter = ["health", "channel", ("business_manager", AliveManagerFilter)]
     search_fields = ["external_id", "name", "business_manager__name"]
     list_select_related = ["business_manager"]
     inlines = [HealthChangeInline]
@@ -336,6 +343,11 @@ class AdAccountAdmin(ModelAdmin):
         # Health changes only through the actions; the IDs are fixed once campaigns use the account.
         fixed = ["code", "currency", "health", "health_changed_at", "created_at"]
         return fixed + (["channel", "external_id"] if obj is not None else [])
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "business_manager":
+            kwargs["queryset"] = BusinessManager.objects.alive()  # A deleted one is offered nowhere.
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(description=gettext_lazy("code"), ordering="pk")
     def code(self, obj):
