@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 05:19+0200\n"
+"POT-Creation-Date: 2026-12-16 10:28+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -316,7 +316,7 @@ msgid ""
 "Only for a developer's own office: it also sees this developer's projects."
 msgstr "لمكتب المطوّر نفسه فقط: يرى أيضًا مشروعات هذا المطوّر."
 
-#: accounts/models.py:86 adops/models.py:68 adops/models.py:128
+#: accounts/models.py:86 adops/models.py:97 adops/models.py:164
 #: campaigns/models.py:209 campaigns/models.py:384 campaigns/models.py:664
 #: campaigns/models.py:781 creatives/models.py:172
 msgid "created at"
@@ -1151,7 +1151,7 @@ msgstr "لا يمكن أن يكون تاريخ الانتهاء قبل البد�
 msgid "A total budget needs an end date."
 msgstr "تحتاج الميزانية الإجمالية إلى تاريخ انتهاء."
 
-#: ad_channels/meta_ads/sync.py:63 adops/services.py:175
+#: ad_channels/meta_ads/sync.py:63 adops/services.py:280
 #, python-format
 msgid "You picked a different business than %(bm)s. Nothing was changed."
 msgstr "اخترت نشاطًا تجاريًا غير %(bm)s. لم يتغيّر شيء."
@@ -1193,7 +1193,7 @@ msgstr "متوقفة"
 msgid "campaign"
 msgstr "حملة"
 
-#: ad_channels/models.py:44 adops/models.py:131 adops/models.py:170
+#: ad_channels/models.py:44 adops/models.py:170 adops/models.py:213
 #: campaigns/models.py:602 campaigns/models.py:740
 msgid "ad account"
 msgstr "الحساب الإعلاني"
@@ -1302,20 +1302,75 @@ msgstr "إطلاق على ميتا"
 msgid "Meta launches"
 msgstr "عمليات الإطلاق على ميتا"
 
-#: adops/admin.py:52
+#: adops/admin.py:57
 msgid "Reason"
 msgstr "السبب"
 
-#: adops/admin.py:56
+#: adops/admin.py:61
 msgid "For example what Meta's notice said. Kept in the account's history."
 msgstr "مثلًا ما ورد في إشعار ميتا. يُحفظ في سجل الحساب."
 
-#: adops/admin.py:123
+#: adops/admin.py:68
+msgid "deleted"
+msgstr "محذوف"
+
+#: adops/admin.py:72
+msgid "Deleted"
+msgstr "المحذوفة"
+
+#: adops/admin.py:72
+msgid "All"
+msgstr "الكل"
+
+#: adops/admin.py:85
+msgid "Not deleted"
+msgstr "غير المحذوفة"
+
+#: adops/admin.py:168
+msgid "You may not delete these."
+msgstr "لا يحق لك حذف هذه العناصر."
+
+#: adops/admin.py:182
+msgid "Yes, delete them"
+msgstr "نعم، احذفها"
+
+#: adops/admin.py:230
+msgid "Delete these Business Managers?"
+msgstr "حذف مديري الأعمال هؤلاء؟"
+
+#: adops/admin.py:232
+msgid "Their ad accounts are deleted with them and their tokens are forgotten. Nothing changes on Meta. Connecting the business again brings them back."
+msgstr "تُحذف حساباتهم الإعلانية معهم ويُنسى رمز الوصول الخاص بهم. لا يتغير شيء على Meta. ربط النشاط التجاري مرة أخرى يعيدهم."
+
+#: adops/admin.py:235
+msgid "All the selected Business Managers are already deleted."
+msgstr "كل مديري الأعمال المحددين محذوفون بالفعل."
+
+#: adops/admin.py:237
+#, python-format
+msgid "%(count)d Business Manager deleted."
+msgid_plural "%(count)d Business Managers deleted."
+msgstr[0] "لم يُحذف أي مدير أعمال."
+msgstr[1] "حُذف مدير أعمال واحد."
+msgstr[2] "حُذف مديرا أعمال."
+msgstr[3] "حُذف %(count)d مديري أعمال."
+msgstr[4] "حُذف %(count)d مدير أعمال."
+msgstr[5] "حُذف %(count)d مدير أعمال."
+
+#: adops/admin.py:247
+msgid "Delete selected Business Managers"
+msgstr "حذف مديري الأعمال المحددين"
+
+#: adops/admin.py:251 adops/admin.py:550
+msgid "Delete"
+msgstr "حذف"
+
+#: adops/admin.py:303
 msgid "Facebook Login isn't set up: set META_APP_ID and META_LOGIN_CONFIG_ID."
 msgstr ""
 "تسجيل الدخول عبر فيسبوك غير مُعدّ: اضبط META_APP_ID و META_LOGIN_CONFIG_ID."
 
-#: adops/admin.py:136
+#: adops/admin.py:316
 #, python-brace-format
 msgid ""
 "Facebook sends you back to {address}, so connect from there: open {link}, "
@@ -1324,7 +1379,7 @@ msgstr ""
 "يعيدك فيسبوك إلى {address}، لذا اربط من هناك: افتح {link}، وسجّل الدخول، ثم "
 "اضغط «الربط عبر فيسبوك» مرة أخرى."
 
-#: adops/admin.py:170
+#: adops/admin.py:350
 msgid ""
 "This Facebook login wasn't started from this browser session, or it was "
 "already used. Nothing was changed: start again with Connect with Facebook."
@@ -1332,11 +1387,11 @@ msgstr ""
 "لم يبدأ تسجيل الدخول هذا بفيسبوك من جلسة المتصفح هذه، أو استُخدم من قبل. لم "
 "يتغيّر شيء: ابدأ من جديد بالضغط على «الربط عبر فيسبوك»."
 
-#: adops/admin.py:187
+#: adops/admin.py:367
 msgid "Facebook login was cancelled. Nothing was changed."
 msgstr "أُلغي تسجيل الدخول عبر فيسبوك. لم يتغيّر شيء."
 
-#: adops/admin.py:208
+#: adops/admin.py:388
 #, python-format
 msgid ""
 "Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s. "
@@ -1345,54 +1400,86 @@ msgstr ""
 "تم ربط %(bm)s، لكن تعذّر تحميل حساباته الإعلانية: %(reason)s. أعد الربط "
 "للمحاولة مرة أخرى."
 
-#: adops/admin.py:215
+#: adops/admin.py:396
+#, python-format
+msgid "Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated, %(restored)d brought back."
+msgstr "تم ربط %(bm)s: أُضيف %(created)d من الحسابات الإعلانية، وحُدّث %(updated)d، وأُعيد %(restored)d."
+
+#: adops/admin.py:398
 #, python-format
 msgid "Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated."
 msgstr ""
 "تم ربط %(bm)s: أُضيف %(created)d من الحسابات الإعلانية، وحُدّث %(updated)d."
 
-#: adops/admin.py:230
+#: adops/admin.py:412
 msgid "Connect with Facebook"
 msgstr "الربط عبر فيسبوك"
 
-#: adops/admin.py:234
+#: adops/admin.py:416
 msgid "Reconnect with Facebook"
 msgstr "إعادة الربط عبر فيسبوك"
 
-#: adops/admin.py:241
+#: adops/admin.py:423
 msgid "Recheck token with Meta"
 msgstr "إعادة التحقق من الرمز مع Meta"
 
-#: adops/admin.py:248
+#: adops/admin.py:430
 #, python-format
 msgid "%(bm)s: token is %(status)s."
 msgstr "%(bm)s: حالة الرمز %(status)s."
 
-#: adops/admin.py:259 adops/models.py:132
+#: adops/admin.py:443 adops/models.py:171
 msgid "ad accounts"
 msgstr "الحسابات الإعلانية"
 
-#: adops/admin.py:263
+#: adops/admin.py:447
 msgid "healthy"
 msgstr "سليم"
 
-#: adops/admin.py:267
+#: adops/admin.py:451
 msgid "token"
 msgstr "الرمز"
 
-#: adops/admin.py:281
+#: adops/admin.py:462
 msgid "health history"
 msgstr "سجل الحالة"
 
-#: adops/admin.py:340
+#: adops/admin.py:529
+msgid "Delete these ad accounts?"
+msgstr "حذف هذه الحسابات الإعلانية؟"
+
+#: adops/admin.py:531
+msgid "They stay in LeadsHub's history but are offered nowhere. Nothing changes on Meta. Reconnecting their Business Manager brings them back."
+msgstr "تبقى في سجل LeadsHub لكنها لا تُعرض في أي مكان. لا يتغير شيء على Meta. إعادة ربط مدير الأعمال الخاص بها تعيدها."
+
+#: adops/admin.py:534
+msgid "All the selected ad accounts are already deleted."
+msgstr "كل الحسابات الإعلانية المحددة محذوفة بالفعل."
+
+#: adops/admin.py:536
+#, python-format
+msgid "%(count)d ad account deleted."
+msgid_plural "%(count)d ad accounts deleted."
+msgstr[0] "لم يُحذف أي حساب إعلاني."
+msgstr[1] "حُذف حساب إعلاني واحد."
+msgstr[2] "حُذف حسابان إعلانيان."
+msgstr[3] "حُذفت %(count)d حسابات إعلانية."
+msgstr[4] "حُذف %(count)d حسابًا إعلانيًا."
+msgstr[5] "حُذف %(count)d حساب إعلاني."
+
+#: adops/admin.py:546
+msgid "Delete selected ad accounts"
+msgstr "حذف الحسابات الإعلانية المحددة"
+
+#: adops/admin.py:573
 msgid "code"
 msgstr "الرمز"
 
-#: adops/admin.py:347
+#: adops/admin.py:580
 msgid "running ad sets"
 msgstr "المجموعات الإعلانية العاملة"
 
-#: adops/admin.py:358
+#: adops/admin.py:591
 #, python-format
 msgid ""
 "Only %(accounts)d healthy Meta ad accounts across %(managers)d Business "
@@ -1402,15 +1489,15 @@ msgstr ""
 "مديري الأعمال. احتفظ بـ %(min_accounts)d حسابًا على الأقل موزعة على "
 "%(min_managers)d (FR-6.11)."
 
-#: adops/admin.py:405
+#: adops/admin.py:612
 msgid "You may not change this account."
 msgstr "لا يحق لك تغيير هذا الحساب."
 
-#: adops/admin.py:412
+#: adops/admin.py:619
 msgid "Mark disabled (Meta disabled them)"
 msgstr "وضع علامة «معطّل» (عطّلتها ميتا)"
 
-#: adops/admin.py:421
+#: adops/admin.py:628
 #, python-format
 msgid ""
 "%(count)d account marked disabled. Its campaigns are halted and their "
@@ -1435,7 +1522,7 @@ msgstr[5] ""
 "عُلِّم %(count)d حساب كمعطّل. أُوقفت حملاتها وأصبحت مهام إعادة إطلاقها في قائمة "
 "المراجعة."
 
-#: adops/admin.py:435
+#: adops/admin.py:642
 #, python-format
 msgid "%(count)d running ad set to relaunch"
 msgid_plural "%(count)d running ad sets to relaunch"
@@ -1446,11 +1533,11 @@ msgstr[3] "%(count)d مجموعات إعلانية عاملة لإعادة إط�
 msgstr[4] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 msgstr[5] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 
-#: adops/admin.py:445
+#: adops/admin.py:651
 msgid "Mark these ad accounts disabled?"
 msgstr "تعليم هذه الحسابات الإعلانية كمعطّلة؟"
 
-#: adops/admin.py:447
+#: adops/admin.py:653
 msgid ""
 "Their campaigns are halted at once: new leads wait in staging. A relaunch "
 "task, due in four hours, opens in the review queue for each ad set. Brokers "
@@ -1460,19 +1547,19 @@ msgstr ""
 "قائمة المراجعة مهمة إعادة إطلاق لكل مجموعة إعلانية، مستحقة خلال أربع ساعات. "
 "لا يلاحظ الوسطاء أي تغيير."
 
-#: adops/admin.py:450
+#: adops/admin.py:656
 msgid "All the selected accounts are already disabled."
 msgstr "كل الحسابات المحددة معطّلة بالفعل."
 
-#: adops/admin.py:451
+#: adops/admin.py:657
 msgid "Yes, mark them disabled"
 msgstr "نعم، علّمها كمعطّلة"
 
-#: adops/admin.py:456
+#: adops/admin.py:662
 msgid "Mark healthy again (Meta reinstated them)"
 msgstr "وضع علامة «سليم» من جديد (أعادتها ميتا)"
 
-#: adops/admin.py:465
+#: adops/admin.py:671
 #, python-format
 msgid "%(count)d account marked healthy."
 msgid_plural "%(count)d accounts marked healthy."
@@ -1483,11 +1570,11 @@ msgstr[3] "عُلِّمت %(count)d حسابات كسليمة."
 msgstr[4] "عُلِّم %(count)d حسابًا كسليم."
 msgstr[5] "عُلِّم %(count)d حساب كسليم."
 
-#: adops/admin.py:474
+#: adops/admin.py:679
 msgid "Mark these ad accounts healthy again?"
 msgstr "تعليم هذه الحسابات الإعلانية كسليمة من جديد؟"
 
-#: adops/admin.py:476
+#: adops/admin.py:681
 msgid ""
 "They can take new campaigns again. Campaigns already being relaunched stay "
 "on their tasks."
@@ -1495,11 +1582,11 @@ msgstr ""
 "يمكنها استقبال حملات جديدة مرة أخرى. الحملات التي يُعاد إطلاقها تبقى على "
 "مهامها."
 
-#: adops/admin.py:478
+#: adops/admin.py:683
 msgid "None of the selected accounts is disabled."
 msgstr "لا يوجد بين الحسابات المحددة حساب معطّل."
 
-#: adops/admin.py:479
+#: adops/admin.py:684
 msgid "Yes, mark them healthy"
 msgstr "نعم، علّمها كسليمة"
 
@@ -1507,169 +1594,244 @@ msgstr "نعم، علّمها كسليمة"
 msgid "Ad accounts"
 msgstr "الحسابات الإعلانية"
 
-#: adops/models.py:26
+#: adops/models.py:30
 msgid "Enter the Meta ad account as act_ followed by digits."
 msgstr "أدخل حساب ميتا الإعلاني بصيغة act_ متبوعة بأرقام."
 
-#: adops/models.py:28
+#: adops/models.py:32
 msgid "Enter the Google Ads customer ID as 123-456-7890."
 msgstr "أدخل رقم عميل إعلانات جوجل بصيغة 123-456-7890."
 
-#: adops/models.py:38
+#: adops/models.py:42
 msgid "Healthy"
 msgstr "سليم"
 
-#: adops/models.py:39
+#: adops/models.py:43
 msgid "Disabled"
 msgstr "معطّل"
 
-#: adops/models.py:52
+#: adops/models.py:58
+msgid "deleted at"
+msgstr "وقت الحذف"
+
+#: adops/models.py:66
+msgid "deleted by"
+msgstr "حذفه"
+
+#: adops/models.py:81
 msgid "Not connected"
 msgstr "غير مرتبط"
 
-#: adops/models.py:53
+#: adops/models.py:82
 msgid "Valid"
 msgstr "صالح"
 
-#: adops/models.py:54
+#: adops/models.py:83
 msgid "Invalid"
 msgstr "غير صالح"
 
-#: adops/models.py:56 adops/models.py:113 leads/models.py:185
+#: adops/models.py:85 adops/models.py:149 leads/models.py:185
 msgid "name"
 msgstr "الاسم"
 
-#: adops/models.py:58
+#: adops/models.py:87
 msgid "Business Manager ID"
 msgstr "معرّف مدير الأعمال"
 
-#: adops/models.py:58
+#: adops/models.py:87
 msgid "The ID Meta shows for it."
 msgstr "المعرّف الذي تعرضه ميتا له."
 
-#: adops/models.py:63
+#: adops/models.py:92
 msgid "token status"
 msgstr "حالة الرمز"
 
-#: adops/models.py:65
+#: adops/models.py:94
 msgid "token last checked"
 msgstr "آخر تحقق من الرمز"
 
-#: adops/models.py:67
+#: adops/models.py:96
 msgid "token problem"
 msgstr "مشكلة الرمز"
 
-#: adops/models.py:71 adops/models.py:120
+#: adops/models.py:103 adops/models.py:156
 msgid "Business Manager"
 msgstr "مدير الأعمال"
 
-#: adops/models.py:72 leadshub/navigation.py:98
+#: adops/models.py:104 leadshub/navigation.py:98
 msgid "Business Managers"
 msgstr "مديرو الأعمال"
 
-#: adops/models.py:107 campaigns/models.py:312 campaigns/models.py:594
+#: adops/models.py:143 campaigns/models.py:312 campaigns/models.py:594
 #: campaigns/models.py:735 campaigns/models.py:828
 msgid "channel"
 msgstr "القناة"
 
-#: adops/models.py:109
+#: adops/models.py:145
 msgid "account ID"
 msgstr "معرّف الحساب"
 
-#: adops/models.py:111
+#: adops/models.py:147
 msgid "Meta: act_1234567890. Google Ads: the customer ID, 123-456-7890."
 msgstr "ميتا: act_1234567890. إعلانات جوجل: رقم العميل، 123-456-7890."
 
-#: adops/models.py:121
+#: adops/models.py:157
 msgid "Required for Meta accounts."
 msgstr "مطلوب لحسابات ميتا."
 
-#: adops/models.py:125
+#: adops/models.py:161
 msgid "currency"
 msgstr "العملة"
 
-#: adops/models.py:126
+#: adops/models.py:162
 msgid "health"
 msgstr "الحالة"
 
-#: adops/models.py:127
+#: adops/models.py:163
 msgid "health changed at"
 msgstr "وقت تغيّر الحالة"
 
-#: adops/models.py:161
+#: adops/models.py:204
 msgid "A Meta ad account belongs to a Business Manager."
 msgstr "حساب ميتا الإعلاني يتبع مدير أعمال."
 
-#: adops/models.py:172 leads/models.py:261
+#: adops/models.py:215 leads/models.py:261
 msgid "from"
 msgstr "من"
 
-#: adops/models.py:173 leads/models.py:262
+#: adops/models.py:216 leads/models.py:262
 msgid "to"
 msgstr "إلى"
 
-#: adops/models.py:174
+#: adops/models.py:217
 msgid "reason"
 msgstr "السبب"
 
-#: adops/models.py:182
+#: adops/models.py:225
 msgid "changed by"
 msgstr "غيّرها"
 
-#: adops/models.py:184
+#: adops/models.py:227
 msgid "changed at"
 msgstr "وقت التغيير"
 
-#: adops/models.py:185
+#: adops/models.py:228
 msgid "campaigns halted"
 msgstr "الحملات الموقوفة"
 
-#: adops/models.py:188
+#: adops/models.py:231
 msgid "health change"
 msgstr "تغيّر الحالة"
 
-#: adops/models.py:189
+#: adops/models.py:232
 msgid "health changes"
 msgstr "تغيّرات الحالة"
 
-#: adops/models.py:197 leads/models.py:41
+#: adops/models.py:240 leads/models.py:41
 msgid "This record can't be changed."
 msgstr "لا يمكن تغيير هذا السجل."
 
-#: adops/models.py:201 leads/models.py:45
+#: adops/models.py:244 leads/models.py:45
 msgid "This record can't be deleted."
 msgstr "لا يمكن حذف هذا السجل."
 
-#: adops/services.py:54
+#: adops/selectors.py:162
+#, python-format
+msgid "%(count)d running campaign"
+msgid_plural "%(count)d running campaigns"
+msgstr[0] "%(count)d حملات عاملة"
+msgstr[1] "حملة عاملة واحدة"
+msgstr[2] "حملتان عاملتان"
+msgstr[3] "%(count)d حملات عاملة"
+msgstr[4] "%(count)d حملة عاملة"
+msgstr[5] "%(count)d حملة عاملة"
+
+#: adops/selectors.py:165
+#, python-format
+msgid "%(count)d pool"
+msgid_plural "%(count)d pools"
+msgstr[0] "%(count)d تجمّعات"
+msgstr[1] "تجمّع واحد"
+msgstr[2] "تجمّعان"
+msgstr[3] "%(count)d تجمّعات"
+msgstr[4] "%(count)d تجمّعًا"
+msgstr[5] "%(count)d تجمّع"
+
+#: adops/selectors.py:167
+#, python-format
+msgid "%(count)d Meta build"
+msgid_plural "%(count)d Meta builds"
+msgstr[0] "%(count)d عمليات بناء على Meta"
+msgstr[1] "عملية بناء واحدة على Meta"
+msgstr[2] "عمليتا بناء على Meta"
+msgstr[3] "%(count)d عمليات بناء على Meta"
+msgstr[4] "%(count)d عملية بناء على Meta"
+msgstr[5] "%(count)d عملية بناء على Meta"
+
+#: adops/selectors.py:170
+#, python-format
+msgid "%(count)d open relaunch task"
+msgid_plural "%(count)d open relaunch tasks"
+msgstr[0] "%(count)d مهام إعادة إطلاق مفتوحة"
+msgstr[1] "مهمة إعادة إطلاق مفتوحة واحدة"
+msgstr[2] "مهمتا إعادة إطلاق مفتوحتان"
+msgstr[3] "%(count)d مهام إعادة إطلاق مفتوحة"
+msgstr[4] "%(count)d مهمة إعادة إطلاق مفتوحة"
+msgstr[5] "%(count)d مهمة إعادة إطلاق مفتوحة"
+
+#: adops/selectors.py:174
+#, python-format
+msgid "%(list)s and %(last)s"
+msgstr "%(list)s و%(last)s"
+
+#: adops/services.py:60
 #, python-format
 msgid "Keep the reason under %(count)d characters."
 msgstr "اجعل السبب أقل من %(count)d حرف."
 
-#: adops/services.py:73 adops/services.py:105
+#: adops/services.py:79 adops/services.py:111
 msgid "This ad account no longer exists."
 msgstr "هذا الحساب الإعلاني لم يعد موجودًا."
 
-#: adops/services.py:75
+#: adops/services.py:81
 #, python-format
 msgid "%(code)s is already disabled."
 msgstr "%(code)s معطّل بالفعل."
 
-#: adops/services.py:107
+#: adops/services.py:113
 #, python-format
 msgid "%(code)s is already healthy."
 msgstr "%(code)s سليم بالفعل."
 
-#: adops/services.py:140
+#: adops/services.py:134
+#, python-format
+msgid "%(code)s can't be deleted while something runs on it: %(what)s. Stop or move them first, then delete it."
+msgstr "لا يمكن حذف %(code)s ما دام شيء يعمل عليه: %(what)s. أوقفها أو انقلها أولًا، ثم احذفه."
+
+#: adops/services.py:148
+#, python-format
+msgid "%(bm)s can't be deleted while something runs on its ad accounts: %(what)s. Stop or move them first, then delete it."
+msgstr "لا يمكن حذف %(bm)s ما دام شيء يعمل على حساباته الإعلانية: %(what)s. أوقفها أو انقلها أولًا، ثم احذفه."
+
+#: adops/services.py:227
 msgid "Reported disabled by the network."
 msgstr "أبلغت المنصة أنه معطّل."
 
-#: adops/services.py:181
+#: adops/services.py:286
 #, python-format
 msgid ""
 "%(bm)s is already connected, and you may not change it. Nothing was changed."
 msgstr "%(bm)s مربوط بالفعل، ولا يحق لك تغييره. لم يتغيّر شيء."
 
-#: adops/templates/admin/adops/adaccount/health_confirmation.html:48
+#: adops/templates/admin/adops/confirmation.html:27
+msgid "Nothing was deleted."
+msgstr "لم يُحذف أي شيء."
+
+#: adops/templates/admin/adops/confirmation.html:54
+msgid "Take me back"
+msgstr "أعدني"
+
+#: adops/templates/admin/adops/confirmation.html:76
 msgid "No, take me back"
 msgstr "لا، أعدني"
 
@@ -3288,6 +3450,8 @@ msgid "title"
 msgstr "العنوان"
 
 #: creatives/models.py:95
+#, fuzzy, python-format
+#| msgid "As the ad states it, for example \"5% down payment, 10-year plan\"."
 msgid "As the ad states it, for example \"5% down payment, 10-year plan\"."
 msgstr "كما يذكره الإعلان، مثل \"مقدم 5% وتقسيط على 10 سنوات\"."
 
@@ -5162,16 +5326,6 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 #~ "تم إلغاء تفعيل %(count)d من مديري الأعمال؛ لم تعد حساباتهم الإعلانية "
 #~ "متاحة للإطلاق."
 
-#, python-format
-#~ msgid "%(count)d Business Manager reactivated."
-#~ msgid_plural "%(count)d Business Managers reactivated."
-#~ msgstr[0] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
-#~ msgstr[1] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
-#~ msgstr[2] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
-#~ msgstr[3] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
-#~ msgstr[4] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
-#~ msgstr[5] "تمت إعادة تفعيل %(count)d من مديري الأعمال."
-
 #~ msgid "launch"
 #~ msgstr "الإطلاق"
 
@@ -5184,21 +5338,8 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 #~ msgid "Available"
 #~ msgstr "متاح"
 
-#~ msgid "Not enabled"
-#~ msgstr "غير مفعّل"
-
 #~ msgid "Enable for launch"
 #~ msgstr "تفعيل للإطلاق"
-
-#, python-format
-#~ msgid "%(count)d ad account enabled."
-#~ msgid_plural "%(count)d ad accounts enabled."
-#~ msgstr[0] "تم تفعيل %(count)d من الحسابات الإعلانية."
-#~ msgstr[1] "تم تفعيل %(count)d من الحسابات الإعلانية."
-#~ msgstr[2] "تم تفعيل %(count)d من الحسابات الإعلانية."
-#~ msgstr[3] "تم تفعيل %(count)d من الحسابات الإعلانية."
-#~ msgstr[4] "تم تفعيل %(count)d من الحسابات الإعلانية."
-#~ msgstr[5] "تم تفعيل %(count)d من الحسابات الإعلانية."
 
 #~ msgid "Disable for launch"
 #~ msgstr "إيقاف عن الإطلاق"
@@ -5417,9 +5558,6 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 
 #~ msgid "Build your first campaign"
 #~ msgstr "أنشئ حملتك الأولى"
-
-#~ msgid "deployed by"
-#~ msgstr "أطلقها"
 
 #~ msgid "deployed at"
 #~ msgstr "وقت الإطلاق"
