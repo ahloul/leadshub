@@ -6,6 +6,12 @@ wait in staging; ``campaigns.services.halt_on_account``) and one relaunch
 task per ad set opens in the review queue, due in four hours, with a brief
 for a healthy account (``reviews.services.open_relaunch_task``).
 
+``delete_ad_accounts`` / ``delete_business_managers`` (§4.2): staff stop using
+an account or a manager. Only ``deleted_at`` is set, so campaign history keeps
+pointing at it, and it is refused while anything runs on it. Nothing changes
+on Meta. Connect/Reconnect brings them back (``store_meta_token``,
+``load_meta_ad_accounts``).
+
 ``restore_account``: Meta reinstated it. It takes new campaigns again;
 campaigns already being relaunched stay on their tasks.
 
@@ -116,6 +122,78 @@ def restore_account(actor, account_id, reason="", now=None):
         changed_by=actor,
         changed_at=now,
     )
+
+
+def _refuse_running(blocked):
+    """Raise one error naming what runs, per row that can't be deleted; nothing is changed."""
+    if blocked:
+        raise ValidationError(blocked, code="running")
+
+
+@transaction.atomic
+def delete_ad_accounts(actor, account_ids, now=None) -> int:
+    """Soft delete the ad accounts ``account_ids``; returns how many were deleted.
+
+    Already deleted ones are skipped. If anything runs on any of them
+    (``selectors.running_on``, checked now, under lock), none is deleted.
+    """
+    _require(actor)
+    accounts = list(AdAccount.objects.alive().select_for_update().filter(pk__in=account_ids).order_by("pk"))
+    blocked = []
+    for account in accounts:
+        running = selectors.running_on([account.pk])
+        if running.any:
+            blocked.append(
+                _("%(code)s can't be deleted while something runs on it: %(what)s. "
+                  "Stop or move them first, then delete it.")
+                % {"code": account.code, "what": running.describe()}
+            )
+    _refuse_running(blocked)
+    now = now or timezone.now()
+    for account in accounts:
+        account.deleted_at, account.deleted_by = now, actor
+        account.save(update_fields=["deleted_at", "deleted_by"])
+    logger.info("%s deleted ad accounts %s", actor, [account.code for account in accounts])
+    return len(accounts)
+
+
+@transaction.atomic
+def delete_business_managers(actor, manager_ids, now=None) -> int:
+    """Soft delete the Business Managers ``manager_ids`` with their ad accounts; returns how many.
+
+    Their tokens are forgotten. Refused, with nothing changed, if anything
+    runs on any of their accounts.
+    """
+    _require(actor)
+    managers = list(
+        BusinessManager.objects.alive().select_for_update().filter(pk__in=manager_ids).order_by("pk")
+    )
+    accounts = {
+        manager.pk: list(manager.ad_accounts.alive().select_for_update().order_by("pk")) for manager in managers
+    }
+    blocked = []
+    for manager in managers:
+        running = selectors.running_on([account.pk for account in accounts[manager.pk]])
+        if running.any:
+            blocked.append(
+                _("%(bm)s can't be deleted while something runs on its ad accounts: %(what)s. "
+                  "Stop or move them first, then delete it.")
+                % {"bm": manager, "what": running.describe()}
+            )
+    _refuse_running(blocked)
+    now = now or timezone.now()
+    for manager in managers:
+        for account in accounts[manager.pk]:
+            account.deleted_at, account.deleted_by = now, actor
+            account.save(update_fields=["deleted_at", "deleted_by"])
+        manager.deleted_at, manager.deleted_by = now, actor
+        manager.token_ciphertext = manager.token_hint = manager.token_error = ""
+        manager.token_status = BusinessManager.TokenStatus.NONE
+        manager.save(
+            update_fields=["deleted_at", "deleted_by", "token_ciphertext", "token_hint", "token_error", "token_status"]
+        )
+    logger.info("%s deleted Business Managers %s", actor, [manager.name for manager in managers])
+    return len(managers)
 
 
 def check_health(now=None):

@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 
 from django.db.models import Count, Q
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from campaigns import selectors as campaign_selectors
 
@@ -138,3 +140,54 @@ def connected_business_managers():
     return BusinessManager.objects.alive().filter(token_status=BusinessManager.TokenStatus.VALID).exclude(
         token_ciphertext=""
     ).order_by("created_at", "pk")
+
+
+@dataclass(frozen=True)
+class Running:
+    """What still runs on some ad accounts, so they can't be deleted (§4.2)."""
+
+    campaigns: int = 0
+    pools: int = 0
+    launches: int = 0
+    relaunch_tasks: int = 0
+
+    @property
+    def any(self):
+        return bool(self.campaigns or self.pools or self.launches or self.relaunch_tasks)
+
+    def describe(self):
+        """For example "2 running campaigns, 1 pool and 1 open relaunch task"."""
+        parts = []
+        if self.campaigns:
+            parts.append(ngettext("%(count)d running campaign", "%(count)d running campaigns", self.campaigns)
+                         % {"count": self.campaigns})
+        if self.pools:
+            parts.append(ngettext("%(count)d pool", "%(count)d pools", self.pools) % {"count": self.pools})
+        if self.launches:
+            parts.append(ngettext("%(count)d Meta build", "%(count)d Meta builds", self.launches)
+                         % {"count": self.launches})
+        if self.relaunch_tasks:
+            parts.append(ngettext("%(count)d open relaunch task", "%(count)d open relaunch tasks",
+                                  self.relaunch_tasks) % {"count": self.relaunch_tasks})
+        if len(parts) < 2:
+            return "".join(parts)
+        return _("%(list)s and %(last)s") % {"list": ", ".join(parts[:-1]), "last": parts[-1]}
+
+
+def running_on(account_ids):
+    """``Running``, summed over ``account_ids``: campaigns and pools as the admin's column counts them,
+    Meta builds that hold the account, and open relaunch tasks off it."""
+    # Imported here: both apps import adops at load time.
+    from ad_channels import selectors as launch_selectors
+    from reviews import selectors as review_selectors
+
+    account_ids = list(account_ids)
+    counts = with_running(AdAccount.objects.filter(pk__in=account_ids)).values_list(
+        "running_singles", "running_pools"
+    )
+    return Running(
+        campaigns=sum(singles for singles, _pools in counts),
+        pools=sum(pools for _singles, pools in counts),
+        launches=sum(launch_selectors.live_launch_counts(account_ids).values()),
+        relaunch_tasks=sum(review_selectors.open_relaunch_counts(account_ids).values()),
+    )

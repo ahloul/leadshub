@@ -215,6 +215,137 @@ class DeletedAreHiddenTests(AdAccountSetup):
         self.assertNotContains(self.client.get("/en/admin/adops/adaccount/"), "Gone BM")  # the list filter
 
 
+class DeleteTests(AdAccountSetup):
+    """Task 1 (soft delete, §4.2): delete only what nothing runs on; the row is kept."""
+
+    def launch(self, account, status):
+        from ad_channels.models import MetaLaunch
+
+        campaign = self.sent_campaign()
+        return MetaLaunch.objects.create(
+            campaign=campaign, ad_account=account, page_id="p1", lead_form_id="f1",
+            budget_kind=campaign.budget_kind, budget_usd=campaign.platform_budget_usd, status=status,
+        )
+
+    def assert_refused(self, account, part):
+        with self.assertRaises(ValidationError) as caught:
+            services.delete_ad_accounts(self.lead, [account.pk])
+        [message] = caught.exception.messages
+        self.assertIn(f"{account.code} can't be deleted while something runs on it: {part}", message)
+        self.assertIn("Stop or move them first, then delete it.", message)
+        account.refresh_from_db()
+        self.assertIsNone(account.deleted_at)
+
+    def test_deleting_an_idle_account_keeps_the_row(self):
+        idle = make_ad_account()
+        self.assertEqual(services.delete_ad_accounts(self.lead, [idle.pk]), 1)
+        idle.refresh_from_db()
+        self.assertIsNotNone(idle.deleted_at)
+        self.assertEqual(idle.deleted_by, self.lead)
+
+    def test_a_running_campaign_refuses_the_delete(self):
+        self.single()
+        self.assert_refused(self.account, "1 running campaign.")
+
+    def test_a_pool_refuses_the_delete(self):
+        self.go_live(external_id="6001772100000")
+        self.assert_refused(self.account, "1 pool.")
+
+    def test_a_meta_build_refuses_the_delete(self):
+        from ad_channels.models import MetaLaunch
+
+        for status in (MetaLaunch.Status.BUILDING, MetaLaunch.Status.ACTIVE, MetaLaunch.Status.PAUSED):
+            with self.subTest(status=status):
+                account = make_ad_account()
+                self.launch(account, status)
+                self.assert_refused(account, "1 Meta build.")
+
+    def test_an_open_relaunch_task_refuses_the_delete(self):
+        self.single()
+        services.disable_account(self.lead, self.account.pk)  # halts it, opens its relaunch task
+        self.assert_refused(self.account, "1 open relaunch task.")
+
+    def test_several_things_are_all_named(self):
+        self.single(external_id="120210000000001")
+        self.single(external_id="120210000000002")
+        self.go_live(external_id="6001772100000")
+        self.assert_refused(self.account, "2 running campaigns and 1 pool.")
+
+    def test_ended_and_stopped_things_do_not_block(self):
+        from ad_channels.models import MetaLaunch
+
+        ended = self.single()
+        ended.request.end()
+        pooled = self.go_live(external_id="6001772100000")
+        CampaignPool.objects.filter(pk=pooled.pool_id).update(status="terminated")
+        self.launch(self.account, MetaLaunch.Status.ARCHIVED)
+        self.launch(self.account, MetaLaunch.Status.BUILD_FAILED)
+        self.assertEqual(services.delete_ad_accounts(self.lead, [self.account.pk]), 1)
+
+    def test_a_blocked_row_refuses_the_whole_batch(self):
+        self.single()
+        idle = make_ad_account()
+        with self.assertRaises(ValidationError) as caught:
+            services.delete_ad_accounts(self.lead, [idle.pk, self.account.pk])
+        self.assertEqual(len(caught.exception.messages), 1)
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+    def test_deleting_again_changes_nothing(self):
+        idle = make_ad_account()
+        services.delete_ad_accounts(self.lead, [idle.pk])
+        first = AdAccount.objects.get(pk=idle.pk).deleted_at
+        self.assertEqual(services.delete_ad_accounts(self.admin, [idle.pk]), 0)
+        idle.refresh_from_db()
+        self.assertEqual((idle.deleted_at, idle.deleted_by), (first, self.lead))
+
+    def test_only_staff_who_manage_master_data_delete(self):
+        idle = make_ad_account()
+        bm = BusinessManager.objects.create(name="Idle BM")
+        for user in (self.buyer, self.owner, self.content, self.finance):
+            with self.subTest(user=user.username):
+                with self.assertRaises(PermissionDenied):
+                    services.delete_ad_accounts(user, [idle.pk])
+                with self.assertRaises(PermissionDenied):
+                    services.delete_business_managers(user, [bm.pk])
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+    def test_deleting_a_manager_deletes_its_accounts_and_forgets_the_token(self):
+        bm = BusinessManager(name="Old BM", external_id="4242")
+        bm.set_token("EAAB-secret-9999")
+        bm.token_status = BusinessManager.TokenStatus.VALID
+        bm.save()
+        accounts = [make_ad_account(business_manager=bm) for _ in range(2)]
+        self.assertEqual(services.delete_business_managers(self.lead, [bm.pk]), 1)
+        bm.refresh_from_db()
+        self.assertEqual((bm.token_ciphertext, bm.token_hint, bm.token_error), ("", "", ""))
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.NONE)
+        self.assertEqual(bm.deleted_by, self.lead)
+        for account in accounts:
+            account.refresh_from_db()
+            self.assertEqual(account.deleted_by, self.lead)
+
+    def test_a_manager_with_anything_running_on_an_account_is_refused(self):
+        self.single()
+        bm = self.account.business_manager
+        with self.assertRaises(ValidationError) as caught:
+            services.delete_business_managers(self.lead, [bm.pk])
+        self.assertIn(
+            f"{bm} can't be deleted while something runs on its ad accounts: 1 running campaign.",
+            caught.exception.messages[0],
+        )
+        bm.refresh_from_db()
+        self.assertIsNone(bm.deleted_at)
+
+    def test_service_rechecks_at_the_moment_of_the_change(self):
+        idle = make_ad_account()
+        self.assertFalse(selectors.running_on([idle.pk]).any)  # what the confirmation page saw
+        self.single(account=idle)  # then a campaign went live on it
+        with self.assertRaises(ValidationError):
+            services.delete_ad_accounts(self.lead, [idle.pk])
+
+
 class DisableTests(AdAccountSetup):
     """FR-6.12: a disabled account halts its campaigns and opens their relaunch tasks."""
 
