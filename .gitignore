@@ -20,3 +20,4 @@ media/
 # Makefile: when the Docker images were last built.
 .docker-images
 .idea/
+docs/superpowers
