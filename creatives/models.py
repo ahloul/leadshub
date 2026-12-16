@@ -92,6 +92,7 @@ class Creative(models.Model):
         _("offer"),
         max_length=255,
         blank=True,
+        # xgettext:no-python-format
         help_text=_('As the ad states it, for example "5% down payment, 10-year plan".'),
     )
     asset_type = models.CharField(_("type"), max_length=20, choices=AssetType.choices)

@@ -29,6 +29,18 @@ def usable_account(channel, account_id):
     return usable_accounts(channel).filter(pk=int(account_id)).first()
 
 
+def lock_usable_account(channel, account_id):
+    """``usable_account``, with its row locked until the transaction ends (§4.2).
+
+    Call it inside ``transaction.atomic`` just before saving what will run on
+    the account: a delete in progress is waited for and then seen, and a
+    delete that comes later waits and then sees what was saved.
+    """
+    if not str(account_id or "").isdigit():
+        return None
+    return usable_accounts(channel).select_for_update(of=("self",)).filter(pk=int(account_id)).first()
+
+
 def account_choices(channel):
     """The healthy accounts, least loaded first, with the one to suggest marked (FR-6.11).
 

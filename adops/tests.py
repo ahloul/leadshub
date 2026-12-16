@@ -338,6 +338,17 @@ class DeleteTests(AdAccountSetup):
         bm.refresh_from_db()
         self.assertIsNone(bm.deleted_at)
 
+    def test_recording_a_campaign_locks_its_account(self):
+        """§4.2: creating a campaign waits for a delete in progress on its account, then sees it."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as queries:
+            self.single()
+        self.assertTrue(
+            any('FROM "adops_adaccount"' in q["sql"] and "FOR UPDATE" in q["sql"] for q in queries.captured_queries)
+        )
+
     def test_service_rechecks_at_the_moment_of_the_change(self):
         idle = make_ad_account()
         self.assertFalse(selectors.running_on([idle.pk]).any)  # what the confirmation page saw

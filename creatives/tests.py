@@ -78,6 +78,18 @@ class CreativeModelTests(TemporaryUploadsMixin, TestCase):
         self.assertEqual(creative.file.url, f"/files/{creative.file.name}")
 
 
+class OfferHelpTextTranslationTests(TestCase):
+    """The offer's help text has a literal "5%": it must stay translated in Arabic."""
+
+    def test_the_offer_help_text_is_arabic(self):
+        from django.utils import translation
+
+        from .models import Creative
+
+        with translation.override("ar"):
+            self.assertIn("مقدم 5%", str(Creative._meta.get_field("offer").help_text))
+
+
 class UsableCreativesTests(TemporaryUploadsMixin, TestCase):
     """FR-5.7: brokers get published assets whose offer hasn't ended."""
 
