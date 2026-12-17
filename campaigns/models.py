@@ -11,7 +11,8 @@ audience, budget and run. The draft is saved at every step, so a half-built
 campaign waits as a Draft. "Run" sends it to the back-office review queue
 (AI Building).
 
-The six §3.1 states form a state machine (``TRANSITIONS``). Each change is a
+The six §3.1 states, plus Paused (staff paused it on the network, owner
+2026-12-16), form a state machine (``TRANSITIONS``). Each change is a
 model method, such as ``submit()``, and any change not listed is refused with
 ``InvalidTransition``. The change is a conditional UPDATE, so two people
 acting at once can't both move the same campaign.
@@ -43,6 +44,8 @@ class Status(models.TextChoices):
     LIVE = "live", _("Live")
     NEEDS_CHANGES = "needs_changes", _("Needs Changes")
     PAUSED_LOW_BALANCE = "paused_low_balance", _("Paused (Low Balance)")
+    # Not in SRS §3.1: staff paused it on the network (owner, 2026-12-16).
+    PAUSED = "paused", _("Paused")
     ENDED = "ended", _("Ended")
 
 
@@ -50,14 +53,18 @@ class Status(models.TextChoices):
 # Run sends a draft (or a corrected campaign) to review; review approves it
 # (Live) or rejects it with reasons (Needs Changes, ROADMAP M4); a Live
 # campaign pauses when the wallet runs low and resumes when it's topped up
-# (M6); it ends when its schedule is complete.
+# (M6); it ends when its schedule is complete. Staff may also pause, resume
+# or end a running campaign on the network (owner, 2026-12-16); a wallet
+# top-up never resumes what staff paused.
 TRANSITIONS = {
     "submit": ({Status.DRAFT, Status.NEEDS_CHANGES}, Status.AI_BUILDING),
     "request_changes": ({Status.AI_BUILDING}, Status.NEEDS_CHANGES),
     "go_live": ({Status.AI_BUILDING}, Status.LIVE),
     "pause_for_low_balance": ({Status.LIVE}, Status.PAUSED_LOW_BALANCE),
     "resume": ({Status.PAUSED_LOW_BALANCE}, Status.LIVE),
-    "end": ({Status.LIVE, Status.PAUSED_LOW_BALANCE}, Status.ENDED),
+    "pause": ({Status.LIVE}, Status.PAUSED),
+    "unpause": ({Status.PAUSED}, Status.LIVE),
+    "end": ({Status.LIVE, Status.PAUSED_LOW_BALANCE, Status.PAUSED}, Status.ENDED),
 }
 
 EDITABLE = frozenset({Status.DRAFT, Status.NEEDS_CHANGES})
@@ -567,8 +574,16 @@ class Campaign(models.Model):
         """The wallet covers it again: Paused (Low Balance) → Live."""
         self._move("resume")
 
+    def pause(self):
+        """Staff paused it on the network: Live → Paused."""
+        self._move("pause")
+
+    def unpause(self):
+        """Staff resumed what they paused: Paused → Live."""
+        self._move("unpause")
+
     def end(self):
-        """The schedule is complete: Live or Paused → Ended."""
+        """The schedule is complete, or staff ended it: Live or either Paused → Ended."""
         self._move("end")
 
 

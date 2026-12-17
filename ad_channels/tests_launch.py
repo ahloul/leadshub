@@ -7,9 +7,12 @@ build is checked by the review queue (Task 7), not here.
 
 import dataclasses
 import datetime
+import importlib
+import re
 from decimal import Decimal
 from unittest import mock
 
+from django.apps import apps
 from django.db.models import ProtectedError
 from django.test import override_settings
 from django.utils import timezone
@@ -24,7 +27,7 @@ from reviews.tests import ReviewSetup
 
 from . import build
 from .meta_ads.client import LaunchState, MetaError
-from .models import MetaLaunch
+from .models import MetaLaunch, new_name_key
 from .test_utils import TEST_KEYS, FakeMetaLauncher, make_connected_bm
 
 META_CLIENT = {"meta": "campaigns.integrations.meta.MetaClient"}
@@ -87,6 +90,30 @@ class MetaLaunchModelTests(BuildSetup):
         self.assertEqual(build.existing_launch(self.campaign), launch)
 
 
+class MetaNameTests(BuildSetup):
+    """Each build's names on Meta are its own (2026-12-16: an old "LH-C-0002" ad set was reused)."""
+
+    def test_meta_name_joins_code_title_and_key(self):
+        launch = self.launch(title="Spring push", name_key="3f9a2c")
+        self.assertEqual(launch.meta_name, f"{self.campaign.code} · Spring push · 3f9a2c")
+
+    def test_meta_name_skips_a_blank_title(self):
+        launch = self.launch(name_key="3f9a2c")
+        self.assertEqual(launch.meta_name, f"{self.campaign.code} · 3f9a2c")
+
+    def test_new_key_is_six_hex_characters(self):
+        self.assertRegex(new_name_key(), r"^[0-9a-f]{6}$")
+        self.assertNotEqual(new_name_key(), new_name_key())
+
+    def test_existing_launch_gets_a_key(self):
+        launch = self.launch()
+        self.assertEqual(launch.name_key, "")
+        migration = importlib.import_module("ad_channels.migrations.0005_metalaunch_title_name_key")
+        migration.give_keys(apps, None)
+        launch.refresh_from_db()
+        self.assertTrue(re.fullmatch(r"[0-9a-f]{6}", launch.name_key))
+
+
 class BuildTests(BuildSetup):
     def test_build_creates_everything_paused_then_activates(self):
         launch = self.build(launched_by=self.buyer)
@@ -100,7 +127,7 @@ class BuildTests(BuildSetup):
         self.assertEqual(launch.launched_by, self.buyer)
         self.assertEqual((launch.page_name, launch.instagram_actor_id, launch.lead_form_name),
                          ("LeadsHub Homes", "ig1", "Buyers form"))
-        self.assertEqual(self.meta.called("create_campaign")[0], {"account_id": "act_1001", "name": self.campaign.code})
+        self.assertEqual(self.meta.called("create_campaign")[0], {"account_id": "act_1001", "name": launch.meta_name})
         self.assertEqual(self.meta.tokens[0], self.bm.get_token())
 
     def test_build_never_changes_the_campaign_request(self):
@@ -228,12 +255,66 @@ class BuildTests(BuildSetup):
         with self.assertRaisesMessage(build.LaunchError, "act_1001"):
             self.build(ad_account=other)
 
-    def test_lost_response_reuses_existing_campaign_by_name(self):
+    def titled(self, title):
+        return dataclasses.replace(build.default_settings(self.campaign), title=title)
+
+    def test_objects_are_named_with_title_and_key(self):
+        launch = self.build(settings=self.titled("Spring push"))
+        self.assertEqual(launch.title, "Spring push")
+        self.assertRegex(launch.meta_name, rf"^{self.campaign.code} · Spring push · [0-9a-f]{{6}}$")
+        self.assertEqual(self.meta.called("create_campaign")[0]["name"], launch.meta_name)
+        self.assertEqual(self.meta.called("create_adset")[0]["name"], launch.meta_name)
+        for ad in self.meta.called("create_ad"):
+            self.assertTrue(ad["name"].startswith(f"{launch.meta_name} · "))
+
+    def test_lost_response_reuses_this_builds_campaign_by_name(self):
+        self.meta.fail_on["create_adset"] = MetaError("boom")
+        with self.assertRaises(build.LaunchError):
+            self.build()
+        launch = self.stored()
+        # Meta made the campaign but its reply was lost: no ID was saved.
+        self.meta.existing[("campaigns", launch.meta_name)] = "c99"
+        MetaLaunch.objects.filter(pk=launch.pk).update(meta_campaign_id="")
+        launch = self.build()
+        self.assertEqual(launch.meta_campaign_id, "c99")
+        self.assertEqual(len(self.meta.called("create_campaign")), 1)
+
+    def test_a_bare_code_is_never_reused(self):
+        """Another database's or an earlier build's "LH-C-0002" (the Nov 22 ad set, 2026-12-16)."""
         self.meta.existing[("campaigns", self.campaign.code)] = "c99"
         self.meta.existing[("adsets", self.campaign.code)] = "s99"
         launch = self.build()
-        self.assertEqual((launch.meta_campaign_id, launch.meta_adset_id), ("c99", "s99"))
-        self.assertEqual(self.meta.called("create_campaign"), [])
+        self.assertNotIn(launch.meta_campaign_id, ("c99", ""))
+        self.assertNotIn(launch.meta_adset_id, ("s99", ""))
+
+    def test_adset_lookup_stays_inside_its_campaign(self):
+        launch = self.build()
+        lookups = {call["edge"]: call["parent_id"] for call in self.meta.called("find_by_name")}
+        self.assertEqual(lookups, {"campaigns": "act_1001", "adsets": launch.meta_campaign_id})
+
+    def test_title_is_fixed_once_the_build_started(self):
+        self.meta.fail_on["create_adset"] = MetaError("boom")
+        with self.assertRaises(build.LaunchError):
+            self.build(settings=self.titled("Spring push"))
+        with self.assertRaisesMessage(build.LaunchError, "Discard the build to rename it"):
+            self.build(settings=self.titled("Summer push"))
+        self.assertEqual(self.stored().title, "Spring push")
+
+    def test_resume_keeps_the_title_and_key(self):
+        self.meta.fail_on["create_adset"] = MetaError("boom")
+        with self.assertRaises(build.LaunchError):
+            self.build(settings=self.titled("Spring push"))
+        first = self.stored().meta_name
+        self.assertEqual(self.build().meta_name, first)
+
+    def test_title_errors(self):
+        today = timezone.localdate()
+        blank = build.settings_errors(self.campaign, self.titled("   "), today)
+        self.assertIn("Name the campaign for Meta.", [str(e) for e in blank])
+        long = build.settings_errors(self.campaign, self.titled("x" * 101), today)
+        self.assertIn("Keep the name to 100 characters.", [str(e) for e in long])
+        fits = [str(e) for e in build.settings_errors(self.campaign, self.titled("x" * 100), today)]
+        self.assertNotIn("Keep the name to 100 characters.", fits)
 
     def test_expired_token_marks_the_business_manager_invalid(self):
         self.meta.fail_on["create_campaign"] = EXPIRED
@@ -523,6 +604,19 @@ class MetaClientLaunchTests(BuildSetup):
         self.assertEqual(Campaign.objects.get(pk=self.campaign.pk).status, before)
         client.end(self.campaign)  # already ended: no call
         self.assertEqual(len(self.meta.called("set_status")), 3)
+
+    def test_can_switch_only_a_campaign_running_on_meta(self):
+        from campaigns.integrations.base import AdPlatformClient
+
+        client = self.network()
+        self.assertFalse(client.can_switch(self.campaign))  # no build: set up by hand
+        self.build()
+        self.assertTrue(client.can_switch(self.campaign))
+        client.pause(self.campaign)
+        self.assertTrue(client.can_switch(self.campaign))
+        client.end(self.campaign)
+        self.assertFalse(client.can_switch(self.campaign))  # archived
+        self.assertFalse(AdPlatformClient("meta").can_switch(self.campaign))
 
     def test_a_campaign_built_by_hand_is_left_alone(self):
         """No MetaLaunch: the media buyer set it up in Ads Manager, so there is nothing to switch."""

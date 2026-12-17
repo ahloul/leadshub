@@ -45,6 +45,8 @@ from leadshub.emails import send_after_commit
 from leadshub.jobs import enqueue
 
 from . import selectors
+from .integrations import client_for
+from .integrations.base import IntegrationError
 from .models import (
     AccountStatus,
     Campaign,
@@ -53,11 +55,13 @@ from .models import (
     Destination,
     Platform,
     PlatformCampaign,
+    InvalidTransition,
     PoolStatus,
     Relaunch,
     Status,
     Step,
     TargetKind,
+    TRANSITIONS,
 )
 
 VIEW_CAMPAIGNS = "accounts.access_client_portal"
@@ -604,6 +608,130 @@ def relaunch(
             lambda routing_id=routing_id: enqueue("leads.tasks.route_waiting", channel, routing_id)
         )
     return target
+
+
+# Staff pause, resume and end a running campaign on the network (owner,
+# 2026-12-16; no SRS ID yet). Each is the client's call and the request's move.
+MANAGE_LIVE_CAMPAIGNS = "accounts.manage_live_campaigns"
+SWITCHES = {
+    "pause": ("pause", "pause"),
+    "resume": ("resume", "unpause"),
+    "end": ("end", "end"),
+}
+
+
+def switch_delivery(*, actor, platform_campaign_id, change):
+    """Pause, resume or end a campaign on its network, then move its request to match.
+
+    ``change`` is ``"pause"`` (Live → Paused), ``"resume"`` (Paused → Live)
+    or ``"end"`` (Live or Paused → Ended; ARCHIVED on Meta). Needs
+    ``manage_live_campaigns`` (Platform Admin, Media Buying Lead).
+
+    The network goes first: if it refuses, the request keeps its status and
+    the reason is raised as a ``ValidationError``. Refused without calling
+    the network: a pool member (pools are switched as pools), a halted
+    campaign (it waits for a relaunch), and a campaign LeadsHub didn't build
+    there (staff switch it on the network themselves).
+
+    The network call runs outside any transaction, so its error is kept on
+    the build (``ad_channels.build``); the move is a conditional UPDATE, so a
+    change made meanwhile is refused rather than overwritten.
+    """
+    if not actor.has_perm(MANAGE_LIVE_CAMPAIGNS):
+        raise PermissionDenied
+    if change not in SWITCHES:
+        raise ValidationError(_("Choose pause, resume or end."), code="invalid")
+    client_method, move = SWITCHES[change]
+    record = PlatformCampaign.objects.select_related("request").get(pk=platform_campaign_id)
+    campaign = record.request
+    if record.pool_id:
+        raise ValidationError(_("This campaign shares a pool's ad set. Pause or end the pool instead."),
+                              code="pooled")
+    if record.is_halted:
+        raise ValidationError(_("Its ad account was disabled. Relaunch it on a healthy account first."),
+                              code="halted")
+    if campaign.status not in TRANSITIONS[move][0]:
+        raise ValidationError(
+            _("A campaign that is %(status)s can't do that.") % {"status": campaign.get_status_display()},
+            code="invalid_transition",
+        )
+    client = client_for(record.channel)
+    if not client.can_switch(campaign):
+        raise ValidationError(
+            _("LeadsHub didn't build this campaign on the network, so it can't switch it. "
+              "Change it in the network's ads manager."),
+            code="not_built",
+        )
+    try:
+        getattr(client, client_method)(campaign)
+    except IntegrationError as error:
+        raise ValidationError(str(error), code="network") from None
+    getattr(campaign, move)()
+    return campaign
+
+
+# What a pool switch does to the pool: from which statuses, to which.
+POOL_SWITCHES = {
+    "pause": ({PoolStatus.ACTIVE}, PoolStatus.PAUSED),
+    "resume": ({PoolStatus.PAUSED}, PoolStatus.ACTIVE),
+    "end": ({PoolStatus.ACTIVE, PoolStatus.PAUSED}, PoolStatus.TERMINATED),
+}
+
+
+def switch_pool(*, actor, pool_id, change):
+    """Pause, resume or end a pool on its network, then the pool and every member request (owner, 2026-12-16).
+
+    The members share one ad set, so the network switch reaches all of them:
+    each request in the move's sources moves (Live ⇄ Paused, or to Ended);
+    the rest keep their status. The pool moves too (Paused takes no new
+    members, Terminated none ever, FR-7.3). Needs ``manage_live_campaigns``.
+
+    Refused without calling the network: a halted pool, a status the move
+    doesn't start from, and a pool whose ad set LeadsHub didn't build. Returns
+    the pool and the requests that moved.
+    """
+    if not actor.has_perm(MANAGE_LIVE_CAMPAIGNS):
+        raise PermissionDenied
+    if change not in SWITCHES:
+        raise ValidationError(_("Choose pause, resume or end."), code="invalid")
+    client_method, move = SWITCHES[change]
+    sources, target = POOL_SWITCHES[change]
+    pool = CampaignPool.objects.get(pk=pool_id)
+    if pool.is_halted:
+        raise ValidationError(_("Its ad account was disabled. Relaunch it on a healthy account first."),
+                              code="halted")
+    if pool.status not in sources:
+        raise ValidationError(
+            _("A pool that is %(status)s can't do that.") % {"status": pool.get_status_display()},
+            code="invalid_transition",
+        )
+    client = client_for(pool.channel)
+    built = client.built_campaign(pool.external_id)
+    if built is None or not client.can_switch(built):
+        raise ValidationError(
+            _("LeadsHub didn't build this pool's ad set on the network, so it can't switch it. "
+              "Change it in the network's ads manager."),
+            code="not_built",
+        )
+    try:
+        getattr(client, client_method)(built)
+    except IntegrationError as error:
+        raise ValidationError(str(error), code="network") from None
+    moved = []
+    with transaction.atomic():
+        pool = CampaignPool.objects.select_for_update().get(pk=pool.pk)
+        pool.status = target
+        pool.save(update_fields=["status"])
+        for record in pool.members.select_related("request").order_by("pk"):
+            campaign = record.request
+            if campaign.status not in TRANSITIONS[move][0]:
+                continue
+            try:
+                getattr(campaign, move)()
+            except InvalidTransition:
+                continue  # Changed meanwhile: its new status stands.
+            moved.append(campaign)
+    return pool, moved
 
 
 POOL_STATUS_CHANGES = {

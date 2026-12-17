@@ -58,6 +58,7 @@ CAPABILITIES = [
     ("manage_connected_accounts", _("Connect the office's own pages and ad accounts")),
     ("assign_leads", _("See all of the office's leads and assign them")),
     ("upload_lead_batches", _("Upload organic lead batches")),
+    ("manage_live_campaigns", _("Pause, resume and end running campaigns on the ad networks")),
     # Entry to each audience's pages.
     ("access_back_office", _("Open the internal back office")),
     ("access_client_portal", _("Open the broker client portal")),
@@ -197,6 +198,7 @@ AUDIENCE_PERMISSIONS = {
             "accounts.view_project_metrics",
             "accounts.manage_creative_library",
             "accounts.upload_lead_batches",
+            "accounts.manage_live_campaigns",
             *_CATALOG_ADMIN,
             *_CREATIVE_LIBRARY,
             *_CONNECTED_ACCOUNTS_ADMIN,
@@ -238,6 +240,7 @@ ROLE_PERMISSIONS = {
         "accounts.manage_creative_library",
         "accounts.assign_campaign_tasks",
         "accounts.upload_lead_batches",
+        "accounts.manage_live_campaigns",
         *_CATALOG_ADMIN,
         *_CREATIVE_LIBRARY,
         *_CONNECTED_ACCOUNTS_ADMIN,
@@ -254,6 +257,8 @@ ROLE_PERMISSIONS = {
     Role.MEDIA_BUYING_LEAD: [
         "accounts.manage_master_data",
         "accounts.assign_campaign_tasks",
+        # Staff pause, resume and end a campaign on Meta (owner, 2026-12-16).
+        "accounts.manage_live_campaigns",
         *_CATALOG_ADMIN,
         *_CONNECTED_ACCOUNTS_ADMIN,
         *_POOLS_CHANGE,

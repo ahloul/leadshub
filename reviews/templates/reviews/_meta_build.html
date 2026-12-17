@@ -40,6 +40,11 @@
     <form dj-submit="build_on_meta" class="space-y-3">
         <p class="text-xs text-slate-500 dark:text-slate-400">{% translate "These start from the broker's request. Change anything Meta accepts." %}</p>
         <label class="field block">
+            <span class="field-label">{% translate "Name on Meta" %}</span>
+            <input class="input mt-1 w-full" name="meta_title" maxlength="{{ meta_title_max }}" dir="auto" value="{{ meta_title }}" {% if building or meta_title_locked %}disabled{% endif %}>
+            <span class="field-help">{% if meta_title_locked %}{% translate "Ads Manager shows" %} <span dir="ltr">{{ meta_name }}</span>. {% translate "Discard the build to rename it." %}{% else %}{% translate "Ads Manager shows the request code, this name and a short random key." %}{% endif %}</span>
+        </label>
+        <label class="field block">
             <span class="field-label">{% translate "Ad spend (USD)" %}</span>
             <input class="input mt-1 w-full" name="budget_usd" inputmode="decimal" dir="ltr" value="{{ budget_usd }}" {% if building %}disabled{% endif %}>
             <span class="field-help">{% translate "The broker's cap:" %} <span dir="ltr">{{ platform_budget }}</span> · {% if campaign.budget_kind == "lifetime" %}{% translate "in total" %}{% else %}{% translate "a day" %}{% endif %}</span>

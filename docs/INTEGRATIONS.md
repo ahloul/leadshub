@@ -50,7 +50,9 @@ methods:
 | `connect_url(office_id=, request=)` | Rendering `/portal/pages/` | Return the OAuth start URL. When it returns a URL, the page's "Connect with Meta/Google" button links to it (today it shows "soon"). |
 | `verify_account(account)` | Checking an account added by hand | Return True or False, or None if it can't tell |
 | `launch(campaign, *, ad_account)` | After review approves a campaign (ROADMAP M4), and for a relaunch after an account was disabled (M9) | Create it on the network on `ad_account.external_id` (the healthy account the buyer chose); return the routing id (Meta ad set id, Google Ads campaign id) |
-| `pause(campaign)`, `resume(campaign)`, `end(campaign)` | Wallet jobs and schedule end (ROADMAP M6) | Change delivery on the network |
+| `can_switch(campaign)` | Before staff pause, resume or end a campaign (`campaigns.services.switch_delivery`) | True only when `pause`, `resume` and `end` really reach the network for it (Meta: LeadsHub built it and it isn't archived). False refuses the action, so LeadsHub never claims a change it didn't make |
+| `built_campaign(external_id)` | Before staff switch a whole pool (`campaigns.services.switch_pool`) | The request whose LeadsHub build made this ad set, or None. A pool is switched through it; None refuses the action |
+| `pause(campaign)`, `resume(campaign)`, `end(campaign)` | Staff in the admin (`switch_delivery`, owner 2026-12-16), wallet jobs and schedule end (ROADMAP M6) | Change delivery on the network |
 | `account_health(account)` | Every 15 minutes, for each healthy `adops.AdAccount` (`adops.services.check_health`, a django-q2 schedule) | Return `"disabled"` when the network no longer lets the account run ads (Meta: `account_status` other than 1), `"healthy"`, or None if it can't tell. `"disabled"` does what staff do in the admin: halts its campaigns and opens relaunch tasks. Raise `IntegrationError` on failure |
 | `fetch_lead(lead_id)` | Routing a Meta lead (`leads.services.process`, in the background) | Return the JSON of `GET /{leadgen_id}` as Meta sends it (SRS §6.1), with `adset_id` and `field_data`. Raise `IntegrationError` on failure: the lead stays stored and the task is retried |
 
@@ -59,7 +61,8 @@ Rules:
 - Raise `integrations.base.IntegrationError` with a message staff can act on.
 - Don't change `Campaign.status` in a client. The caller moves the campaign
   through its life cycle (`campaign.go_live()`, `pause_for_low_balance()`,
-  `resume()`, `end()`), which refuses changes the SRS doesn't allow.
+  `resume()`, `pause()`, `unpause()`, `end()`), which refuses changes the SRS
+  doesn't allow.
 - Keep secrets (app secret, OAuth tokens) out of the code and out of the
   page. Read the app credentials from the environment (Fly secrets in
   production), and store tokens encrypted. Adding the storage for tokens is

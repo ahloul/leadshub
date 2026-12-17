@@ -9,6 +9,7 @@ Meta's reason with the token scrubbed out, so it is safe to store and show
 import base64
 import hashlib
 import hmac
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import islice
@@ -230,12 +231,18 @@ class MetaClient:
     def ad_account_currency(self, account_id: str) -> str:
         return self._call("GET", account_id, params={"fields": "currency"}).get("currency", "")
 
-    def find_by_name(self, account_id: str, edge: str, name: str) -> str | None:
-        """An existing campaign or ad set with exactly this name, so a lost reply isn't built twice."""
-        items = self._list(account_id, edge, params={
-            "fields": "id,name",
-            "filtering": [{"field": "name", "operator": "EQUAL", "value": name}],
-        })
+    def find_by_name(self, parent_id: str, edge: str, name: str) -> str | None:
+        """An existing object with exactly this name under ``parent_id``, so a lost reply isn't built twice.
+
+        The parent is the ad account for campaigns and the Meta campaign for
+        ad sets; the name is the build's own (``MetaLaunch.meta_name``).
+        """
+        params = {"fields": "id,name"}
+        if parent_id.startswith("act_"):
+            # Graph documents ``filtering`` on the ad account's edges only; a
+            # campaign holds a few ad sets, matched here.
+            params["filtering"] = [{"field": "name", "operator": "EQUAL", "value": name}]
+        items = self._list(parent_id, edge, params=params)
         return next((item["id"] for item in items if item.get("name") == name), None)
 
     def create_campaign(self, account_id: str, name: str) -> str:
@@ -361,20 +368,68 @@ class _TranslateErrors:
             return False
         if isinstance(exc, FacebookRequestError):
             code = exc.api_error_code()
-            message = exc.api_error_message() or "Meta refused the request."
-            text = f"{message} (Meta error {code})" if code else message
+            body = exc.body()
+            error = body.get("error") if isinstance(body, dict) else None
+            if not isinstance(error, dict):  # No JSON body: what the SDK knows.
+                error = {"message": exc.api_error_message(), "code": code}
+            text = describe_error(error)
             rejected = code in _AUTH_ERROR_CODES or exc.api_error_type() == "OAuthException"
             invalid = code in _TOKEN_INVALID_CODES
         elif isinstance(exc, requests.RequestException):
             text, rejected, invalid = "Couldn't reach Meta; try again later.", False, False
         elif isinstance(exc, FacebookError):
-            text, rejected, invalid = "The Meta SDK reported an error.", False, False
+            text, rejected, invalid = f"The Meta SDK reported an error: {exc}", False, False
         else:
             return False  # A bug in our code: let it surface.
         # `from None`: the original exception can carry request URLs and params.
         for secret in (self._token, *self._others):
             text = scrub(text, secret)
         raise MetaError(text, token_rejected=rejected, token_invalid=invalid) from None
+
+
+def describe_error(error, fallback="Meta refused the request.") -> str:
+    """Everything Meta sent to explain an error, as one line for staff.
+
+    Meta's ``message`` alone is often just "Invalid parameter"; the reason is
+    in ``error_user_title`` and ``error_user_msg`` (for example a budget below
+    Meta's minimum) and the field in ``error_data.blame_field_specs``. The
+    type, code, subcode and ``fbtrace_id`` follow, for Meta support. Callers
+    scrub secrets from the result.
+    """
+    if not isinstance(error, dict):
+        error = {}
+    message = str(error.get("message") or fallback).strip()
+    details = []
+    for part in (error.get("error_user_title"), error.get("error_user_msg")):
+        part = str(part or "").strip()
+        if part and part != message and part.rstrip(".") not in details:
+            details.append(part.rstrip("."))
+    error_data = error.get("error_data")
+    if isinstance(error_data, str):
+        try:
+            error_data = json.loads(error_data)
+        except ValueError:
+            details.append(error_data.strip().rstrip("."))
+            error_data = None
+    blamed = error_data.get("blame_field_specs") if isinstance(error_data, dict) else None
+    fields = [".".join(map(str, spec)) if isinstance(spec, (list, tuple)) else str(spec) for spec in blamed or []]
+    text = message
+    if details:
+        text = f"{message.rstrip('.')}: {'. '.join(details)}."
+    if fields:
+        text = f"{text.rstrip('.')}. Field: {', '.join(fields)}."
+    codes = []
+    if error.get("type"):
+        codes.append(str(error["type"]))
+    if error.get("code"):
+        codes.append(f"Meta error {error['code']}")
+    if error.get("error_subcode"):
+        codes.append(f"subcode {error['error_subcode']}")
+    if error.get("fbtrace_id"):
+        codes.append(f"trace {error['fbtrace_id']}")
+    if codes:
+        text = f"{text} ({', '.join(codes)})"
+    return text
 
 
 def _budget(kind: str, cents: int) -> dict:
@@ -412,8 +467,7 @@ def exchange_code(code: str, redirect_uri: str) -> str:
     error = body.get("error") if isinstance(body, dict) else None
     if not isinstance(error, dict):
         error = {}
-    message = error.get("message") or "Meta refused the login code."
-    text = f"{message} (Meta error {error['code']})" if error.get("code") else message
+    text = describe_error(error, fallback="Meta refused the login code.")
     for secret in secrets_:
         text = scrub(text, secret)
     raise MetaError(text, token_rejected=True)

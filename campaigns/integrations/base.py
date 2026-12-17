@@ -76,8 +76,25 @@ class AdPlatformClient:
         """
         return ""
 
+    def can_switch(self, campaign):
+        """Whether ``pause``, ``resume`` and ``end`` really reach the network for ``campaign``.
+
+        False by default and for a campaign set up by hand on the network:
+        staff then switch it there themselves, and LeadsHub doesn't claim it
+        did (``campaigns.services.switch_delivery``).
+        """
+        return False
+
+    def built_campaign(self, external_id):
+        """The request whose LeadsHub build made this ad set, or None (hand-made, or not this network).
+
+        A pool's ad set came from its first member's build; switching that
+        build switches the whole pool (``campaigns.services.switch_pool``).
+        """
+        return None
+
     def pause(self, campaign):
-        """Stop delivery (the wallet ran low, or the broker paused it)."""
+        """Stop delivery (the wallet ran low, or the broker or staff paused it)."""
 
     def resume(self, campaign):
         """Start delivery again."""

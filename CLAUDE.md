@@ -91,6 +91,15 @@ live views and base templates. The domain apps:
     step is in the URL and every step saves the draft. Steps follow the
     product prototype: type, target (with channel and destination),
     creative, audience (with goal), budget and run.
+  - Staff pause, resume and end a campaign on Meta from "Campaigns on the
+    networks" in the admin (`services.switch_delivery`, capability
+    `manage_live_campaigns`: Platform Admin, Media Buying Lead). Meta goes
+    first; the request then moves Live ⇄ Paused or to Ended. Refused for
+    pool members, halted campaigns and ones not built from LeadsHub
+    (`AdPlatformClient.can_switch`). A pool is switched as a whole from
+    "Pools" (`services.switch_pool`): Meta first, then the pool and every
+    member request; a pool whose ad set LeadsHub didn't build is refused
+    (`AdPlatformClient.built_campaign`).
   - `ConnectedAccount`: the office's own Instagram, Facebook and Google
     accounts, managed on `/portal/pages/` (`manage_connected_accounts`).
   - Meta and Google plug in at `campaigns/integrations/` through
@@ -163,11 +172,15 @@ live views and base templates. The domain apps:
   Managers and ad accounts live in `adops`.
   - `meta_ads/client.py` wraps the facebook-business SDK; every error
     becomes `MetaError` with the token scrubbed (`token_invalid` only for an
-    expired or revoked token). `meta_ads/sync.py` connects and checks
+    expired or revoked token). Its text is Meta's full explanation
+    (`describe_error`: user title and message, blamed field, type, code,
+    subcode, trace id); never show staff less. `meta_ads/sync.py` connects and checks
     tokens.
   - `build.py` builds a request on Meta (campaign, ad set, ads, paused, then
     on), saving each Meta ID on `MetaLaunch` as it comes back, so a failed
-    build resumes or is discarded. Spend is capped at
+    build resumes or is discarded. Everything is named `MetaLaunch.meta_name`
+    (`LH-C-0002 · <buyer's title> · <random key>`), fixed once the build
+    starts, so a lookup after a lost reply finds only this build's objects. Spend is capped at
     `campaign.platform_budget_usd`; EGP accounts use `META_EGP_PER_USD`.
   - `campaigns/integrations/meta.py` (`MetaClient`) is the
     `AdPlatformClient` on top: `fetch_lead`, `account_health`, `launch`,

@@ -403,9 +403,10 @@ Not built yet:
   a day is `Campaign.budget_breakdown.total`. The place for the check is
   marked in `campaigns.services.run_campaign`.
 - Any call to Meta or Google, and signing in with them (docs/INTEGRATIONS.md).
-- Moving a campaign to Live, Needs Changes, Paused or Ended: the model
-  methods exist and are tested; the review queue (M4) and wallet jobs (M6)
-  will call them.
+- Moving a campaign to Paused (Low Balance) or Ended on a schedule: the
+  model methods exist and are tested; wallet jobs (M6) and a schedule-end
+  job will call them. Staff pausing, resuming and ending one is built (see
+  "Staff pause, resume and end" below).
 - The prototype's "this creative is already live in another campaign" tip:
   it needs pools (M7).
 
@@ -508,6 +509,31 @@ SRS §4.1, FR-6.1, FR-6.2, FR-6.7, FR-7.6. Size L. Needs M3.
   ad account as text and stores it in `PlatformCampaign.ad_account_id` (M9
   adds the list). The ad set mapping M7 routes by is
   `PlatformCampaign.external_id`.
+
+**Staff pause, resume and end** (owner, 2026-12-16; no SRS ID yet). Built
+2026-12-16, with tests (`campaigns/tests_switch.py`):
+
+- Platform Admin and the Media Buying Lead (new capability
+  `manage_live_campaigns`, granted by `accounts/migrations/0013`) pause,
+  resume or end a campaign from "Campaigns on the networks" in the admin:
+  buttons on its page (each asks first) or list actions.
+- `campaigns.services.switch_delivery` calls Meta first (PAUSED, ACTIVE,
+  ARCHIVED through `MetaClient`), then moves the request: Live → Paused
+  (a new state, not in SRS §3.1), Paused → Live, Live or Paused → Ended.
+  If Meta refuses, the status stays and Meta's reason is shown.
+- Refused without calling Meta: a campaign LeadsHub didn't build on Meta
+  (`AdPlatformClient.can_switch`), a pool member, a halted campaign.
+- A paused campaign still routes late leads and counts on its ad account.
+  A wallet top-up (M6) never resumes what staff paused.
+- Pools (owner, 2026-12-16: "pausing/stop/resume a pool should pause
+  every campaign underneath it"): "Pools" in the admin has the same three
+  actions (`switch_pool`, same capability). Meta switches the pool's ad
+  set's campaign, then the pool moves (Paused takes no new members,
+  Terminated none) and every member request in the move's sources moves;
+  the others (e.g. Paused low balance) keep their status. A pool whose ad
+  set was entered by hand is refused. The old pool actions that only
+  changed the pool's status are gone (`set_pool_status` stays as the rule).
+- Open: what the broker may do (FR-4.10, Paused by client).
 
 ### M5. CRM pipeline and organic lead upload
 

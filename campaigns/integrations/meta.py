@@ -55,6 +55,13 @@ class MetaClient(AdPlatformClient):
         except meta_build.LaunchError as error:
             raise IntegrationError(str(error)) from None
 
+    def can_switch(self, campaign):
+        """True when LeadsHub built it on Meta and it hasn't been archived."""
+        return meta_build.switchable(campaign)
+
+    def built_campaign(self, external_id):
+        return meta_build.campaign_with_adset(external_id)
+
     def pause(self, campaign):
         self._switch(campaign, meta_build.MetaLaunch.Status.PAUSED)
 

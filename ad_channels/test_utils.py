@@ -112,7 +112,7 @@ class FakeMetaLauncher:
         self.pages = {"111": [PageInfo(id="p1", name="LeadsHub Homes", instagram_actor_id="ig1", owned=True)]}
         self.forms = {"p1": [LeadFormInfo(id="f1", name="Buyers form")]}
         self.interests = {"real estate": "600", "compounds": "700"}
-        self.existing = {}  # (edge, name) -> id, for find_by_name
+        self.existing = {}  # (edge, name) -> id, for find_by_name, under any parent
         self.video_ready_answer = True
         self.state = LaunchState(campaign_status="ACTIVE", adset_status="ACTIVE", budget_cents=3000, end=None)
         self.tokens = []
@@ -149,8 +149,8 @@ class FakeMetaLauncher:
         self._record("ad_account_currency", account_id=account_id)
         return self.currency
 
-    def find_by_name(self, account_id, edge, name):
-        self._record("find_by_name", account_id=account_id, edge=edge, name=name)
+    def find_by_name(self, parent_id, edge, name):
+        self._record("find_by_name", parent_id=parent_id, edge=edge, name=name)
         return self.existing.get((edge, name))
 
     def create_campaign(self, account_id, name):

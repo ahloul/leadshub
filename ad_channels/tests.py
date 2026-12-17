@@ -63,6 +63,19 @@ class ExchangeCodeTests(TestCase):
         self.assertIn("Meta error 100", text)
         self.assertIsNone(caught.exception.__cause__)
 
+    def test_graph_error_keeps_metas_full_explanation(self):
+        body = {"error": {"message": "Invalid redirect_uri", "code": 191, "type": "OAuthException",
+                          "error_user_msg": "The redirect URL isn't allowed in the app's settings.",
+                          "fbtrace_id": "AbC123"}}
+        with mock.patch.object(meta_client.requests, "post", return_value=self.response(400, body)):
+            with self.assertRaises(MetaError) as caught:
+                meta_client.exchange_code("the-code", "u")
+        self.assertEqual(
+            str(caught.exception),
+            "Invalid redirect_uri: The redirect URL isn't allowed in the app's settings. "
+            "(OAuthException, Meta error 191, trace AbC123)",
+        )
+
     def test_exchange_network_error_is_scrubbed(self):
         import requests
 
@@ -108,6 +121,48 @@ class TokenInvalidFlagTests(TestCase):
                 self.assertEqual(caught.exception.token_invalid, invalid)
 
 
+class ErrorDetailTests(TestCase):
+    """Meta's own explanation reaches staff, not just "Invalid parameter (Meta error 100)"."""
+
+    def translate(self, error):
+        body = json.dumps({"error": error})
+        with self.assertRaises(MetaError) as caught, _TranslateErrors(TOKEN):
+            raise FacebookRequestError("boom", {"method": "POST", "path": "/x"}, 400, {}, body)
+        return str(caught.exception)
+
+    def test_user_title_message_subcode_and_field_are_kept(self):
+        text = self.translate({
+            "message": "Invalid parameter", "code": 100, "error_subcode": 1885272,
+            "error_user_title": "Budget Too Low",
+            "error_user_msg": "The daily budget for this ad set must be at least $5.00.",
+            "error_data": {"blame_field_specs": [["daily_budget"]]},
+        })
+        self.assertEqual(
+            text,
+            "Invalid parameter: Budget Too Low. The daily budget for this ad set must be at least $5.00. "
+            "Field: daily_budget. (Meta error 100, subcode 1885272)",
+        )
+
+    def test_type_and_trace_id_are_kept_for_meta_support(self):
+        text = self.translate({"message": "Invalid parameter", "code": 100, "type": "OAuthException",
+                               "error_subcode": 33, "fbtrace_id": "AxYz"})
+        self.assertEqual(text, "Invalid parameter (OAuthException, Meta error 100, subcode 33, trace AxYz)")
+
+    def test_error_data_sent_as_a_json_string_is_read(self):
+        """Meta sends ``error_data`` JSON-encoded; the SDK decodes it."""
+        text = self.translate({"message": "Invalid parameter", "code": 100,
+                               "error_data": json.dumps({"blame_field_specs": [["start_time"]]})})
+        self.assertEqual(text, "Invalid parameter. Field: start_time. (Meta error 100)")
+
+    def test_a_plain_error_stays_short(self):
+        self.assertEqual(self.translate({"message": "Invalid parameter", "code": 100}),
+                         "Invalid parameter (Meta error 100)")
+
+    def test_the_detail_is_scrubbed_too(self):
+        text = self.translate({"message": "x", "code": 100, "error_user_msg": f"token {TOKEN} is bad"})
+        self.assertNotIn(TOKEN, text)
+
+
 class ReadCallsTests(TestCase):
     """The SDK calls behind MetaClient.fetch_lead and account_health (FR-7.6, FR-6.12)."""
 
@@ -125,6 +180,19 @@ class ReadCallsTests(TestCase):
         with mock.patch.object(meta_client.AdAccount, "api_get", autospec=True), \
                 mock.patch.object(meta_client.AdAccount, "get", return_value="2"):
             self.assertEqual(meta_client.MetaClient(TOKEN).account_status("act_1"), 2)
+
+    def test_adset_lookup_sends_no_filtering_to_the_campaign_edge(self):
+        """Graph documents ``filtering`` on the ad account's edges, not a campaign's (review, 2026-12-16)."""
+        items = [{"id": "s1", "name": "LH-C-0002 · old"}, {"id": "s2", "name": "LH-C-0002 · A · 3f9a2c"}]
+        with mock.patch.object(meta_client.MetaClient, "_list", return_value=items) as listed:
+            found = meta_client.MetaClient(TOKEN).find_by_name("120201", "adsets", "LH-C-0002 · A · 3f9a2c")
+        self.assertEqual(found, "s2")
+        self.assertNotIn("filtering", listed.call_args.kwargs["params"])
+
+    def test_campaign_lookup_filters_on_the_ad_account(self):
+        with mock.patch.object(meta_client.MetaClient, "_list", return_value=[]) as listed:
+            meta_client.MetaClient(TOKEN).find_by_name("act_1", "campaigns", "LH-C-0002 · A · 3f9a2c")
+        self.assertEqual(listed.call_args.kwargs["params"]["filtering"][0]["value"], "LH-C-0002 · A · 3f9a2c")
 
     def test_lead_errors_are_scrubbed(self):
         body = json.dumps({"error": {"message": f"bad {TOKEN}", "code": 100}})
