@@ -200,17 +200,38 @@ class ReadCallsTests(TestCase):
             meta_client.MetaClient, "_call", side_effect=[{"access_token": "PAGE"}, answer]
         )
 
-    @override_settings(META_APP_SECRET="app-secret-xyz")
+    def subscribe(self, current_apps, answer):
+        """Run subscribe_page with Meta answering: Page token, our current fields, then the POST."""
+        calls = [{"access_token": "PAGE"}, {"data": current_apps}, answer]
+        with mock.patch.object(meta_client.MetaClient, "_call", side_effect=calls) as call:
+            meta_client.MetaClient(TOKEN).subscribe_page("p1")
+        return call
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
     def test_subscribe_page_posts_leadgen_with_the_page_token(self):
         """§4.3: Meta sends leadgen webhooks only for Pages subscribed to the app."""
-        with self.page_call({"success": True}) as call:
-            meta_client.MetaClient(TOKEN).subscribe_page("p1")
+        call = self.subscribe([], {"success": True})
+        self.assertEqual(call.call_count, 3)  # the Page token is fetched once
         args, kwargs = call.call_args
         self.assertEqual(args, ("POST", "p1", "subscribed_apps"))
         self.assertEqual(kwargs["params"]["subscribed_fields"], "leadgen")
         self.assertEqual(kwargs["params"]["access_token"], "PAGE")
         self.assertIn("appsecret_proof", kwargs["params"])
         self.assertIn("PAGE", kwargs["secrets"])
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_subscribe_page_keeps_the_apps_other_fields(self):
+        """The POST sets the app's whole field list on the Page, so the fields it already has are sent again."""
+        call = self.subscribe(
+            [{"id": "42", "subscribed_fields": ["messages", "feed"]}, {"id": "7", "subscribed_fields": ["calls"]}],
+            {"success": True},
+        )
+        self.assertEqual(call.call_args.kwargs["params"]["subscribed_fields"], "feed,leadgen,messages")
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_subscribe_page_without_meta_confirming_is_an_error(self):
+        with self.assertRaisesMessage(MetaError, "Meta didn't confirm"):
+            self.subscribe([], {"success": False})
 
     @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
     def test_page_subscribed_true_for_our_app_with_leadgen(self):

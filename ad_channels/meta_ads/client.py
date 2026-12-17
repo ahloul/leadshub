@@ -215,17 +215,18 @@ class MetaClient:
         return list(found.values())
 
     @sensitive_variables("page_token")
-    def _page_call(self, method: str, page_id: str, edge: str, params: dict | None = None) -> dict:
-        """A call on one of the page's edges with the page's own token, fetched each time and never kept."""
+    def _page_auth(self, page_id: str) -> tuple[dict, tuple]:
+        """The page's own token, fetched each time and never kept: (params to add, secrets to scrub)."""
         page_token = self._call("GET", page_id, params={"fields": "access_token"}).get("access_token", "")
         # The session's appsecret_proof is for the Business Manager's token, so a
         # call with another token must carry that token's own proof (Meta error 100).
         proof = hmac.new(settings.META_APP_SECRET.encode(), page_token.encode(), hashlib.sha256).hexdigest()
-        return self._call(
-            method, page_id, edge,
-            params={**(params or {}), "access_token": page_token, "appsecret_proof": proof},
-            secrets=(page_token,),
-        )
+        return {"access_token": page_token, "appsecret_proof": proof}, (page_token,)
+
+    def _page_call(self, method: str, page_id: str, edge: str, params: dict | None = None, *, auth=None) -> dict:
+        """A call on one of the page's edges with the page's own token (``auth`` from ``_page_auth``)."""
+        extra, secrets = auth or self._page_auth(page_id)
+        return self._call(method, page_id, edge, params={**(params or {}), **extra}, secrets=secrets)
 
     def list_lead_forms(self, page_id: str) -> list[LeadFormInfo]:
         """The page's active instant forms."""
@@ -235,17 +236,30 @@ class MetaClient:
             for f in forms.get("data", []) if f.get("status") == "ACTIVE"
         ]
 
+    def _our_fields(self, page_id: str, *, auth=None) -> list[str]:
+        """The webhook fields this app (``META_APP_ID``) has on the page; [] when it isn't subscribed."""
+        for app in self._page_call("GET", page_id, "subscribed_apps", auth=auth).get("data", []):
+            if str(app.get("id")) == str(settings.META_APP_ID):
+                return list(app.get("subscribed_fields") or [])
+        return []
+
     def subscribe_page(self, page_id: str) -> None:
-        """Subscribe the page to this app's ``leadgen`` webhook (SRS §4.3). Doing it twice is harmless."""
-        self._page_call("POST", page_id, "subscribed_apps", {"subscribed_fields": "leadgen"})
+        """Subscribe the page to this app's ``leadgen`` webhook (SRS §4.3). Doing it twice is harmless.
+
+        Meta's POST sets the app's whole field list on the page, so the fields
+        the app already has there are sent again with ``leadgen``.
+        """
+        auth = self._page_auth(page_id)
+        fields = sorted({*self._our_fields(page_id, auth=auth), "leadgen"})
+        answer = self._page_call(
+            "POST", page_id, "subscribed_apps", {"subscribed_fields": ",".join(fields)}, auth=auth
+        )
+        if answer.get("success") is not True:
+            raise MetaError(f"Meta didn't confirm the subscription to leads; it answered {json.dumps(answer)}.")
 
     def page_subscribed(self, page_id: str) -> bool:
         """Whether the page sends this app its ``leadgen`` webhooks now (another app's subscription doesn't count)."""
-        apps = self._page_call("GET", page_id, "subscribed_apps").get("data", [])
-        return any(
-            str(app.get("id")) == str(settings.META_APP_ID) and "leadgen" in (app.get("subscribed_fields") or [])
-            for app in apps
-        )
+        return "leadgen" in self._our_fields(page_id)
 
     def ad_account_currency(self, account_id: str) -> str:
         return self._call("GET", account_id, params={"fields": "currency"}).get("currency", "")
