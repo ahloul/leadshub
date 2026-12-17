@@ -164,6 +164,22 @@ class BuildTests(BuildSetup):
         MetaLaunch.objects.filter(pk=launch.pk).update(updated_at=timezone.now() - datetime.timedelta(minutes=6))
         self.assertEqual(self.build().status, MetaLaunch.Status.ACTIVE)
 
+    def test_an_account_deleted_while_meta_answers_is_refused(self):
+        """§4.2: a delete confirmed during the build's Meta calls wins; nothing is created on Meta."""
+        from adops import services as adops_services
+
+        list_lead_forms = self.meta.list_lead_forms
+
+        def delete_meanwhile(page_id):
+            adops_services.delete_ad_accounts(self.lead, [self.account.pk])
+            return list_lead_forms(page_id)
+
+        self.meta.list_lead_forms = delete_meanwhile
+        with self.assertRaisesMessage(build.LaunchError, "ad account"):
+            self.build()
+        self.assertFalse(MetaLaunch.objects.filter(campaign=self.campaign).exists())
+        self.assertEqual(self.meta.called("create_campaign"), [])
+
     def test_disabled_or_unconnected_account_is_refused(self):
         self.account.health = Health.DISABLED
         self.account.save()

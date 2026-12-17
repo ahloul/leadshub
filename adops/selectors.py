@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 
 from django.db.models import Count, Q
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from campaigns import selectors as campaign_selectors
 
@@ -14,8 +16,8 @@ MIN_BUSINESS_MANAGERS = 3
 
 
 def usable_accounts(channel):
-    """Healthy accounts a new or relaunched campaign on ``channel`` may run on."""
-    return AdAccount.objects.filter(channel=channel, health=Health.HEALTHY).select_related(
+    """Healthy accounts a new or relaunched campaign on ``channel`` may run on (never deleted ones)."""
+    return AdAccount.objects.alive().filter(channel=channel, health=Health.HEALTHY).select_related(
         "business_manager"
     )
 
@@ -25,6 +27,18 @@ def usable_account(channel, account_id):
     if not str(account_id or "").isdigit():
         return None
     return usable_accounts(channel).filter(pk=int(account_id)).first()
+
+
+def lock_usable_account(channel, account_id):
+    """``usable_account``, with its row locked until the transaction ends (§4.2).
+
+    Call it inside ``transaction.atomic`` just before saving what will run on
+    the account: a delete in progress is waited for and then seen, and a
+    delete that comes later waits and then sees what was saved.
+    """
+    if not str(account_id or "").isdigit():
+        return None
+    return usable_accounts(channel).select_for_update(of=("self",)).filter(pk=int(account_id)).first()
 
 
 def account_choices(channel):
@@ -89,11 +103,12 @@ class Spread:
 
 def spread():
     """How well the Meta accounts are spread (FR-6.11), for the queue's and the admin's warning."""
-    healthy = AdAccount.objects.filter(channel="meta", health=Health.HEALTHY)
+    alive = AdAccount.objects.alive().filter(channel="meta")
+    healthy = alive.filter(health=Health.HEALTHY)
     return Spread(
         healthy_accounts=healthy.count(),
-        business_managers=BusinessManager.objects.filter(ad_accounts__in=healthy).distinct().count(),
-        disabled_accounts=AdAccount.objects.filter(channel="meta", health=Health.DISABLED).count(),
+        business_managers=BusinessManager.objects.alive().filter(ad_accounts__in=healthy).distinct().count(),
+        disabled_accounts=alive.filter(health=Health.DISABLED).count(),
     )
 
 
@@ -103,7 +118,7 @@ def account(account_id):
 
 def healthy_accounts_to_check():
     """Healthy accounts for the network's own health check (the integration; ROADMAP Q24)."""
-    return AdAccount.objects.filter(health=Health.HEALTHY).order_by("pk")
+    return AdAccount.objects.alive().filter(health=Health.HEALTHY).order_by("pk")
 
 
 def with_running(accounts):
@@ -134,6 +149,57 @@ def with_running(accounts):
 
 def connected_business_managers():
     """Business Managers with a valid Facebook Login token, oldest first (US-META-01)."""
-    return BusinessManager.objects.filter(token_status=BusinessManager.TokenStatus.VALID).exclude(
+    return BusinessManager.objects.alive().filter(token_status=BusinessManager.TokenStatus.VALID).exclude(
         token_ciphertext=""
     ).order_by("created_at", "pk")
+
+
+@dataclass(frozen=True)
+class Running:
+    """What still runs on some ad accounts, so they can't be deleted (§4.2)."""
+
+    campaigns: int = 0
+    pools: int = 0
+    launches: int = 0
+    relaunch_tasks: int = 0
+
+    @property
+    def any(self):
+        return bool(self.campaigns or self.pools or self.launches or self.relaunch_tasks)
+
+    def describe(self):
+        """For example "2 running campaigns, 1 pool and 1 open relaunch task"."""
+        parts = []
+        if self.campaigns:
+            parts.append(ngettext("%(count)d running campaign", "%(count)d running campaigns", self.campaigns)
+                         % {"count": self.campaigns})
+        if self.pools:
+            parts.append(ngettext("%(count)d pool", "%(count)d pools", self.pools) % {"count": self.pools})
+        if self.launches:
+            parts.append(ngettext("%(count)d Meta build", "%(count)d Meta builds", self.launches)
+                         % {"count": self.launches})
+        if self.relaunch_tasks:
+            parts.append(ngettext("%(count)d open relaunch task", "%(count)d open relaunch tasks",
+                                  self.relaunch_tasks) % {"count": self.relaunch_tasks})
+        if len(parts) < 2:
+            return "".join(parts)
+        return _("%(list)s and %(last)s") % {"list": ", ".join(parts[:-1]), "last": parts[-1]}
+
+
+def running_on(account_ids):
+    """``Running``, summed over ``account_ids``: campaigns and pools as the admin's column counts them,
+    Meta builds that hold the account, and open relaunch tasks off it."""
+    # Imported here: both apps import adops at load time.
+    from ad_channels import selectors as launch_selectors
+    from reviews import selectors as review_selectors
+
+    account_ids = list(account_ids)
+    counts = with_running(AdAccount.objects.filter(pk__in=account_ids)).values_list(
+        "running_singles", "running_pools"
+    )
+    return Running(
+        campaigns=sum(singles for singles, _pools in counts),
+        pools=sum(pools for _singles, pools in counts),
+        launches=sum(launch_selectors.live_launch_counts(account_ids).values()),
+        relaunch_tasks=sum(review_selectors.open_relaunch_counts(account_ids).values()),
+    )

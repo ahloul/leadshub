@@ -3,14 +3,14 @@
 import datetime
 import statistics
 
-from django.db.models import Case, IntegerField, Value, When
+from django.db.models import Case, Count, IntegerField, Value, When
 from django.utils import timezone
 
 from accounts import selectors as account_selectors
 from adops import selectors as adops_selectors
 from campaigns import selectors as campaign_selectors
 
-from .models import NEAR_BREACH, Brief, ReviewTask, TaskStatus
+from .models import NEAR_BREACH, Brief, Kind, ReviewTask, TaskStatus
 
 REVIEW = "accounts.review_campaign_tasks"
 
@@ -150,3 +150,13 @@ def account_spread():
 def pool_members(pool_id):
     """A pool's campaigns, for a pool's relaunch task."""
     return campaign_selectors.pool_members(pool_id)
+
+
+def open_relaunch_counts(account_ids):
+    """``{ad_account_id: tasks}``: open relaunch tasks moving work off each account (FR-6.12)."""
+    rows = (
+        ReviewTask.objects.filter(kind=Kind.RELAUNCH, status=TaskStatus.OPEN, relaunch_from_id__in=account_ids)
+        .values("relaunch_from_id")
+        .annotate(count=Count("pk"))
+    )
+    return {row["relaunch_from_id"]: row["count"] for row in rows}

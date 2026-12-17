@@ -56,6 +56,19 @@ class ConnectBusinessTests(TestCase):
         typed.refresh_from_db()
         self.assertTrue(typed.has_valid_token)
 
+    def test_connecting_a_deleted_business_brings_it_back(self):
+        from django.utils import timezone
+
+        old = BusinessManager.objects.create(name="Old BM", external_id="111", deleted_at=timezone.now())
+        # No token is left to protect, so the right to replace one isn't needed.
+        bm, created = connect_business("c", "u", may_replace=lambda existing: False)
+        self.assertFalse(created)
+        self.assertEqual(bm.pk, old.pk)
+        old.refresh_from_db()
+        self.assertIsNone(old.deleted_at)
+        self.assertIsNone(old.deleted_by)
+        self.assertTrue(old.has_valid_token)
+
     def test_a_name_already_used_by_another_manager_is_made_unique(self):
         BusinessManager.objects.create(name="BM One", external_id="999")
         bm, created = connect_business("c", "u")
@@ -211,6 +224,47 @@ class ConnectViewTests(TestCase):
         bm = make_connected_bm()
         self.assertContains(self.client.get(BM_URL), "Connect with Facebook")
         self.assertContains(self.client.get(f"{BM_URL}{bm.pk}/change/"), "Reconnect with Facebook")
+
+    def test_deleting_a_manager_from_the_list_and_its_page(self):
+        bm = make_connected_bm()
+        make_ad_account(business_manager=bm)
+        page = f"{BM_URL}{bm.pk}/change/"
+        self.assertContains(self.client.get(page), "delete_business_manager/")
+        self.assertContains(self.client.get(f"{BM_URL}{bm.pk}/delete_business_manager/"),
+                            "Delete these Business Managers?")
+        data = {"action": "delete_business_managers", "_selected_action": [str(bm.pk)]}
+        self.assertContains(self.client.post(BM_URL, data), "Their ad accounts are deleted with them")
+        done = self.client.post(BM_URL, {**data, "post": "yes"}, follow=True)
+        self.assertContains(done, "1 Business Manager deleted.")
+        self.assertNotContains(self.client.get(BM_URL), "BM One")
+        self.assertContains(self.client.get(BM_URL + "?deleted=yes"), "BM One")
+        deleted = self.client.get(page)
+        self.assertNotContains(deleted, "Reconnect with Facebook")
+        self.assertNotContains(deleted, "delete_business_manager/")
+
+    def test_connect_with_facebook_brings_back_a_deleted_manager_and_its_accounts(self):
+        from adops import services
+
+        bm = make_connected_bm()
+        gone = make_ad_account(external_id="act_1", business_manager=bm)
+        services.delete_business_managers(make_user("lead", Role.MEDIA_BUYER, Role.MEDIA_BUYING_LEAD), [bm.pk])
+        self.meta.accounts = {"111": [account("act_1")]}
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "1 brought back")
+        bm.refresh_from_db()
+        gone.refresh_from_db()
+        self.assertFalse(bm.is_deleted)
+        self.assertTrue(bm.has_valid_token)
+        self.assertFalse(gone.is_deleted)
+
+    def test_a_manager_counts_only_its_live_accounts(self):
+        bm = make_connected_bm()
+        make_ad_account(business_manager=bm)
+        gone = make_ad_account(business_manager=bm)
+        gone.deleted_at = gone.created_at
+        gone.save(update_fields=["deleted_at"])
+        self.assertEqual(self.client.get(BM_URL).context["cl"].result_list.get(pk=bm.pk).account_count, 1)
 
     def test_callback_returns_to_the_language_it_started_in(self):
         self.start(self.CONNECT.replace("/en/", "/ar/"))

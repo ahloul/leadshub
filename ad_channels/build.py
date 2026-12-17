@@ -289,6 +289,10 @@ def build_options(campaign, *, ad_account=None, page_id="") -> BuildOptions:
 def _claim(campaign, account, page, form, launched_by, now, settings, currency, fx_rate):
     """Lock the campaign's launch row and mark it building, or refuse."""
     with transaction.atomic():
+        # The account may have been deleted or disabled during the Meta calls
+        # before this; locked, so a delete can't pass until this build is saved (§4.2).
+        if adops_selectors.lock_usable_account("meta", account.pk) is None:
+            raise LaunchError(_("That ad account can't take a campaign right now. Choose another one."))
         launch = MetaLaunch.objects.select_for_update().filter(campaign=campaign).first()
         if launch is not None:
             if launch.status == MetaLaunch.Status.BUILDING and not launch.is_stale_build(now):

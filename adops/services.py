@@ -6,6 +6,12 @@ wait in staging; ``campaigns.services.halt_on_account``) and one relaunch
 task per ad set opens in the review queue, due in four hours, with a brief
 for a healthy account (``reviews.services.open_relaunch_task``).
 
+``delete_ad_accounts`` / ``delete_business_managers`` (§4.2): staff stop using
+an account or a manager. Only ``deleted_at`` is set, so campaign history keeps
+pointing at it, and it is refused while anything runs on it. Nothing changes
+on Meta. Connect/Reconnect brings them back (``store_meta_token``,
+``load_meta_ad_accounts``).
+
 ``restore_account``: Meta reinstated it. It takes new campaigns again;
 campaigns already being relaunched stay on their tasks.
 
@@ -118,6 +124,87 @@ def restore_account(actor, account_id, reason="", now=None):
     )
 
 
+def account_delete_blockers(accounts):
+    """One message per account in ``accounts`` that can't be deleted, naming what runs on it (§4.2)."""
+    blocked = []
+    for account in accounts:
+        running = selectors.running_on([account.pk])
+        if running.any:
+            blocked.append(
+                _("%(code)s can't be deleted while something runs on it: %(what)s. "
+                  "Stop or move them first, then delete it.")
+                % {"code": account.code, "what": running.describe()}
+            )
+    return blocked
+
+
+def manager_delete_blockers(managers):
+    """One message per Business Manager in ``managers`` with anything running on its ad accounts."""
+    blocked = []
+    for manager in managers:
+        running = selectors.running_on(manager.ad_accounts.alive().values_list("pk", flat=True))
+        if running.any:
+            blocked.append(
+                _("%(bm)s can't be deleted while something runs on its ad accounts: %(what)s. "
+                  "Stop or move them first, then delete it.")
+                % {"bm": manager, "what": running.describe()}
+            )
+    return blocked
+
+
+def _mark_deleted(obj, actor, now, *more_fields):
+    obj.deleted_at, obj.deleted_by = now, actor
+    obj.save(update_fields=["deleted_at", "deleted_by", *more_fields])
+
+
+@transaction.atomic
+def delete_ad_accounts(actor, account_ids, now=None) -> int:
+    """Soft delete the ad accounts ``account_ids``; returns how many were deleted.
+
+    Already deleted ones are skipped. If anything runs on any of them
+    (checked now, with the rows locked), none is deleted: ``ValidationError``
+    with one message per blocked account.
+    """
+    _require(actor)
+    accounts = list(AdAccount.objects.alive().select_for_update().filter(pk__in=account_ids).order_by("pk"))
+    blocked = account_delete_blockers(accounts)
+    if blocked:
+        raise ValidationError(blocked, code="running")
+    now = now or timezone.now()
+    for account in accounts:
+        _mark_deleted(account, actor, now)
+    logger.info("%s deleted ad accounts %s", actor, [account.code for account in accounts])
+    return len(accounts)
+
+
+@transaction.atomic
+def delete_business_managers(actor, manager_ids, now=None) -> int:
+    """Soft delete the Business Managers ``manager_ids`` with their ad accounts; returns how many.
+
+    Their tokens are forgotten. Refused like ``delete_ad_accounts`` if
+    anything runs on any of their accounts.
+    """
+    _require(actor)
+    managers = list(
+        BusinessManager.objects.alive().select_for_update().filter(pk__in=manager_ids).order_by("pk")
+    )
+    accounts = list(
+        AdAccount.objects.alive().select_for_update().filter(business_manager__in=managers).order_by("pk")
+    )
+    blocked = manager_delete_blockers(managers)
+    if blocked:
+        raise ValidationError(blocked, code="running")
+    now = now or timezone.now()
+    for account in accounts:
+        _mark_deleted(account, actor, now)
+    for manager in managers:
+        manager.token_ciphertext = manager.token_hint = manager.token_error = ""
+        manager.token_status = BusinessManager.TokenStatus.NONE
+        _mark_deleted(manager, actor, now, "token_ciphertext", "token_hint", "token_error", "token_status")
+    logger.info("%s deleted Business Managers %s", actor, [manager.name for manager in managers])
+    return len(managers)
+
+
 def check_health(now=None):
     """Ask each network about its healthy accounts; disable those it reports disabled. Returns how many.
 
@@ -160,6 +247,23 @@ def _free_name(name, business_id):
     return name[: NAME_LENGTH - len(suffix)] + suffix
 
 
+def deleted_ad_account(channel, external_id):
+    """The deleted account with this ID, which adding it again brings back, or None."""
+    return AdAccount.objects.deleted().filter(channel=channel, external_id=external_id).first()
+
+
+def deleted_business_manager(external_id):
+    """The deleted Business Manager with this Meta ID, which adding it again brings back, or None."""
+    if not external_id:
+        return None
+    return BusinessManager.objects.deleted().filter(external_id=external_id).first()
+
+
+def undelete(obj):
+    """Clear ``deleted_at`` / ``deleted_by`` on ``obj``; the caller saves it."""
+    obj.deleted_at = obj.deleted_by = None
+
+
 @transaction.atomic
 def store_meta_token(*, business_id, name, token, expected=None, may_replace=lambda bm: True):
     """Save the token Facebook Login gave for ``business_id``. Returns ``(manager, created)``.
@@ -168,6 +272,7 @@ def store_meta_token(*, business_id, name, token, expected=None, may_replace=lam
     typed in by hand), or creates one. ``expected`` is the one being
     reconnected; ``may_replace(manager)`` says whether the person may replace
     an existing manager's token. Raises ``ValidationError`` when refused.
+    A deleted manager comes back (§4.2); it has no token left to replace.
     """
     manager = BusinessManager.objects.select_for_update().filter(external_id=business_id).first()
     if expected is not None and (manager is None or manager.pk != expected.pk):
@@ -176,13 +281,14 @@ def store_meta_token(*, business_id, name, token, expected=None, may_replace=lam
             code="different",
         )
     created = manager is None
-    if not created and not may_replace(manager):
+    if not created and not manager.is_deleted and not may_replace(manager):
         raise ValidationError(
             _("%(bm)s is already connected, and you may not change it. Nothing was changed.") % {"bm": manager},
             code="replace",
         )
     if created:
         manager = BusinessManager(name=_free_name(name, business_id), external_id=business_id)
+    undelete(manager)
     manager.set_token(token)
     manager.token_status = BusinessManager.TokenStatus.VALID
     manager.token_error = ""
@@ -193,11 +299,15 @@ def store_meta_token(*, business_id, name, token, expected=None, may_replace=lam
 
 @dataclass(frozen=True)
 class LoadResult:
-    """What ``load_meta_ad_accounts`` did: accounts created, updated and left with another manager."""
+    """What ``load_meta_ad_accounts`` did: accounts created, updated and left with another manager.
+
+    ``restored``: deleted accounts brought back, also counted in ``updated``.
+    """
 
     created: int = 0
     updated: int = 0
     skipped: int = 0
+    restored: int = 0
 
 
 ACCOUNT_NAME_LENGTH = AdAccount._meta.get_field("name").max_length
@@ -216,6 +326,7 @@ def load_meta_ad_accounts(manager, accounts, *, now=None) -> LoadResult:
     disable action, which halt campaigns. An account under another manager
     (or none) moves here only if this business owns it, or it had none.
     Accounts Meta no longer lists, and Google accounts, are left alone.
+    A deleted account Meta lists comes back (§4.2), keeping its health.
     """
     now = now or timezone.now()
     by_id = {info.id: info for info in accounts}
@@ -223,7 +334,7 @@ def load_meta_ad_accounts(manager, accounts, *, now=None) -> LoadResult:
         account.external_id: account
         for account in AdAccount.objects.select_for_update().filter(channel="meta", external_id__in=by_id)
     }
-    created = updated = skipped = 0
+    created = updated = skipped = restored = 0
     for external_id, info in by_id.items():
         name = (info.name or "")[:ACCOUNT_NAME_LENGTH]
         account = existing.get(external_id)
@@ -244,13 +355,19 @@ def load_meta_ad_accounts(manager, accounts, *, now=None) -> LoadResult:
         if not moves_here:
             skipped += 1
             continue
+        if account.is_deleted:
+            undelete(account)
+            restored += 1
         account.name = name
         account.currency = info.currency or account.currency
         account.business_manager = manager
-        account.save(update_fields=["name", "currency", "business_manager"])
+        account.save(update_fields=["name", "currency", "business_manager", "deleted_at", "deleted_by"])
         updated += 1
-    logger.info("Loaded Meta ad accounts of %s: %d created, %d updated, %d skipped", manager, created, updated, skipped)
-    return LoadResult(created=created, updated=updated, skipped=skipped)
+    logger.info(
+        "Loaded Meta ad accounts of %s: %d created, %d updated (%d restored), %d skipped",
+        manager, created, updated, restored, skipped,
+    )
+    return LoadResult(created=created, updated=updated, skipped=skipped, restored=restored)
 
 
 def record_token_check(manager, *, error="", rejected=False, now=None):
