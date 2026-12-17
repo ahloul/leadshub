@@ -194,6 +194,49 @@ class ReadCallsTests(TestCase):
             meta_client.MetaClient(TOKEN).find_by_name("act_1", "campaigns", "LH-C-0002 · A · 3f9a2c")
         self.assertEqual(listed.call_args.kwargs["params"]["filtering"][0]["value"], "LH-C-0002 · A · 3f9a2c")
 
+    def page_call(self, answer):
+        """Mock ``_call``: the Page token lookup, then ``answer`` for the edge."""
+        return mock.patch.object(
+            meta_client.MetaClient, "_call", side_effect=[{"access_token": "PAGE"}, answer]
+        )
+
+    @override_settings(META_APP_SECRET="app-secret-xyz")
+    def test_subscribe_page_posts_leadgen_with_the_page_token(self):
+        """§4.3: Meta sends leadgen webhooks only for Pages subscribed to the app."""
+        with self.page_call({"success": True}) as call:
+            meta_client.MetaClient(TOKEN).subscribe_page("p1")
+        args, kwargs = call.call_args
+        self.assertEqual(args, ("POST", "p1", "subscribed_apps"))
+        self.assertEqual(kwargs["params"]["subscribed_fields"], "leadgen")
+        self.assertEqual(kwargs["params"]["access_token"], "PAGE")
+        self.assertIn("appsecret_proof", kwargs["params"])
+        self.assertIn("PAGE", kwargs["secrets"])
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_page_subscribed_true_for_our_app_with_leadgen(self):
+        with self.page_call({"data": [{"id": "42", "subscribed_fields": ["leadgen", "feed"]}]}):
+            self.assertTrue(meta_client.MetaClient(TOKEN).page_subscribed("p1"))
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_page_subscribed_false_without_leadgen(self):
+        with self.page_call({"data": [{"id": "42", "subscribed_fields": ["feed"]}]}):
+            self.assertFalse(meta_client.MetaClient(TOKEN).page_subscribed("p1"))
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_page_subscribed_false_for_another_app(self):
+        with self.page_call({"data": [{"id": "7", "subscribed_fields": ["leadgen"]}]}):
+            self.assertFalse(meta_client.MetaClient(TOKEN).page_subscribed("p1"))
+
+    @override_settings(META_APP_SECRET="app-secret-xyz")
+    def test_lead_forms_still_read_with_the_page_token(self):
+        forms = {"data": [{"id": "f1", "name": "A", "status": "ACTIVE"}, {"id": "f2", "status": "ARCHIVED"}]}
+        with self.page_call(forms) as call:
+            found = meta_client.MetaClient(TOKEN).list_lead_forms("p1")
+        self.assertEqual([f.id for f in found], ["f1"])
+        args, kwargs = call.call_args
+        self.assertEqual(args, ("GET", "p1", "leadgen_forms"))
+        self.assertEqual(kwargs["params"]["access_token"], "PAGE")
+
     def test_lead_errors_are_scrubbed(self):
         body = json.dumps({"error": {"message": f"bad {TOKEN}", "code": 100}})
         error = FacebookRequestError("boom", {"method": "GET", "path": "/x"}, 400, {}, body)

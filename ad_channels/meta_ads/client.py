@@ -215,18 +215,37 @@ class MetaClient:
         return list(found.values())
 
     @sensitive_variables("page_token")
-    def list_lead_forms(self, page_id: str) -> list[LeadFormInfo]:
-        """The page's active instant forms. Reading them needs the page's own token, never kept."""
+    def _page_call(self, method: str, page_id: str, edge: str, params: dict | None = None) -> dict:
+        """A call on one of the page's edges with the page's own token, fetched each time and never kept."""
         page_token = self._call("GET", page_id, params={"fields": "access_token"}).get("access_token", "")
         # The session's appsecret_proof is for the Business Manager's token, so a
         # call with another token must carry that token's own proof (Meta error 100).
         proof = hmac.new(settings.META_APP_SECRET.encode(), page_token.encode(), hashlib.sha256).hexdigest()
-        forms = self._list(
-            page_id, "leadgen_forms",
-            params={"fields": "id,name,status", "access_token": page_token, "appsecret_proof": proof},
+        return self._call(
+            method, page_id, edge,
+            params={**(params or {}), "access_token": page_token, "appsecret_proof": proof},
             secrets=(page_token,),
         )
-        return [LeadFormInfo(id=f["id"], name=f.get("name", "")) for f in forms if f.get("status") == "ACTIVE"]
+
+    def list_lead_forms(self, page_id: str) -> list[LeadFormInfo]:
+        """The page's active instant forms."""
+        forms = self._page_call("GET", page_id, "leadgen_forms", {"fields": "id,name,status", "limit": 100})
+        return [
+            LeadFormInfo(id=f["id"], name=f.get("name", ""))
+            for f in forms.get("data", []) if f.get("status") == "ACTIVE"
+        ]
+
+    def subscribe_page(self, page_id: str) -> None:
+        """Subscribe the page to this app's ``leadgen`` webhook (SRS §4.3). Doing it twice is harmless."""
+        self._page_call("POST", page_id, "subscribed_apps", {"subscribed_fields": "leadgen"})
+
+    def page_subscribed(self, page_id: str) -> bool:
+        """Whether the page sends this app its ``leadgen`` webhooks now (another app's subscription doesn't count)."""
+        apps = self._page_call("GET", page_id, "subscribed_apps").get("data", [])
+        return any(
+            str(app.get("id")) == str(settings.META_APP_ID) and "leadgen" in (app.get("subscribed_fields") or [])
+            for app in apps
+        )
 
     def ad_account_currency(self, account_id: str) -> str:
         return self._call("GET", account_id, params={"fields": "currency"}).get("currency", "")
