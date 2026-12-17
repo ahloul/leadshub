@@ -207,8 +207,16 @@ another Business Manager moves only if this business owns it. Nothing is
 deleted. If Meta fails while loading, the token is kept and the admin shows
 a warning; reconnect to try again.
 
-Each Business Manager's token needs `leads_retrieval` (set in the Facebook
-Login configuration, `.env.example`), the Pages as assets, and the app
+Connecting (or reconnecting) also subscribes every Page the business can use
+(owned and shared) to the app's `leadgen` webhook. A Page Meta refuses is
+named in the admin with Meta's full error; the connection is kept. Nothing
+about Pages is stored: "Build on Meta" asks Meta whether the chosen Page is
+subscribed and refuses it otherwise, with "Reconnect <Business Manager> with
+Facebook first".
+
+Each Business Manager's token needs `leads_retrieval` and
+`pages_manage_metadata` (set in the Facebook Login configuration,
+`.env.example`), the Pages as assets, and the app
 allowed under each Page's *Settings → Leads access* (Lead Access Manager),
 or Meta answers "permission error" even with a valid token.
 
@@ -254,13 +262,16 @@ Both must be public HTTPS. For local work, expose port 8000 with a tunnel
    LeadsHub answers `<n>` with HTTP 200 when the token matches, and 403
    otherwise.
 2. Subscribe to the **`leadgen`** field of the Page object.
-3. Subscribe **each Page** the ads run from to the app (with a Page token):
+3. Each Page the ads run from must be subscribed to the app. Connect or
+   Reconnect with Facebook does it for every Page of the Business Manager
+   (section 2); it calls, with each Page's token:
 
    ```
    POST https://graph.facebook.com/<version>/<page_id>/subscribed_apps?subscribed_fields=leadgen
    ```
 
-   Pages added later need this too.
+   A Page shared with the Business Manager later needs a Reconnect: until
+   then "Build on Meta" refuses it.
 4. The app must be **Live** (not in development mode) to receive real leads
    from Pages it doesn't own.
 
@@ -404,6 +415,7 @@ like real ones: send them only to a campaign recorded for testing.
 | Leads are `failed` with "not connected yet" | `META_APP_ID` is empty, so `AD_PLATFORM_CLIENTS` keeps the manual client |
 | Leads are `failed` with "No Business Manager is connected" | Connect one in the admin (Ad accounts → Business Managers) |
 | Leads are `failed` with a Meta permission error | No connected Business Manager can read that Page's leads: its token lacks `leads_retrieval`, the Page isn't an asset of the System User, or the app isn't allowed in the Page's Leads access |
+| "Build on Meta" says the Page doesn't send its leads | The Page isn't subscribed to the app's `leadgen` webhook: it was shared after the last Connect, someone removed the app in the Page's settings, or the token lacks `pages_manage_metadata`. Reconnect the Business Manager and read the Page's message |
 | Leads are `unmapped` with an empty routing ID | `fetch_lead` didn't ask for `adset_id` in `fields` |
 | Leads are `unmapped` with a routing ID | No campaign or pool was recorded with that ID yet. They are delivered when it is (`route_waiting`); check the ID typed on "Create campaign" |
 | A Google lead is `test` and no broker got it | It was sent with "Send test data" (`is_test: true`). Test leads are never routed; that is intended |

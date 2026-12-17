@@ -159,7 +159,10 @@ live views and base templates. The domain apps:
     `services.load_meta_ad_accounts`: new ones healthy if active on Meta,
     otherwise disabled; known ones keep their health). Adding a Meta ad
     account by hand under a connected manager is checked against Meta. No
-    schedule or Sync button loads accounts.
+    schedule or Sync button loads accounts. Connect/Reconnect also
+    subscribes every Page of the business to the `leadgen` webhook
+    (`meta_sync.subscribe_pages`); nothing about Pages is stored, and
+    "Build on Meta" refuses a Page Meta says isn't subscribed.
   - Deleting a Business Manager or an ad account (admin actions and each
     page's Delete, `services.delete_ad_accounts` /
     `delete_business_managers`) only sets `deleted_at`. It is refused, with

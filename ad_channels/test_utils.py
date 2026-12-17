@@ -128,6 +128,7 @@ class FakeMetaLauncher:
         self.currency = "USD"
         self.pages = {"111": [PageInfo(id="p1", name="LeadsHub Homes", instagram_actor_id="ig1", owned=True)]}
         self.forms = {"p1": [LeadFormInfo(id="f1", name="Buyers form")]}
+        self.subscribed = {"p1"}  # pages that send leadgen webhooks to the app (§4.3)
         self.interests = {"real estate": "600", "compounds": "700"}
         self.existing = {}  # (edge, name) -> id, for find_by_name, under any parent
         self.video_ready_answer = True
@@ -161,6 +162,10 @@ class FakeMetaLauncher:
     def list_lead_forms(self, page_id):
         self._record("list_lead_forms", page_id=page_id)
         return list(self.forms.get(page_id, []))
+
+    def page_subscribed(self, page_id):
+        self._record("page_subscribed", page_id=page_id)
+        return page_id in self.subscribed
 
     def ad_account_currency(self, account_id):
         self._record("ad_account_currency", account_id=account_id)

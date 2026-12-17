@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 16:01+0200\n"
+"POT-Creation-Date: 2026-12-17 04:21+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -301,13 +301,13 @@ msgstr "درجة التقييم"
 
 #: accounts/models.py:69 ad_channels/models.py:78 campaigns/admin.py:272
 #: campaigns/models.py:202 campaigns/models.py:270 campaigns/models.py:666
-#: creatives/admin.py:65 creatives/models.py:146 leads/models.py:88
+#: creatives/admin.py:65 creatives/models.py:147 leads/models.py:88
 #: reviews/models.py:62
 msgid "status"
 msgstr "الحالة"
 
 #: accounts/models.py:83 campaigns/models.py:298 campaigns/models.py:635
-#: catalog/models.py:34 catalog/models.py:55 creatives/models.py:112
+#: catalog/models.py:34 catalog/models.py:55 creatives/models.py:113
 msgid "developer"
 msgstr "المطوّر"
 
@@ -316,9 +316,9 @@ msgid ""
 "Only for a developer's own office: it also sees this developer's projects."
 msgstr "لمكتب المطوّر نفسه فقط: يرى أيضًا مشروعات هذا المطوّر."
 
-#: accounts/models.py:86 adops/models.py:68 adops/models.py:128
+#: accounts/models.py:86 adops/models.py:97 adops/models.py:164
 #: campaigns/models.py:216 campaigns/models.py:391 campaigns/models.py:679
-#: campaigns/models.py:796 creatives/models.py:172
+#: campaigns/models.py:796 creatives/models.py:173
 msgid "created at"
 msgstr "تاريخ الإنشاء"
 
@@ -1019,7 +1019,7 @@ msgstr ""
 "يحاسب هذا الحساب الإعلاني بعملة %(currency)s. تُطلق الحملات على الحسابات "
 "بالدولار والجنيه فقط."
 
-#: ad_channels/build.py:200 ad_channels/build.py:214 ad_channels/build.py:281
+#: ad_channels/build.py:214 ad_channels/build.py:305
 msgid "That ad account can't take a campaign right now. Choose another one."
 msgstr "لا يمكن لهذا الحساب الإعلاني استقبال حملة الآن. اختر حسابًا آخر."
 
@@ -1036,7 +1036,16 @@ msgstr "حملات صفحة الهبوط الخاصة بالمنصة لا تُط
 msgid "The broker's own page isn't verified yet. Verify it before launching."
 msgstr "صفحة الوسيط الخاصة لم يتم التحقق منها بعد. تحقق منها قبل الإطلاق."
 
-#: ad_channels/build.py:258
+#: ad_channels/build.py:255
+#, python-format
+msgid ""
+"This Page doesn't send its leads to LeadsHub. Reconnect %(bm)s with Facebook "
+"first."
+msgstr ""
+"هذه الصفحة لا ترسل عملاءها المحتملين إلى LeadsHub. أعد ربط %(bm)s بفيسبوك "
+"أولًا."
+
+#: ad_channels/build.py:265
 msgid ""
 "No Meta ad account is ready. Connect or reconnect a Business Manager with "
 "Facebook to load its ad accounts."
@@ -1044,7 +1053,7 @@ msgstr ""
 "لا يوجد حساب إعلاني جاهز على Meta. اربط مدير أعمال بفيسبوك أو أعد ربطه "
 "لتحميل حساباته الإعلانية."
 
-#: ad_channels/build.py:272
+#: ad_channels/build.py:279
 msgid ""
 "This Business Manager can't use any Facebook page. Share the page with it in "
 "Meta first."
@@ -1052,7 +1061,7 @@ msgstr ""
 "لا يستطيع مدير الأعمال هذا استخدام أي صفحة فيسبوك. شارك الصفحة معه في ميتا "
 "أولًا."
 
-#: ad_channels/build.py:278
+#: ad_channels/build.py:288
 msgid ""
 "This page has no active lead form. Create one in Meta, then choose the page "
 "again."
@@ -1060,28 +1069,28 @@ msgstr ""
 "لا يوجد في هذه الصفحة نموذج عملاء محتملين نشط. أنشئ نموذجًا في ميتا، ثم اختر "
 "الصفحة مرة أخرى."
 
-#: ad_channels/build.py:295 ad_channels/build.py:337
+#: ad_channels/build.py:309 ad_channels/build.py:351
 msgid "This campaign is already being built on Meta. Wait a moment."
 msgstr "هذه الحملة قيد البناء على ميتا بالفعل. انتظر قليلًا."
 
-#: ad_channels/build.py:297
+#: ad_channels/build.py:311
 msgid "This campaign is already on Meta."
 msgstr "هذه الحملة موجودة على Meta بالفعل."
 
-#: ad_channels/build.py:300
+#: ad_channels/build.py:314
 #, python-format
 msgid ""
 "This build already started on %(account)s. Build again there, or discard it "
 "first."
 msgstr "بدأ هذا البناء على %(account)s. أعد البناء هناك، أو تجاهله أولًا."
 
-#: ad_channels/build.py:307
+#: ad_channels/build.py:321
 #, python-format
 msgid ""
 "This build already started as “%(name)s”. Discard the build to rename it."
 msgstr "بدأ هذا البناء باسم «%(name)s». تجاهل البناء لتغيير الاسم."
 
-#: ad_channels/build.py:323
+#: ad_channels/build.py:337
 msgid ""
 "The ad set is already on Meta with the saved settings. Discard the build to "
 "change them."
@@ -1089,104 +1098,104 @@ msgstr ""
 "المجموعة الإعلانية موجودة بالفعل على ميتا بالإعدادات المحفوظة. احذف البناء "
 "لتغييرها."
 
-#: ad_channels/build.py:348
+#: ad_channels/build.py:362
 msgid "Only Meta campaigns launch here."
 msgstr "تُطلق هنا حملات ميتا فقط."
 
-#: ad_channels/build.py:353
+#: ad_channels/build.py:367
 #, python-format
 msgid "%(title)s is no longer published or its offer ended."
 msgstr "لم تعد %(title)s منشورة أو انتهى عرضها."
 
-#: ad_channels/build.py:356
+#: ad_channels/build.py:370
 #, python-format
 msgid "%(title)s is a %(type)s; only images and reels launch on Meta for now."
 msgstr "%(title)s من نوع %(type)s؛ تُطلق الصور والريلز فقط على ميتا حاليًا."
 
-#: ad_channels/build.py:409
+#: ad_channels/build.py:423
 #, python-format
 msgid ""
 "The file of %(title)s can't be read. Ask a Content Manager to upload it "
 "again."
 msgstr "تعذّرت قراءة ملف %(title)s. اطلب من مدير المحتوى رفعه مرة أخرى."
 
-#: ad_channels/build.py:419
+#: ad_channels/build.py:433
 #, python-format
 msgid ""
 "Meta is still processing the video of %(title)s. Build again in a minute."
 msgstr "ما زالت ميتا تعالج فيديو %(title)s. أعد البناء بعد دقيقة."
 
-#: ad_channels/build.py:486
+#: ad_channels/build.py:500
 msgid ""
 "This Business Manager can't use that Facebook page. Choose the page again."
 msgstr ""
 "لا يستطيع مدير الأعمال هذا استخدام صفحة فيسبوك تلك. اختر الصفحة مرة أخرى."
 
-#: ad_channels/build.py:489
+#: ad_channels/build.py:503
 msgid "This campaign runs on the broker's own page. Choose that page."
 msgstr "تعمل هذه الحملة على صفحة الوسيط الخاصة. اختر تلك الصفحة."
 
-#: ad_channels/build.py:490
+#: ad_channels/build.py:504
 msgid ""
 "Dark page campaigns run on a page the platform owns. Choose one of those."
 msgstr "تعمل حملات الصفحة الداكنة على صفحة تملكها المنصة. اختر إحداها."
 
-#: ad_channels/build.py:493
+#: ad_channels/build.py:509
 msgid "That lead form isn't active on the page. Choose the form again."
 msgstr "نموذج العملاء المحتملين هذا غير نشط على الصفحة. اختر النموذج مرة أخرى."
 
-#: ad_channels/build.py:509
+#: ad_channels/build.py:525
 msgid ""
 "Something went wrong while building. Build again; if it keeps failing, tell "
 "a developer."
 msgstr "حدث خطأ أثناء البناء. أعد البناء؛ وإن استمر الفشل فأبلغ مطورًا."
 
-#: ad_channels/build.py:566
+#: ad_channels/build.py:582
 msgid "Only a build that failed can be discarded."
 msgstr "لا يمكن تجاهل إلا بناء تعذّر."
 
-#: ad_channels/build.py:596
+#: ad_channels/build.py:612
 msgid "This campaign isn't running on Meta."
 msgstr "هذه الحملة لا تعمل على ميتا."
 
-#: ad_channels/build.py:620
+#: ad_channels/build.py:636
 msgid "Someone changed this campaign meanwhile. Reload the page and try again."
 msgstr "غيّر شخص آخر هذه الحملة في الأثناء. أعد تحميل الصفحة وحاول مرة أخرى."
 
-#: ad_channels/build.py:673
+#: ad_channels/build.py:689
 msgid "Enter a budget above zero."
 msgstr "أدخل ميزانية أكبر من صفر."
 
-#: ad_channels/build.py:675
+#: ad_channels/build.py:691
 msgid "Choose an end date after today."
 msgstr "اختر تاريخ انتهاء بعد اليوم."
 
-#: ad_channels/build.py:677
+#: ad_channels/build.py:693
 #, python-format
 msgid "The end date can't be before the start, %(date)s."
 msgstr "لا يمكن أن يكون تاريخ الانتهاء قبل البداية، %(date)s."
 
-#: ad_channels/build.py:680 campaigns/services.py:283
+#: ad_channels/build.py:696 campaigns/services.py:283
 msgid "A total budget needs an end date."
 msgstr "تحتاج الميزانية الإجمالية إلى تاريخ انتهاء."
 
-#: ad_channels/meta_ads/sync.py:63 adops/services.py:280
+#: ad_channels/meta_ads/sync.py:67 adops/services.py:280
 #, python-format
 msgid "You picked a different business than %(bm)s. Nothing was changed."
 msgstr "اخترت نشاطًا تجاريًا غير %(bm)s. لم يتغيّر شيء."
 
-#: ad_channels/meta_ads/sync.py:69
+#: ad_channels/meta_ads/sync.py:73
 #, python-format
 msgid "Meta refused the connection: %(reason)s"
 msgstr "رفضت Meta الربط: %(reason)s"
 
-#: ad_channels/meta_ads/sync.py:132
+#: ad_channels/meta_ads/sync.py:170
 #, python-format
 msgid ""
 "Reconnect %(bm)s with Facebook first, so Meta can confirm the ad account."
 msgstr "أعد ربط %(bm)s بفيسبوك أولًا، لكي تؤكد Meta الحساب الإعلاني."
 
-#: ad_channels/meta_ads/sync.py:142
+#: ad_channels/meta_ads/sync.py:180
 #, python-format
 msgid "%(id)s isn't an ad account of %(bm)s on Meta."
 msgstr "%(id)s ليس حسابًا إعلانيًا لـ %(bm)s على Meta."
@@ -1212,7 +1221,7 @@ msgstr "متوقفة"
 msgid "campaign"
 msgstr "حملة"
 
-#: ad_channels/models.py:56 adops/models.py:131 adops/models.py:170
+#: ad_channels/models.py:56 adops/models.py:170 adops/models.py:213
 #: campaigns/models.py:617 campaigns/models.py:755
 msgid "ad account"
 msgstr "الحساب الإعلاني"
@@ -1289,7 +1298,7 @@ msgid "launched at"
 msgstr "وقت الإطلاق"
 
 #: ad_channels/models.py:97 campaigns/models.py:217 campaigns/models.py:392
-#: creatives/models.py:173 leads/models.py:202
+#: creatives/models.py:174 leads/models.py:202
 msgid "updated at"
 msgstr "آخر تحديث"
 
@@ -1309,7 +1318,7 @@ msgstr "تاريخ البدء"
 msgid "interests"
 msgstr "الاهتمامات"
 
-#: ad_channels/models.py:106 campaigns/models.py:348 creatives/models.py:179
+#: ad_channels/models.py:106 campaigns/models.py:348 creatives/models.py:180
 msgid "creatives"
 msgstr "المواد الإعلانية"
 
@@ -1392,7 +1401,7 @@ msgstr[5] "حُذف %(count)d مدير أعمال."
 msgid "Delete selected Business Managers"
 msgstr "حذف مديري الأعمال المحددين"
 
-#: adops/admin.py:251 adops/admin.py:550
+#: adops/admin.py:251 adops/admin.py:580
 msgid "Delete"
 msgstr "حذف"
 
@@ -1446,44 +1455,73 @@ msgid "Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated."
 msgstr ""
 "تم ربط %(bm)s: أُضيف %(created)d من الحسابات الإعلانية، وحُدّث %(updated)d."
 
-#: adops/admin.py:412
+#: adops/admin.py:411
+#, python-format
+msgid ""
+"Connected %(bm)s, but its Pages couldn't be subscribed to leads: %(reason)s. "
+"Reconnect to try again."
+msgstr ""
+"تم ربط %(bm)s، لكن تعذّر اشتراك صفحاته في العملاء المحتملين: %(reason)s. أعد "
+"الربط للمحاولة مرة أخرى."
+
+#: adops/admin.py:419
+#, python-format
+msgid "%(count)d Page now sends its leads to LeadsHub."
+msgid_plural "%(count)d Pages now send their leads to LeadsHub."
+msgstr[0] "لا توجد صفحات ترسل عملاءها المحتملين إلى LeadsHub."
+msgstr[1] "صفحة واحدة ترسل الآن عملاءها المحتملين إلى LeadsHub."
+msgstr[2] "صفحتان ترسلان الآن عملاءهما المحتملين إلى LeadsHub."
+msgstr[3] "%(count)d صفحات ترسل الآن عملاءها المحتملين إلى LeadsHub."
+msgstr[4] "%(count)d صفحة ترسل الآن عملاءها المحتملين إلى LeadsHub."
+msgstr[5] "%(count)d صفحة ترسل الآن عملاءها المحتملين إلى LeadsHub."
+
+#: adops/admin.py:428
+#, python-format
+msgid ""
+"%(page)s doesn't send its leads to LeadsHub: %(reason)s. Fix it in Meta, "
+"then reconnect."
+msgstr ""
+"الصفحة %(page)s لا ترسل عملاءها المحتملين إلى LeadsHub: %(reason)s. أصلح ذلك "
+"في ميتا ثم أعد الربط."
+
+#: adops/admin.py:442
 msgid "Connect with Facebook"
 msgstr "الربط عبر فيسبوك"
 
-#: adops/admin.py:416
+#: adops/admin.py:446
 msgid "Reconnect with Facebook"
 msgstr "إعادة الربط عبر فيسبوك"
 
-#: adops/admin.py:423
+#: adops/admin.py:453
 msgid "Recheck token with Meta"
 msgstr "إعادة التحقق من الرمز مع Meta"
 
-#: adops/admin.py:430
+#: adops/admin.py:460
 #, python-format
 msgid "%(bm)s: token is %(status)s."
 msgstr "%(bm)s: حالة الرمز %(status)s."
 
-#: adops/admin.py:443 adops/models.py:171
+#: adops/admin.py:473 adops/models.py:171
 msgid "ad accounts"
 msgstr "الحسابات الإعلانية"
 
-#: adops/admin.py:447
+#: adops/admin.py:477
 msgid "healthy"
 msgstr "سليم"
 
-#: adops/admin.py:451
+#: adops/admin.py:481
 msgid "token"
 msgstr "الرمز"
 
-#: adops/admin.py:462
+#: adops/admin.py:492
 msgid "health history"
 msgstr "سجل الحالة"
 
-#: adops/admin.py:529
+#: adops/admin.py:559
 msgid "Delete these ad accounts?"
 msgstr "حذف هذه الحسابات الإعلانية؟"
 
-#: adops/admin.py:531
+#: adops/admin.py:561
 msgid ""
 "They stay in LeadsHub's history but are offered nowhere. Nothing changes on "
 "Meta. Reconnecting their Business Manager brings them back."
@@ -1491,11 +1529,11 @@ msgstr ""
 "تبقى في سجل LeadsHub لكنها لا تُعرض في أي مكان. لا يتغير شيء على Meta. إعادة "
 "ربط مدير الأعمال الخاص بها تعيدها."
 
-#: adops/admin.py:534
+#: adops/admin.py:564
 msgid "All the selected ad accounts are already deleted."
 msgstr "كل الحسابات الإعلانية المحددة محذوفة بالفعل."
 
-#: adops/admin.py:536
+#: adops/admin.py:566
 #, python-format
 msgid "%(count)d ad account deleted."
 msgid_plural "%(count)d ad accounts deleted."
@@ -1506,19 +1544,19 @@ msgstr[3] "حُذفت %(count)d حسابات إعلانية."
 msgstr[4] "حُذف %(count)d حسابًا إعلانيًا."
 msgstr[5] "حُذف %(count)d حساب إعلاني."
 
-#: adops/admin.py:546
+#: adops/admin.py:576
 msgid "Delete selected ad accounts"
 msgstr "حذف الحسابات الإعلانية المحددة"
 
-#: adops/admin.py:573
+#: adops/admin.py:603
 msgid "code"
 msgstr "الرمز"
 
-#: adops/admin.py:580
+#: adops/admin.py:610
 msgid "running ad sets"
 msgstr "المجموعات الإعلانية العاملة"
 
-#: adops/admin.py:591
+#: adops/admin.py:621
 #, python-format
 msgid ""
 "Only %(accounts)d healthy Meta ad accounts across %(managers)d Business "
@@ -1528,15 +1566,15 @@ msgstr ""
 "مديري الأعمال. احتفظ بـ %(min_accounts)d حسابًا على الأقل موزعة على "
 "%(min_managers)d (FR-6.11)."
 
-#: adops/admin.py:612
+#: adops/admin.py:642
 msgid "You may not change this account."
 msgstr "لا يحق لك تغيير هذا الحساب."
 
-#: adops/admin.py:619
+#: adops/admin.py:649
 msgid "Mark disabled (Meta disabled them)"
 msgstr "وضع علامة «معطّل» (عطّلتها ميتا)"
 
-#: adops/admin.py:628
+#: adops/admin.py:658
 #, python-format
 msgid ""
 "%(count)d account marked disabled. Its campaigns are halted and their "
@@ -1561,7 +1599,7 @@ msgstr[5] ""
 "عُلِّم %(count)d حساب كمعطّل. أُوقفت حملاتها وأصبحت مهام إعادة إطلاقها في قائمة "
 "المراجعة."
 
-#: adops/admin.py:642
+#: adops/admin.py:672
 #, python-format
 msgid "%(count)d running ad set to relaunch"
 msgid_plural "%(count)d running ad sets to relaunch"
@@ -1572,11 +1610,11 @@ msgstr[3] "%(count)d مجموعات إعلانية عاملة لإعادة إط�
 msgstr[4] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 msgstr[5] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 
-#: adops/admin.py:651
+#: adops/admin.py:681
 msgid "Mark these ad accounts disabled?"
 msgstr "تعليم هذه الحسابات الإعلانية كمعطّلة؟"
 
-#: adops/admin.py:653
+#: adops/admin.py:683
 msgid ""
 "Their campaigns are halted at once: new leads wait in staging. A relaunch "
 "task, due in four hours, opens in the review queue for each ad set. Brokers "
@@ -1586,19 +1624,19 @@ msgstr ""
 "قائمة المراجعة مهمة إعادة إطلاق لكل مجموعة إعلانية، مستحقة خلال أربع ساعات. "
 "لا يلاحظ الوسطاء أي تغيير."
 
-#: adops/admin.py:656
+#: adops/admin.py:686
 msgid "All the selected accounts are already disabled."
 msgstr "كل الحسابات المحددة معطّلة بالفعل."
 
-#: adops/admin.py:657
+#: adops/admin.py:687
 msgid "Yes, mark them disabled"
 msgstr "نعم، علّمها كمعطّلة"
 
-#: adops/admin.py:662
+#: adops/admin.py:692
 msgid "Mark healthy again (Meta reinstated them)"
 msgstr "وضع علامة «سليم» من جديد (أعادتها ميتا)"
 
-#: adops/admin.py:671
+#: adops/admin.py:701
 #, python-format
 msgid "%(count)d account marked healthy."
 msgid_plural "%(count)d accounts marked healthy."
@@ -1609,11 +1647,11 @@ msgstr[3] "عُلِّمت %(count)d حسابات كسليمة."
 msgstr[4] "عُلِّم %(count)d حسابًا كسليم."
 msgstr[5] "عُلِّم %(count)d حساب كسليم."
 
-#: adops/admin.py:679
+#: adops/admin.py:709
 msgid "Mark these ad accounts healthy again?"
 msgstr "تعليم هذه الحسابات الإعلانية كسليمة من جديد؟"
 
-#: adops/admin.py:681
+#: adops/admin.py:711
 msgid ""
 "They can take new campaigns again. Campaigns already being relaunched stay "
 "on their tasks."
@@ -1621,11 +1659,11 @@ msgstr ""
 "يمكنها استقبال حملات جديدة مرة أخرى. الحملات التي يُعاد إطلاقها تبقى على "
 "مهامها."
 
-#: adops/admin.py:683
+#: adops/admin.py:713
 msgid "None of the selected accounts is disabled."
 msgstr "لا يوجد بين الحسابات المحددة حساب معطّل."
 
-#: adops/admin.py:684
+#: adops/admin.py:714
 msgid "Yes, mark them healthy"
 msgstr "نعم، علّمها كسليمة"
 
@@ -1701,7 +1739,7 @@ msgstr "مدير الأعمال"
 msgid "Business Managers"
 msgstr "مديرو الأعمال"
 
-#: adops/models.py:107 campaigns/models.py:319 campaigns/models.py:609
+#: adops/models.py:143 campaigns/models.py:319 campaigns/models.py:609
 #: campaigns/models.py:750 campaigns/models.py:843
 msgid "channel"
 msgstr "القناة"
@@ -2303,7 +2341,7 @@ msgid "connected accounts"
 msgstr "حسابات مرتبطة"
 
 #: campaigns/models.py:267 campaigns/models.py:677 campaigns/models.py:794
-#: creatives/models.py:170
+#: creatives/models.py:171
 msgid "created by"
 msgstr "أنشأها"
 
@@ -2312,17 +2350,17 @@ msgid "campaign type"
 msgstr "نوع الحملة"
 
 #: campaigns/models.py:290 campaigns/models.py:625 catalog/models.py:73
-#: creatives/models.py:120
+#: creatives/models.py:121
 msgid "project"
 msgstr "المشروع"
 
 #: campaigns/models.py:306 campaigns/models.py:643 catalog/models.py:41
-#: catalog/models.py:58 catalog/models.py:99 creatives/models.py:128
+#: catalog/models.py:58 catalog/models.py:99 creatives/models.py:129
 msgid "area"
 msgstr "المنطقة"
 
 #: campaigns/models.py:314 campaigns/models.py:651 catalog/models.py:48
-#: creatives/models.py:137
+#: creatives/models.py:138
 msgid "unit type"
 msgstr "نوع الوحدة"
 
@@ -2389,7 +2427,7 @@ msgstr "اختر عنصرين على الأقل من المنطقة والمطو
 msgid "Choose one of your pages or accounts for this channel."
 msgstr "اختر إحدى صفحاتك أو حساباتك لهذه القناة."
 
-#: campaigns/models.py:548 campaigns/services.py:654
+#: campaigns/models.py:548 campaigns/services.py:655
 #, python-format
 msgid "A campaign that is %(status)s can't do that."
 msgstr "لا يمكن تنفيذ ذلك على حملة حالتها %(status)s."
@@ -2406,7 +2444,7 @@ msgstr "معرّف المجموعة الإعلانية"
 msgid "The Meta ad set the pool runs on."
 msgstr "المجموعة الإعلانية في ميتا التي يعمل عليها التجمّع."
 
-#: campaigns/models.py:663 creatives/models.py:178
+#: campaigns/models.py:663 creatives/models.py:179
 msgid "creative"
 msgstr "مادة إعلانية"
 
@@ -2563,49 +2601,49 @@ msgstr "هذا الحساب موجود في قائمتك بالفعل."
 msgid "A campaign in review or live uses this account. Wait until it ends."
 msgstr "حملة قيد المراجعة أو قيد التشغيل تستخدم هذا الحساب. انتظر حتى تنتهي."
 
-#: campaigns/services.py:437 reviews/services.py:238
+#: campaigns/services.py:438 reviews/services.py:238
 msgid "Choose a healthy ad account from the list."
 msgstr "اختر حسابًا إعلانيًا سليمًا من القائمة."
 
-#: campaigns/services.py:472
+#: campaigns/services.py:473
 msgid "Only a dark-page Meta campaign joins a pool."
 msgstr "لا تنضم إلى التجمّع إلا حملات ميتا على صفحة المنصة الداخلية."
 
-#: campaigns/services.py:478
+#: campaigns/services.py:479
 msgid ""
 "This pool is not active, or it doesn't match the request. Choose another."
 msgstr "هذا التجمّع غير نشط أو لا يطابق الطلب. اختر تجمّعًا آخر."
 
-#: campaigns/services.py:485 campaigns/services.py:575
+#: campaigns/services.py:486 campaigns/services.py:576
 msgid "Another campaign already has this ID. Check it in Ads Manager."
 msgstr "هذا المعرّف مسجّل لحملة أخرى. تحقّق منه في مدير الإعلانات."
 
-#: campaigns/services.py:491
+#: campaigns/services.py:492
 msgid "A pooled campaign needs exactly one creative and an audience."
 msgstr "تحتاج الحملة ضمن تجمّع إلى إعلان واحد بالضبط وإلى جمهور."
 
-#: campaigns/services.py:569
+#: campaigns/services.py:570
 msgid "This campaign isn't waiting for a relaunch."
 msgstr "هذه الحملة ليست بانتظار إعادة الإطلاق."
 
-#: campaigns/services.py:572
+#: campaigns/services.py:573
 msgid "Choose another account: this one was disabled."
 msgstr "اختر حسابًا آخر: هذا الحساب معطّل."
 
-#: campaigns/services.py:642 campaigns/services.py:695
+#: campaigns/services.py:643 campaigns/services.py:696
 msgid "Choose pause, resume or end."
 msgstr "اختر الإيقاف المؤقت أو الاستئناف أو الإنهاء."
 
-#: campaigns/services.py:647
+#: campaigns/services.py:648
 msgid "This campaign shares a pool's ad set. Pause or end the pool instead."
 msgstr ""
 "تشارك هذه الحملة مجموعة إعلانات تجمّع. أوقف التجمّع مؤقتاً أو أنهِه بدلاً منها."
 
-#: campaigns/services.py:650 campaigns/services.py:700
+#: campaigns/services.py:651 campaigns/services.py:701
 msgid "Its ad account was disabled. Relaunch it on a healthy account first."
 msgstr "تم تعطيل حسابها الإعلاني. أعد إطلاقها على حساب سليم أولاً."
 
-#: campaigns/services.py:660
+#: campaigns/services.py:661
 msgid ""
 "LeadsHub didn't build this campaign on the network, so it can't switch it. "
 "Change it in the network's ads manager."
@@ -2613,12 +2651,12 @@ msgstr ""
 "لم تُنشئ LeadsHub هذه الحملة على المنصة، لذا لا يمكنها تغيير حالتها. غيّرها من "
 "مدير الإعلانات في المنصة."
 
-#: campaigns/services.py:704
+#: campaigns/services.py:705
 #, python-format
 msgid "A pool that is %(status)s can't do that."
 msgstr "لا يمكن لتجمّع حالته %(status)s القيام بذلك."
 
-#: campaigns/services.py:711
+#: campaigns/services.py:712
 msgid ""
 "LeadsHub didn't build this pool's ad set on the network, so it can't switch "
 "it. Change it in the network's ads manager."
@@ -2626,17 +2664,17 @@ msgstr ""
 "لم تُنشئ LeadsHub مجموعة إعلانات هذا التجمّع على المنصة، لذا لا يمكنها تغيير "
 "حالتها. غيّرها من مدير الإعلانات في المنصة."
 
-#: campaigns/services.py:754
+#: campaigns/services.py:755
 #, python-format
 msgid "A pool can't move from %(old)s to %(new)s."
 msgstr "لا يمكن نقل التجمّع من %(old)s إلى %(new)s."
 
-#: campaigns/services.py:782 leads/templates/leads/detail.html:32
+#: campaigns/services.py:783 leads/templates/leads/detail.html:32
 #: leads/templates/leads/list.html:73
 msgid "Campaign request"
 msgstr "طلب الحملة"
 
-#: campaigns/services.py:783 reviews/templates/reviews/task.html:86
+#: campaigns/services.py:784 reviews/templates/reviews/task.html:86
 msgid "Office"
 msgstr "المكتب"
 
