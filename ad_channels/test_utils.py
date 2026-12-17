@@ -38,6 +38,10 @@ class FakeMeta:
         self.lead_errors = {}  # token -> MetaError raised by get_lead
         self.statuses = {}  # act_... -> Meta account_status
         self.status_error = None
+        self.pages = {}  # business ID -> [PageInfo]
+        self.pages_error = None
+        self.subscribed = set()  # page IDs subscribed to leadgen (§4.3)
+        self.subscribe_errors = {}  # page ID -> MetaError raised by subscribe_page
 
     def __call__(self, token):
         self.tokens.append(token)
@@ -76,6 +80,19 @@ class FakeMeta:
         if self.list_error:
             raise self.list_error
         return list(self.accounts.get(business_id, []))
+
+    def list_pages(self, business_id):
+        if self.pages_error:
+            raise self.pages_error
+        return list(self.pages.get(business_id, []))
+
+    def subscribe_page(self, page_id):
+        if page_id in self.subscribe_errors:
+            raise self.subscribe_errors[page_id]
+        self.subscribed.add(page_id)
+
+    def page_subscribed(self, page_id):
+        return page_id in self.subscribed
 
 
 def meta_patches(test):

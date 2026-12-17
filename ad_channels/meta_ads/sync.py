@@ -5,8 +5,12 @@ token action. Every Meta call happens here; ``adops.services`` stores the
 result on ``adops.BusinessManager``. Ad accounts come from two places only:
 staff type one in, or Connect/Reconnect with Facebook loads every account of
 the business (``load_ad_accounts``, decided 2026-12-15). Nothing runs on a
-schedule.
+schedule. Connect/Reconnect also subscribes the business's Pages to the
+app's ``leadgen`` webhook (``subscribe_pages``, SRS §4.3), so their leads
+reach LeadsHub.
 """
+
+from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
@@ -90,6 +94,40 @@ def load_ad_accounts(bm) -> "adops_services.LoadResult":
             adops_services.record_token_check(bm, error=str(error), rejected=True)
         raise SyncError(str(error)) from None
     return adops_services.load_meta_ad_accounts(bm, accounts)
+
+
+@dataclass(frozen=True)
+class SubscribeResult:
+    """What ``subscribe_pages`` did: how many Pages now send leads, and each that failed."""
+
+    subscribed: int = 0
+    failed: list[tuple[str, str]] = field(default_factory=list)  # (Page name, Meta's error)
+
+
+def subscribe_pages(bm) -> SubscribeResult:
+    """Subscribe every Page ``bm`` can use to the app's ``leadgen`` webhook (SRS §4.3, US-META-01).
+
+    Called right after Connect/Reconnect with Facebook. A Page Meta refuses is
+    reported with Meta's full error and the rest still subscribe. Raises
+    ``SyncError`` when the Pages can't be listed; a token Meta refuses is
+    marked invalid. Nothing is stored: "Build on Meta" asks Meta again.
+    """
+    meta = client_for(bm.get_token())
+    try:
+        pages = meta.list_pages(bm.external_id)
+    except MetaError as error:
+        if error.token_invalid:
+            adops_services.record_token_check(bm, error=str(error), rejected=True)
+        raise SyncError(str(error)) from None
+    subscribed, failed = 0, []
+    for page in pages:
+        try:
+            meta.subscribe_page(page.id)
+        except MetaError as error:
+            failed.append((page.name or page.id, str(error)))
+        else:
+            subscribed += 1
+    return SubscribeResult(subscribed=subscribed, failed=failed)
 
 
 @sensitive_variables("token")

@@ -398,7 +398,37 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
                 else _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated.")
             )
             self.message_user(request, text % counts, messages.SUCCESS)
+        self._report_page_subscriptions(request, connected)
         return HttpResponseRedirect(self._url("change", connected.pk, lang=lang))
+
+    def _report_page_subscriptions(self, request, connected):
+        """Subscribe the business's Pages to leads (SRS §4.3) and say what happened, Page by Page."""
+        try:
+            result = meta_sync.subscribe_pages(connected)
+        except meta_sync.SyncError as error:
+            self.message_user(
+                request,
+                _("Connected %(bm)s, but its Pages couldn't be subscribed to leads: %(reason)s. Reconnect to try again.")
+                % {"bm": connected, "reason": str(error).rstrip(".")},
+                messages.WARNING,
+            )
+            return
+        self.message_user(
+            request,
+            ngettext(
+                "%(count)d Page now sends its leads to LeadsHub.",
+                "%(count)d Pages now send their leads to LeadsHub.",
+                result.subscribed,
+            ) % {"count": result.subscribed},
+            messages.SUCCESS,
+        )
+        for page, reason in result.failed:
+            self.message_user(
+                request,
+                _("%(page)s doesn't send its leads to LeadsHub: %(reason)s. Fix it in Meta, then reconnect.")
+                % {"page": page, "reason": reason.rstrip(".")},
+                messages.ERROR,
+            )
 
     # The buttons show even before Facebook Login is set up; connect_view
     # then explains which settings are missing.
