@@ -51,6 +51,16 @@ class AdAccountModelTests(TestCase):
             AdAccount(channel="meta", external_id="act_1234567890",
                       business_manager=BusinessManager.objects.get()).full_clean()
 
+    def test_deleted_accounts_are_kept_and_set_apart(self):
+        kept, gone = make_ad_account(), make_ad_account()
+        gone.deleted_at = timezone.now()
+        gone.save(update_fields=["deleted_at"])
+        self.assertEqual(list(AdAccount.objects.alive()), [kept])
+        self.assertEqual(list(AdAccount.objects.deleted()), [gone])
+        self.assertEqual(AdAccount.objects.count(), 2)
+        self.assertTrue(gone.is_deleted)
+        self.assertFalse(kept.is_deleted)
+
     def test_health_history_is_never_changed(self):
         account = make_ad_account()
         change = HealthChange.objects.create(account=account, from_health=Health.HEALTHY, to_health=Health.DISABLED)
@@ -167,6 +177,184 @@ class SpreadingTests(AdAccountSetup):
         self.assertIn(f'<option value="{quiet.pk}" selected>{quiet.code}', html)
         self.assertIn(self.account.code, html)
         self.assertNotIn("act_5555555555", html)
+
+
+def soft_delete(obj):
+    """Mark ``obj`` deleted as the delete service does, without its checks."""
+    obj.deleted_at = timezone.now()
+    obj.save(update_fields=["deleted_at"])
+
+
+class DeletedAreHiddenTests(AdAccountSetup):
+    """Task 1 (soft delete): a deleted account or manager is offered nowhere (FR-6.11)."""
+
+    def test_a_deleted_account_is_offered_nowhere(self):
+        gone = make_ad_account()
+        soft_delete(gone)
+        self.assertNotIn(gone, selectors.usable_accounts("meta"))
+        self.assertIsNone(selectors.usable_account("meta", gone.pk))
+        self.assertNotIn(gone.pk, [choice["pk"] for choice in selectors.account_choices("meta")])
+        self.assertNotIn(gone, selectors.healthy_accounts_to_check())
+
+    def test_a_deleted_account_does_not_count_toward_the_minimum(self):
+        before = selectors.spread()
+        soft_delete(self.account)
+        after = selectors.spread()
+        self.assertEqual(after.healthy_accounts, before.healthy_accounts - 1)
+        self.assertEqual(after.business_managers, before.business_managers - 1)
+
+    def test_a_deleted_manager_is_offered_nowhere(self):
+        bm = BusinessManager(name="Gone BM", external_id="999")
+        bm.set_token("t" * 20)
+        bm.token_status = BusinessManager.TokenStatus.VALID
+        bm.save()
+        soft_delete(bm)
+        self.assertNotIn(bm, selectors.connected_business_managers())
+        self.client.force_login(self.lead)
+        self.assertNotContains(self.client.get("/en/admin/adops/adaccount/add/"), "Gone BM")
+        self.assertNotContains(self.client.get("/en/admin/adops/adaccount/"), "Gone BM")  # the list filter
+
+
+class DeleteTests(AdAccountSetup):
+    """Task 1 (soft delete, §4.2): delete only what nothing runs on; the row is kept."""
+
+    def launch(self, account, status):
+        from ad_channels.models import MetaLaunch
+
+        campaign = self.sent_campaign()
+        return MetaLaunch.objects.create(
+            campaign=campaign, ad_account=account, page_id="p1", lead_form_id="f1",
+            budget_kind=campaign.budget_kind, budget_usd=campaign.platform_budget_usd, status=status,
+        )
+
+    def assert_refused(self, account, part):
+        with self.assertRaises(ValidationError) as caught:
+            services.delete_ad_accounts(self.lead, [account.pk])
+        [message] = caught.exception.messages
+        self.assertIn(f"{account.code} can't be deleted while something runs on it: {part}", message)
+        self.assertIn("Stop or move them first, then delete it.", message)
+        account.refresh_from_db()
+        self.assertIsNone(account.deleted_at)
+
+    def test_deleting_an_idle_account_keeps_the_row(self):
+        idle = make_ad_account()
+        self.assertEqual(services.delete_ad_accounts(self.lead, [idle.pk]), 1)
+        idle.refresh_from_db()
+        self.assertIsNotNone(idle.deleted_at)
+        self.assertEqual(idle.deleted_by, self.lead)
+
+    def test_a_running_campaign_refuses_the_delete(self):
+        self.single()
+        self.assert_refused(self.account, "1 running campaign.")
+
+    def test_a_pool_refuses_the_delete(self):
+        self.go_live(external_id="6001772100000")
+        self.assert_refused(self.account, "1 pool.")
+
+    def test_a_meta_build_refuses_the_delete(self):
+        from ad_channels.models import MetaLaunch
+
+        for status in (MetaLaunch.Status.BUILDING, MetaLaunch.Status.ACTIVE, MetaLaunch.Status.PAUSED):
+            with self.subTest(status=status):
+                account = make_ad_account()
+                self.launch(account, status)
+                self.assert_refused(account, "1 Meta build.")
+
+    def test_an_open_relaunch_task_refuses_the_delete(self):
+        self.single()
+        services.disable_account(self.lead, self.account.pk)  # halts it, opens its relaunch task
+        self.assert_refused(self.account, "1 open relaunch task.")
+
+    def test_several_things_are_all_named(self):
+        self.single(external_id="120210000000001")
+        self.single(external_id="120210000000002")
+        self.go_live(external_id="6001772100000")
+        self.assert_refused(self.account, "2 running campaigns and 1 pool.")
+
+    def test_ended_and_stopped_things_do_not_block(self):
+        from ad_channels.models import MetaLaunch
+
+        ended = self.single()
+        ended.request.end()
+        pooled = self.go_live(external_id="6001772100000")
+        CampaignPool.objects.filter(pk=pooled.pool_id).update(status="terminated")
+        self.launch(self.account, MetaLaunch.Status.ARCHIVED)
+        self.launch(self.account, MetaLaunch.Status.BUILD_FAILED)
+        self.assertEqual(services.delete_ad_accounts(self.lead, [self.account.pk]), 1)
+
+    def test_a_blocked_row_refuses_the_whole_batch(self):
+        self.single()
+        idle = make_ad_account()
+        with self.assertRaises(ValidationError) as caught:
+            services.delete_ad_accounts(self.lead, [idle.pk, self.account.pk])
+        self.assertEqual(len(caught.exception.messages), 1)
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+    def test_deleting_again_changes_nothing(self):
+        idle = make_ad_account()
+        services.delete_ad_accounts(self.lead, [idle.pk])
+        first = AdAccount.objects.get(pk=idle.pk).deleted_at
+        self.assertEqual(services.delete_ad_accounts(self.admin, [idle.pk]), 0)
+        idle.refresh_from_db()
+        self.assertEqual((idle.deleted_at, idle.deleted_by), (first, self.lead))
+
+    def test_only_staff_who_manage_master_data_delete(self):
+        idle = make_ad_account()
+        bm = BusinessManager.objects.create(name="Idle BM")
+        for user in (self.buyer, self.owner, self.content, self.finance):
+            with self.subTest(user=user.username):
+                with self.assertRaises(PermissionDenied):
+                    services.delete_ad_accounts(user, [idle.pk])
+                with self.assertRaises(PermissionDenied):
+                    services.delete_business_managers(user, [bm.pk])
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+    def test_deleting_a_manager_deletes_its_accounts_and_forgets_the_token(self):
+        bm = BusinessManager(name="Old BM", external_id="4242")
+        bm.set_token("EAAB-secret-9999")
+        bm.token_status = BusinessManager.TokenStatus.VALID
+        bm.save()
+        accounts = [make_ad_account(business_manager=bm) for _ in range(2)]
+        self.assertEqual(services.delete_business_managers(self.lead, [bm.pk]), 1)
+        bm.refresh_from_db()
+        self.assertEqual((bm.token_ciphertext, bm.token_hint, bm.token_error), ("", "", ""))
+        self.assertEqual(bm.token_status, BusinessManager.TokenStatus.NONE)
+        self.assertEqual(bm.deleted_by, self.lead)
+        for account in accounts:
+            account.refresh_from_db()
+            self.assertEqual(account.deleted_by, self.lead)
+
+    def test_a_manager_with_anything_running_on_an_account_is_refused(self):
+        self.single()
+        bm = self.account.business_manager
+        with self.assertRaises(ValidationError) as caught:
+            services.delete_business_managers(self.lead, [bm.pk])
+        self.assertIn(
+            f"{bm} can't be deleted while something runs on its ad accounts: 1 running campaign.",
+            caught.exception.messages[0],
+        )
+        bm.refresh_from_db()
+        self.assertIsNone(bm.deleted_at)
+
+    def test_recording_a_campaign_locks_its_account(self):
+        """§4.2: creating a campaign waits for a delete in progress on its account, then sees it."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as queries:
+            self.single()
+        self.assertTrue(
+            any('FROM "adops_adaccount"' in q["sql"] and "FOR UPDATE" in q["sql"] for q in queries.captured_queries)
+        )
+
+    def test_service_rechecks_at_the_moment_of_the_change(self):
+        idle = make_ad_account()
+        self.assertFalse(selectors.running_on([idle.pk]).any)  # what the confirmation page saw
+        self.single(account=idle)  # then a campaign went live on it
+        with self.assertRaises(ValidationError):
+            services.delete_ad_accounts(self.lead, [idle.pk])
 
 
 class DisableTests(AdAccountSetup):
@@ -463,6 +651,75 @@ class AdminTests(AdAccountSetup):
         self.account.refresh_from_db()
         self.assertTrue(self.account.is_healthy)
 
+    def test_deleting_asks_for_confirmation_then_hides_the_row(self):
+        idle = make_ad_account(name="Idle one")
+        self.client.force_login(self.lead)
+        data = {"action": "delete_ad_accounts", "_selected_action": [str(idle.pk)]}
+        confirm = self.client.post(self.URL, data)
+        self.assertContains(confirm, "Delete these ad accounts?")
+        self.assertContains(confirm, "Nothing changes on Meta.")
+        self.assertContains(confirm, "Yes, delete them")
+        self.assertNotContains(confirm, 'name="reason"')
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+        done = self.client.post(self.URL, {**data, "post": "yes"}, follow=True)
+        self.assertContains(done, "1 ad account deleted.")
+        idle.refresh_from_db()
+        self.assertEqual(idle.deleted_by, self.lead)
+        self.assertNotContains(self.client.get(self.URL), idle.external_id)
+        self.assertContains(self.client.get(self.URL + "?deleted=yes"), idle.external_id)
+        self.assertContains(self.client.get(self.URL + "?deleted=all"), idle.external_id)
+
+    def test_a_running_account_shows_the_big_error_and_no_button(self):
+        self.single()
+        self.client.force_login(self.lead)
+        data = {"action": "delete_ad_accounts", "_selected_action": [str(self.account.pk)]}
+        page = self.client.post(self.URL, data)
+        self.assertContains(page, "Nothing was deleted.")
+        self.assertContains(page, "can&#x27;t be deleted while something runs on it: 1 running campaign.")
+        self.assertNotContains(page, "Yes, delete them")
+        forced = self.client.post(self.URL, {**data, "post": "yes"}, follow=True)
+        self.assertContains(forced, "can&#x27;t be deleted while something runs on it")
+        self.account.refresh_from_db()
+        self.assertIsNone(self.account.deleted_at)
+
+    def test_a_buyer_cant_delete(self):
+        idle = make_ad_account()
+        self.client.force_login(self.buyer)
+        self.assertNotContains(self.client.get(self.URL), "delete_ad_accounts")
+        self.client.post(self.URL, {"action": "delete_ad_accounts", "_selected_action": [str(idle.pk)], "post": "yes"})
+        self.assertEqual(self.client.get(f"{self.URL}{idle.pk}/delete_ad_account/").status_code, 403)
+        idle.refresh_from_db()
+        self.assertIsNone(idle.deleted_at)
+
+    def test_the_detail_page_offers_delete_and_a_deleted_page_is_read_only(self):
+        idle = make_ad_account(name="Before")
+        self.client.force_login(self.lead)
+        page = f"{self.URL}{idle.pk}/change/"
+        self.assertContains(self.client.get(page), "delete_ad_account/")
+        confirm = self.client.get(f"{self.URL}{idle.pk}/delete_ad_account/")
+        self.assertContains(confirm, "Delete these ad accounts?")
+        self.assertContains(confirm, f'action="{self.URL}"')
+        self.client.post(self.URL, {"action": "delete_ad_accounts", "_selected_action": [str(idle.pk)], "post": "yes"})
+
+        deleted = self.client.get(page)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertNotContains(deleted, "delete_ad_account/")
+        self.assertNotContains(deleted, 'name="_save"')
+        self.assertEqual(self.client.get(f"{self.URL}{idle.pk}/delete_ad_account/").status_code, 403)
+        self.client.post(page, {"name": "After", "business_manager": str(idle.business_manager_id)})
+        idle.refresh_from_db()
+        self.assertEqual(idle.name, "Before")
+
+    def test_the_disable_action_skips_deleted_accounts(self):
+        idle = make_ad_account()
+        services.delete_ad_accounts(self.lead, [idle.pk])
+        self.client.force_login(self.lead)
+        self.client.post(self.URL, {"action": "disable_accounts", "_selected_action": [str(idle.pk)], "post": "yes"})
+        idle.refresh_from_db()
+        self.assertTrue(idle.is_healthy)
+
     def test_the_ids_are_fixed_once_saved(self):
         self.client.force_login(self.lead)
         html = self.client.get(f"{self.URL}{self.account.pk}/change/").content.decode()
@@ -484,6 +741,41 @@ class AdminTests(AdAccountSetup):
             "health_changes-TOTAL_FORMS": "0", "health_changes-INITIAL_FORMS": "0",
         })
         self.assertTrue(AdAccount.objects.filter(external_id="act_9999999999").exists())
+
+    def test_adding_a_deleted_account_by_hand_brings_it_back(self):
+        gone = make_ad_account(external_id="act_5555555555", name="Old name")
+        services.delete_ad_accounts(self.lead, [gone.pk])
+        count = AdAccount.objects.count()
+        self.client.force_login(self.lead)
+        response = self.client.post(self.URL + "add/", {
+            "channel": "meta", "external_id": "act_5555555555", "name": "New name",
+            "business_manager": str(self.account.business_manager_id),
+            "health_changes-TOTAL_FORMS": "0", "health_changes-INITIAL_FORMS": "0",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(AdAccount.objects.count(), count)
+        gone.refresh_from_db()
+        self.assertEqual((gone.deleted_at, gone.deleted_by, gone.name), (None, None, "New name"))
+
+    def test_adding_a_deleted_manager_by_hand_brings_it_back(self):
+        gone = BusinessManager.objects.create(name="Old", external_id="4040")
+        services.delete_business_managers(self.lead, [gone.pk])
+        self.client.force_login(self.lead)
+        response = self.client.post("/en/admin/adops/businessmanager/add/", {"name": "Renamed", "external_id": "4040"})
+        self.assertEqual(response.status_code, 302)
+        gone.refresh_from_db()
+        self.assertEqual((gone.deleted_at, gone.name), (None, "Renamed"))
+
+    def test_a_manager_with_a_deleted_managers_name_but_another_id_is_new(self):
+        gone = BusinessManager.objects.create(name="Old", external_id="1")
+        services.delete_business_managers(self.lead, [gone.pk])
+        count = BusinessManager.objects.count()
+        self.client.force_login(self.lead)
+        response = self.client.post("/en/admin/adops/businessmanager/add/", {"name": "Old", "external_id": "2"})
+        self.assertEqual(response.status_code, 200)  # the form again, with the name taken
+        self.assertEqual(BusinessManager.objects.count(), count)
+        gone.refresh_from_db()
+        self.assertTrue(gone.is_deleted)
 
     def test_the_menu(self):
         from leadshub.navigation import menu_for
@@ -630,6 +922,12 @@ class MetaTokenTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             BusinessManager.objects.create(name="Two", external_id="777")
 
+    def test_deleted_managers_are_set_apart(self):
+        bm = BusinessManager.objects.create(name="Old", deleted_at=timezone.now())
+        self.assertNotIn(bm, BusinessManager.objects.alive())
+        self.assertIn(bm, BusinessManager.objects.deleted())
+        self.assertTrue(bm.is_deleted)
+
     def test_an_ad_account_keeps_its_currency(self):
         account = make_ad_account(currency="EGP")
         self.assertEqual(AdAccount.objects.get(pk=account.pk).currency, "EGP")
@@ -646,6 +944,19 @@ class LoadMetaAdAccountsTests(TestCase):
 
     def load(self, *accounts, manager=None):
         return services.load_meta_ad_accounts(manager or self.bm, list(accounts))
+
+    def test_reconnect_brings_back_deleted_accounts_meta_lists(self):
+        listed = make_ad_account(external_id="act_1", business_manager=self.bm, health=Health.DISABLED)
+        unlisted = make_ad_account(external_id="act_2", business_manager=self.bm)
+        for gone in (listed, unlisted):
+            soft_delete(gone)
+        result = self.load(self.account("act_1", name="Back"))
+        self.assertEqual((result.created, result.updated, result.restored), (0, 1, 1))
+        listed.refresh_from_db()
+        unlisted.refresh_from_db()
+        self.assertFalse(listed.is_deleted)
+        self.assertEqual((listed.name, listed.health), ("Back", Health.DISABLED))  # health is kept
+        self.assertTrue(unlisted.is_deleted)
 
     def test_new_accounts_are_created_under_the_manager(self):
         result = self.load(self.account("act_1", name="One", currency="EGP"), self.account("act_2"))

@@ -428,7 +428,8 @@ def send_back(campaign_id, reasons):
 
 
 def _usable_account(channel, ad_account_id):
-    account = adops_selectors.usable_account(channel, ad_account_id)
+    # Locked: a campaign and a delete of its account can't both go through (§4.2).
+    account = adops_selectors.lock_usable_account(channel, ad_account_id)
     if account is None:
         raise ValidationError({"ad_account": _("Choose a healthy ad account from the list.")})
     return account

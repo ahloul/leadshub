@@ -151,6 +151,13 @@ live views and base templates. The domain apps:
     otherwise disabled; known ones keep their health). Adding a Meta ad
     account by hand under a connected manager is checked against Meta. No
     schedule or Sync button loads accounts.
+  - Deleting a Business Manager or an ad account (admin actions and each
+    page's Delete, `services.delete_ad_accounts` /
+    `delete_business_managers`) only sets `deleted_at`. It is refused, with
+    every blocker named, while anything runs on it
+    (`selectors.running_on`). Deleted rows are offered nowhere
+    (`.alive()`) and read only; Connect/Reconnect or adding the same ID
+    again brings them back.
   - Tests: `adops/test_utils.make_ad_account()`.
 - **`ad_channels/`**: the Meta SDK code (US-META-01, US-META-02). Business
   Managers and ad accounts live in `adops`.
