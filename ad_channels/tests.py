@@ -31,7 +31,7 @@ class MetaErrorTests(TestCase):
         self.assertIsNone(caught.exception.__cause__)
 
 
-@override_settings(META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_API_VERSION="v25.0")
+@override_settings(META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_API_VERSION="v27.0")
 class ExchangeCodeTests(TestCase):
     """The code-for-token call and the business lookup, with HTTP mocked."""
 
@@ -44,7 +44,7 @@ class ExchangeCodeTests(TestCase):
         with mock.patch.object(meta_client.requests, "post", return_value=self.response(200, {"access_token": TOKEN})) as post:
             self.assertEqual(meta_client.exchange_code("the-code", "https://x/cb/"), TOKEN)
         args, kwargs = post.call_args
-        self.assertEqual(args[0], "https://graph.facebook.com/v25.0/oauth/access_token")
+        self.assertEqual(args[0], "https://graph.facebook.com/v27.0/oauth/access_token")
         self.assertNotIn("params", kwargs)  # The secret stays out of the URL and its logs.
         self.assertEqual(
             kwargs["data"],

@@ -304,7 +304,7 @@ META_LOGIN_CONFIG_ID = os.environ.get("META_LOGIN_CONFIG_ID") or None
 # load balancer, where the request looks like plain http; unset builds it
 # from the request (fine for http://localhost:8000).
 META_LOGIN_REDIRECT_URI = os.environ.get("META_LOGIN_REDIRECT_URI") or None
-META_API_VERSION = os.environ.get("META_API_VERSION", "v25.0")
+META_API_VERSION = os.environ.get("META_API_VERSION", "v27.0")
 # How many EGP one USD buys, for building on EGP ad accounts (US-META-02).
 # A stand-in until Finance keeps a daily rate (ROADMAP M6, Q1–Q4); empty
 # refuses EGP accounts.

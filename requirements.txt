@@ -32,5 +32,5 @@ redis==8.1.0
 django-q2==1.11.1
 croniter==6.2.4
 # Meta Marketing API SDK (ad_channels/meta). Major version tracks the Graph API version.
-facebook-business>=25.0,<27
+facebook-business>=27.0,<28
 cryptography>=45,<47

@@ -216,7 +216,7 @@ class SubscribePagesTests(TestCase):
 
 @TEST_KEYS
 @override_settings(
-    META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_LOGIN_CONFIG_ID="cfg-9", META_API_VERSION="v25.0",
+    META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_LOGIN_CONFIG_ID="cfg-9", META_API_VERSION="v27.0",
     META_LOGIN_REDIRECT_URI=None,
 )
 class ConnectViewTests(TestCase):
@@ -242,7 +242,7 @@ class ConnectViewTests(TestCase):
         response = self.client.get(self.CONNECT)
         url = urlparse(response["Location"])
         q = parse_qs(url.query)
-        self.assertEqual(url.netloc + url.path, "www.facebook.com/v25.0/dialog/oauth")
+        self.assertEqual(url.netloc + url.path, "www.facebook.com/v27.0/dialog/oauth")
         self.assertEqual(q["client_id"], ["1"])
         self.assertEqual(q["config_id"], ["cfg-9"])
         self.assertEqual(q["response_type"], ["code"])
