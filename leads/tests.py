@@ -271,6 +271,15 @@ class WebhookTests(LeadSetup):
             self.assertEqual(self.post(sample_webhook("900183_441")).json(), {"received": 0})
         self.assertEqual(Lead.objects.count(), 1)
 
+    def test_meta_gets_200_even_when_reading_the_lead_fails(self):
+        """With DEBUG the job runs inside the request: its failure must not become a 500 for Meta (2026-12-18)."""
+        with self.captureOnCommitCallbacks(execute=True), self.assertLogs("django.test", "ERROR"):
+            response = self.post(sample_webhook("lead-unreadable"))
+        self.assertEqual((response.status_code, response.json()), (200, {"received": 1}))
+        inbound = InboundLead.objects.get()
+        self.assertEqual(inbound.status, InboundStatus.FAILED)
+        self.assertTrue(inbound.error)
+
     def test_a_bad_signature_is_refused(self):
         self.assertEqual(self.post(sample_webhook("x"), signature="sha256=00").status_code, 403)
         self.assertEqual(self.post(sample_webhook("x"), signature="").status_code, 403)

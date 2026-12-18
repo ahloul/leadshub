@@ -123,7 +123,10 @@ def queue_processing(inbound_ids):
     from leadshub.jobs import enqueue
 
     for inbound_id in inbound_ids:
-        transaction.on_commit(lambda inbound_id=inbound_id: enqueue("leads.tasks.process", inbound_id))
+        # robust: with Q_SYNC (DEBUG) the task runs right here, inside the
+        # webhook's request. Its failure is already on the InboundLead and
+        # retried; it must not turn the webhook's answer into a 500.
+        transaction.on_commit(lambda inbound_id=inbound_id: enqueue("leads.tasks.process", inbound_id), robust=True)
 
 
 # Routing
