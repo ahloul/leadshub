@@ -4,6 +4,9 @@ Broker reads start from ``services.visible_leads(actor)``, which keeps them
 inside the actor's office and, under ROADMAP Q14, to their own leads.
 """
 
+from dataclasses import dataclass
+from datetime import datetime
+
 from django.db.models import Count, Q
 
 from campaigns.selectors import Destination
@@ -82,3 +85,45 @@ def project_lead_channels(project_ids, *, since):
         }
         for row in rows
     }
+
+
+@dataclass(frozen=True)
+class PageLeads:
+    """What the latest Meta lead of a Page says about it (the Business Manager's "Next steps").
+
+    ``state``: ``arriving`` (Meta let LeadsHub read it), ``blocked`` (refused:
+    Leads access), ``failing`` (another error), ``pending`` (not read yet).
+    """
+
+    state: str
+    at: datetime
+
+
+def meta_page_leads(page_ids):
+    """The latest Meta lead of each Page in ``page_ids``, keyed by Page ID, from the webhooks' ``page_id`` (§6.1)."""
+    from campaigns.integrations.meta import LEADS_ACCESS_HINT
+
+    wanted = {str(page_id) for page_id in page_ids}
+    found = {}
+    if not wanted:
+        return found
+    rows = (
+        InboundLead.objects.filter(source=Source.META, payload__page_id__in=sorted(wanted))
+        .order_by("-received_at", "-pk")
+        .values("payload__page_id", "status", "error", "received_at")
+    )
+    for row in rows.iterator():
+        page_id = str(row["payload__page_id"])
+        if page_id in found:
+            continue
+        status = row["status"]
+        if status == InboundStatus.FAILED:
+            state = "blocked" if LEADS_ACCESS_HINT in (row["error"] or "") else "failing"
+        elif status == InboundStatus.RECEIVED:
+            state = "pending"
+        else:  # delivered, waiting for its campaign or a test lead: Meta let us read it
+            state = "arriving"
+        found[page_id] = PageLeads(state=state, at=row["received_at"])
+        if len(found) == len(wanted):
+            break
+    return found

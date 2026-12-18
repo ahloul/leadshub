@@ -144,6 +144,24 @@ class BuildTests(BuildSetup):
         self.build(settings=settings)
         self.assertEqual(self.meta.called("create_adset")[0]["budget_cents"], 15000)
 
+    def test_build_refused_on_an_unsubscribed_page(self):
+        """§4.3: a Page without the leadgen subscription would lose every lead (decided 2026-12-17)."""
+        self.meta.subscribed = set()
+        with self.assertRaisesMessage(
+            build.LaunchError, "This Page doesn't send its leads to LeadsHub. Reconnect BM One with Facebook first."
+        ):
+            self.build()
+        self.assertFalse(MetaLaunch.objects.filter(campaign=self.campaign).exists())
+        self.assertEqual(self.meta.called("create_campaign"), [])
+
+    def test_build_refused_when_the_subscription_check_fails(self):
+        self.meta.fail_on["page_subscribed"] = EXPIRED
+        with self.assertRaisesMessage(build.LaunchError, str(EXPIRED)):
+            self.build()
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
+        self.assertFalse(MetaLaunch.objects.filter(campaign=self.campaign).exists())
+
     def test_google_campaign_is_refused(self):
         self.set_campaign(channel=Channel.GOOGLE)
         with self.assertRaises(build.LaunchError):
@@ -510,6 +528,16 @@ class BuildOptionsTests(BuildSetup):
         sync.load_ad_accounts(self.bm)
         offered = {a.external_id for a in build.build_options(self.campaign).accounts}
         self.assertEqual(offered, {"act_1001", "act_5005"})
+
+    def test_an_unsubscribed_page_is_a_problem_and_offers_no_forms(self):
+        self.meta.subscribed = set()
+        options = build.build_options(self.campaign, ad_account=self.account, page_id="p1")
+        self.assertEqual(
+            [str(p) for p in options.problems],
+            ["This Page doesn't send its leads to LeadsHub. Reconnect BM One with Facebook first."],
+        )
+        self.assertEqual(options.forms, [])
+        self.assertEqual(self.meta.called("list_lead_forms"), [])
 
     def test_page_without_forms_and_meta_errors_are_problems(self):
         self.meta.forms = {}

@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from campaigns import selectors as campaign_selectors
+from leads import selectors as lead_selectors
 
 from .models import AdAccount, BusinessManager, Health
 
@@ -202,4 +203,48 @@ def running_on(account_ids):
         pools=sum(pools for _singles, pools in counts),
         launches=sum(launch_selectors.live_launch_counts(account_ids).values()),
         relaunch_tasks=sum(review_selectors.open_relaunch_counts(account_ids).values()),
+    )
+
+
+# The Business Manager's "Next steps" (SRS §4.3): what stops each Page's
+# leads from reaching LeadsHub. Meta has no API for Leads access, so the
+# panel links to where a business admin allows the app (decided 2026-12-18).
+
+BUSINESS_SETTINGS_URL = "https://business.facebook.com/settings/?business_id={business_id}"
+LEAD_TESTING_URL = "https://developers.facebook.com/tools/lead-ads-testing"
+
+
+@dataclass(frozen=True)
+class PageStep:
+    page: object  # ad_channels.meta_ads.sync.PageStatus
+    leads: object  # leads.selectors.PageLeads, or None before its first lead
+
+    @property
+    def access(self):
+        """``arriving``, ``blocked``, ``failing``, ``pending`` or ``none`` (no lead yet)."""
+        return self.leads.state if self.leads else "none"
+
+    @property
+    def done(self):
+        return self.page.subscribed is True and self.access == "arriving"
+
+
+@dataclass(frozen=True)
+class NextSteps:
+    steps: list
+    allow_url: str = ""
+    test_url: str = LEAD_TESTING_URL
+    error: str = ""
+
+    @property
+    def todo(self):
+        return sum(1 for step in self.steps if not step.done)
+
+
+def meta_next_steps(bm, pages):
+    """One ``PageStep`` per Page (``PageStatus`` from Meta) with its latest lead's state."""
+    leads = lead_selectors.meta_page_leads(page.id for page in pages)
+    return NextSteps(
+        steps=[PageStep(page=page, leads=leads.get(str(page.id))) for page in pages],
+        allow_url=BUSINESS_SETTINGS_URL.format(business_id=bm.external_id),
     )

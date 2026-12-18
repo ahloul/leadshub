@@ -11,8 +11,11 @@ from django.test import TestCase, override_settings
 from accounts.roles import Role
 from accounts.test_utils import make_user
 from ad_channels.meta_ads.client import MetaError
-from ad_channels.meta_ads.sync import ConnectError, SyncError, connect_business, load_ad_accounts, recheck_token
-from ad_channels.meta_ads.client import SHARED
+from ad_channels.meta_ads.sync import (
+    ConnectError, PageStatus, SubscribeResult, SyncError, connect_business, load_ad_accounts, page_statuses,
+    recheck_token, subscribe_pages,
+)
+from ad_channels.meta_ads.client import SHARED, PageInfo
 from ad_channels.test_utils import NEW_TOKEN, REJECTED, TEST_KEYS, TOKEN, account, make_connected_bm, meta_patches
 
 from .models import AdAccount, BusinessManager, Health
@@ -169,9 +172,68 @@ class RecheckTokenTests(TestCase):
         self.assertContains(response, "token is Invalid")
 
 
+NO_METADATA = MetaError("(#200) Requires pages_manage_metadata (Meta error 200)")
+
+
+def two_pages():
+    return [PageInfo(id="p1", name="Page One", instagram_actor_id=""),
+            PageInfo(id="p2", name="Page Two", instagram_actor_id="", owned=False)]
+
+
+@TEST_KEYS
+class SubscribePagesTests(TestCase):
+    """Connect subscribes every Page of the business to leadgen webhooks (SRS §4.3, US-META-01)."""
+
+    def setUp(self):
+        self.meta = meta_patches(self)
+        self.bm = make_connected_bm()
+
+    def test_subscribes_every_page(self):
+        self.meta.pages["111"] = two_pages()
+        self.assertEqual(subscribe_pages(self.bm), SubscribeResult(subscribed=2, failed=[]))
+        self.assertEqual(self.meta.subscribed, {"p1", "p2"})
+        self.assertEqual(self.meta.tokens, [TOKEN])
+
+    def test_one_failing_page_is_reported_and_the_rest_subscribe(self):
+        self.meta.pages["111"] = two_pages()
+        self.meta.subscribe_errors["p1"] = NO_METADATA
+        result = subscribe_pages(self.bm)
+        self.assertEqual(result.subscribed, 1)
+        self.assertEqual(result.failed, [("Page One", str(NO_METADATA))])
+        self.assertEqual(self.meta.subscribed, {"p2"})
+
+    def test_page_statuses_reads_each_page_live(self):
+        self.meta.pages["111"] = two_pages()
+        self.meta.subscribed = {"p1"}
+        self.meta.subscribed_errors["p2"] = NO_METADATA
+        self.assertEqual(page_statuses(self.bm), [
+            PageStatus("p1", "Page One", True, True),
+            PageStatus("p2", "Page Two", False, None, str(NO_METADATA)),
+        ])
+
+    def test_page_statuses_with_an_expired_token_raises_and_marks_it(self):
+        self.meta.pages_error = REJECTED
+        with self.assertRaises(SyncError):
+            page_statuses(self.bm)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
+
+    def test_list_pages_failure_raises_sync_error(self):
+        self.meta.pages_error = MetaError("Couldn't reach Meta; try again later.")
+        with self.assertRaisesMessage(SyncError, "Couldn't reach Meta"):
+            subscribe_pages(self.bm)
+
+    def test_an_expired_token_is_marked_invalid(self):
+        self.meta.pages_error = REJECTED
+        with self.assertRaises(SyncError):
+            subscribe_pages(self.bm)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
+
+
 @TEST_KEYS
 @override_settings(
-    META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_LOGIN_CONFIG_ID="cfg-9", META_API_VERSION="v25.0",
+    META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_LOGIN_CONFIG_ID="cfg-9", META_API_VERSION="v27.0",
     META_LOGIN_REDIRECT_URI=None,
 )
 class ConnectViewTests(TestCase):
@@ -197,7 +259,7 @@ class ConnectViewTests(TestCase):
         response = self.client.get(self.CONNECT)
         url = urlparse(response["Location"])
         q = parse_qs(url.query)
-        self.assertEqual(url.netloc + url.path, "www.facebook.com/v25.0/dialog/oauth")
+        self.assertEqual(url.netloc + url.path, "www.facebook.com/v27.0/dialog/oauth")
         self.assertEqual(q["client_id"], ["1"])
         self.assertEqual(q["config_id"], ["cfg-9"])
         self.assertEqual(q["response_type"], ["code"])
@@ -339,6 +401,128 @@ class ConnectViewTests(TestCase):
             (cairo.business_manager, cairo.name, cairo.currency, cairo.health), (bm, "Cairo ads", "EGP", Health.HEALTHY)
         )
         self.assertEqual(bm.ad_accounts.count(), 2)
+
+    def test_connect_subscribes_the_pages(self):
+        self.meta.pages["111"] = two_pages()
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "2 Pages now send their leads to LeadsHub.")
+        self.assertEqual(self.meta.subscribed, {"p1", "p2"})
+
+    def test_connect_names_each_page_that_failed(self):
+        self.meta.accounts["111"] = [account("act_1")]
+        self.meta.pages["111"] = two_pages()
+        self.meta.subscribe_errors["p1"] = NO_METADATA
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "1 Page now sends its leads to LeadsHub.")
+        self.assertContains(page, "Page One doesn&#x27;t send its leads to LeadsHub")
+        self.assertContains(page, "(#200) Requires pages_manage_metadata (Meta error 200)")
+        bm = BusinessManager.objects.get(external_id="111")
+        self.assertTrue(bm.has_valid_token)
+        self.assertEqual(bm.ad_accounts.count(), 1)
+
+    def page_lead(self, page_id, status, error="", minutes_ago=0):
+        import datetime
+
+        from django.utils import timezone
+
+        from leads.models import InboundLead
+
+        return InboundLead.objects.create(
+            source="meta", external_id=f"{page_id}-{status}-{minutes_ago}", payload={"page_id": page_id},
+            status=status, error=error, received_at=timezone.now() - datetime.timedelta(minutes=minutes_ago),
+        )
+
+    def next_steps(self, bm):
+        return self.client.get(f"{BM_URL}{bm.pk}/change/")
+
+    def test_next_steps_lists_every_page_live_with_what_to_do(self):
+        """§4.3: one click here to Meta's Leads access, one there to allow the app (decided 2026-12-18)."""
+        from campaigns.integrations.meta import LEADS_ACCESS_HINT
+
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()
+        self.meta.subscribed = {"p1"}
+        self.page_lead("p1", "failed", error=f"Unsupported get request. (Meta error 100, subcode 33) {LEADS_ACCESS_HINT}")
+        page = self.next_steps(bm)
+        self.assertContains(page, "Next steps: 2 Pages don't send their leads to LeadsHub yet")
+        self.assertContains(page, "Page One")
+        self.assertContains(page, "Meta refused the last lead")
+        self.assertContains(page, "Not subscribed")  # p2
+        self.assertContains(page, f"{self.CONNECT}?bm={bm.pk}")
+        self.assertContains(page, 'href="https://business.facebook.com/settings/?business_id=111"')
+        self.assertContains(page, "Ask the Page's owner")  # p2 is shared by a broker
+        self.assertContains(page, 'href="https://developers.facebook.com/tools/lead-ads-testing"')
+        self.assertContains(page, "assign app 1")
+
+    def test_next_steps_done_when_subscribed_and_leads_arrive(self):
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()[:1]
+        self.meta.subscribed = {"p1"}
+        self.page_lead("p1", "failed", error="old", minutes_ago=10)
+        self.page_lead("p1", "unmapped")  # the latest one was read
+        page = self.next_steps(bm)
+        self.assertContains(page, "Every Page sends its leads to LeadsHub")
+        self.assertContains(page, "Leads arrive")
+        self.assertNotContains(page, "Allow the app under Leads access")
+
+    def test_next_steps_without_a_lead_yet_asks_for_a_test_lead(self):
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()[:1]
+        self.meta.subscribed = {"p1"}
+        page = self.next_steps(bm)
+        self.assertContains(page, "No lead yet")
+        self.assertContains(page, "Send a test lead")
+        self.assertNotContains(page, f"{self.CONNECT}?bm={bm.pk}\"")
+
+    def test_next_steps_shows_meta_errors_in_full(self):
+        bm = make_connected_bm()
+        self.meta.pages_error = MetaError("Couldn't reach Meta; try again later.")
+        page = self.next_steps(bm)
+        self.assertContains(page, "Meta couldn't list this business's Pages")
+        self.assertContains(page, "Couldn&#x27;t reach Meta; try again later.")
+        self.meta.pages_error = None
+        self.meta.pages["111"] = two_pages()[:1]
+        self.meta.subscribed_errors["p1"] = NO_METADATA
+        self.assertContains(self.next_steps(bm), "(#200) Requires pages_manage_metadata (Meta error 200)")
+
+    def test_no_meta_call_for_someone_who_may_not_see_the_manager(self):
+        """Security review 2026-12-18: the permission check comes before any Meta call."""
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()
+        self.client.force_login(make_user("content", Role.CONTENT_MANAGER))
+        response = self.next_steps(bm)
+        self.assertIn(response.status_code, (302, 403))
+        self.assertEqual(self.meta.tokens, [])
+
+    def test_no_next_steps_without_a_valid_token(self):
+        bm = make_connected_bm(status="invalid")
+        self.meta.pages["111"] = two_pages()
+        page = self.next_steps(bm)
+        self.assertNotContains(page, "Next steps")
+        self.assertEqual(self.meta.tokens, [])
+
+    def test_connect_lands_on_the_next_steps(self):
+        self.meta.pages["111"] = two_pages()
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "Next steps:")
+        self.assertNotContains(page, "Also allow LeadsHub")
+
+    def test_connect_with_no_pages_says_zero(self):
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "0 Pages now send their leads to LeadsHub.")
+        self.assertNotContains(page, "doesn&#x27;t send its leads")
+
+    def test_connect_warns_when_pages_cannot_be_listed(self):
+        self.meta.accounts["111"] = [account("act_1")]
+        self.meta.pages_error = MetaError("Couldn't reach Meta; try again later.")
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "its Pages couldn&#x27;t be subscribed to leads: Couldn&#x27;t reach Meta")
+        self.assertEqual(BusinessManager.objects.get(external_id="111").ad_accounts.count(), 1)
 
     def test_an_inactive_meta_account_is_loaded_disabled(self):
         from reviews.models import ReviewTask

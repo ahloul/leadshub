@@ -271,6 +271,16 @@ class WebhookTests(LeadSetup):
             self.assertEqual(self.post(sample_webhook("900183_441")).json(), {"received": 0})
         self.assertEqual(Lead.objects.count(), 1)
 
+    def test_meta_gets_200_even_when_reading_the_lead_fails(self):
+        """With DEBUG the job runs inside the request: its failure must not become a 500 for Meta (2026-12-18)."""
+        # assertLogs outside: the callbacks run when captureOnCommitCallbacks closes.
+        with self.assertLogs("django.test", "ERROR"), self.captureOnCommitCallbacks(execute=True):
+            response = self.post(sample_webhook("lead-unreadable"))
+        self.assertEqual((response.status_code, response.json()), (200, {"received": 1}))
+        inbound = InboundLead.objects.get()
+        self.assertEqual(inbound.status, InboundStatus.FAILED)
+        self.assertTrue(inbound.error)
+
     def test_a_bad_signature_is_refused(self):
         self.assertEqual(self.post(sample_webhook("x"), signature="sha256=00").status_code, 403)
         self.assertEqual(self.post(sample_webhook("x"), signature="").status_code, 403)
@@ -325,6 +335,40 @@ class WebhookTests(LeadSetup):
         self.assertEqual(services.route_again(self.lead_buyer, [inbound.pk]), 0)
         services.route_waiting("google", "21000000001")
         self.assertFalse(Lead.objects.exists())
+
+
+class MetaPageLeadsTests(TestCase):
+    """The latest Meta lead of each Page, for the Business Manager's "Next steps" (§4.3)."""
+
+    def lead(self, page_id, status, error="", minutes_ago=0, source=Source.META):
+        return InboundLead.objects.create(
+            source=source, external_id=f"{page_id}-{status}-{minutes_ago}-{source}", payload={"page_id": page_id},
+            status=status, error=error, received_at=timezone.now() - datetime.timedelta(minutes=minutes_ago),
+        )
+
+    def test_the_latest_lead_of_each_page_decides(self):
+        from campaigns.integrations.meta import LEADS_ACCESS_HINT
+
+        from . import selectors
+
+        self.lead("p1", InboundStatus.DELIVERED, minutes_ago=30)
+        self.lead("p1", InboundStatus.FAILED, error=f"(Meta error 100, subcode 33) {LEADS_ACCESS_HINT}")
+        self.lead("p2", InboundStatus.FAILED, error="Couldn't reach Meta", minutes_ago=5)
+        self.lead("p2", InboundStatus.UNMAPPED, minutes_ago=1)
+        self.lead("p3", InboundStatus.FAILED, error="Couldn't reach Meta")
+        self.lead("p4", InboundStatus.RECEIVED)
+        self.lead("p5", InboundStatus.DELIVERED, source=Source.GOOGLE)
+        found = selectors.meta_page_leads(["p1", "p2", "p3", "p4", "p5", "p6"])
+        self.assertEqual(
+            {page: leads.state for page, leads in found.items()},
+            {"p1": "blocked", "p2": "arriving", "p3": "failing", "p4": "pending"},
+        )
+
+    def test_no_pages_no_query(self):
+        from . import selectors
+
+        with self.assertNumQueries(0):
+            self.assertEqual(selectors.meta_page_leads([]), {})
 
 
 class ParserTests(TestCase):
