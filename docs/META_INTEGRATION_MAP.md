@@ -286,7 +286,7 @@ list in `.env.example:92-98` is our record of it. The code checks only
 |---|---|---|---|---|
 | `ads_management` | Build, pause, budget, refresh, account health, read ad fields of a lead (A4, A6, A12–A20) | Yes | Standard; advanced false. Prerequisite `pages_read_engagement` | `ONLY_BV`; needs 1 API call for testing |
 | `business_management` | Read the business, its ad accounts and Pages (A3, A4, A6, A8) | Yes | Standard; advanced false | `ONLY_BV`; 1 API call |
-| `leads_retrieval` | `GET /{leadgen_id}`, required for Page subscription per Meta (A9, A19) | Yes | Standard; advanced false; required by use case `MARKETING_API_LEADS_CAPTURE` | `ONLY_BV` |
+| `leads_retrieval` | `GET /{leadgen_id}`, required for Page subscription per Meta (A9, A19) | Yes | Standard; advanced false; required by use case `MARKETING_API_LEADS_CAPTURE`. **With Standard only, Meta reads only leads submitted by people with a role on the app** (error 3, "Apps in dev mode should only access leads submitted from App special roles", seen 2026-12-18): real leads need Advanced Access (G17) | `ONLY_BV` |
 | `pages_show_list` | List Pages (A8); prerequisite of the other Page permissions | Yes | Standard; advanced false | `ONLY_BV` |
 | `pages_manage_ads` | Lead forms, ads on the Page, reading all lead data (A11, A12, A19) | Yes | Standard; advanced false | `ONLY_BV`; 1 API call |
 | `pages_manage_metadata` | `POST /{page}/subscribed_apps` (A9) | Yes | Standard; advanced false; optional in the leads use case | `ONLY_BV`; 1 API call |
@@ -334,6 +334,7 @@ but shared with ours. See open question Q1.
 | G14 | Spend isn't read from Meta (insights) | The daily charge on actual spend (FR-8.7) needs it | ROADMAP §7; A24 |
 | G15 | Conversions API / datasets not used | Meta can't optimize on lead quality (`better_quality` goal) | [code] none; FLfB mentions datasets for CAPI |
 | G16 | Broker-side steps (share Page, Leads access) are explained nowhere a broker sees | Own-account campaigns can't build or receive leads until the broker does them | M16, M17; `/portal/pages/` has no instructions |
+| G17 | **`leads_retrieval` has Standard Access only** | Every lead from someone without a role on the app fails with Meta error 3 and stays `failed`; no real customer's lead can be read until Advanced Access is approved in App Review (business verification required) | [Meta live] `leads_retrieval` standard true, advanced false; [Meta doc] Access Levels; server log 2026-12-18 |
 
 ### Docs out of step with the code
 
