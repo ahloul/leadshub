@@ -273,7 +273,8 @@ class WebhookTests(LeadSetup):
 
     def test_meta_gets_200_even_when_reading_the_lead_fails(self):
         """With DEBUG the job runs inside the request: its failure must not become a 500 for Meta (2026-12-18)."""
-        with self.captureOnCommitCallbacks(execute=True), self.assertLogs("django.test", "ERROR"):
+        # assertLogs outside: the callbacks run when captureOnCommitCallbacks closes.
+        with self.assertLogs("django.test", "ERROR"), self.captureOnCommitCallbacks(execute=True):
             response = self.post(sample_webhook("lead-unreadable"))
         self.assertEqual((response.status_code, response.json()), (200, {"received": 1}))
         inbound = InboundLead.objects.get()

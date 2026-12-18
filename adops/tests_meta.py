@@ -452,7 +452,7 @@ class ConnectViewTests(TestCase):
         self.assertContains(page, "Not subscribed")  # p2
         self.assertContains(page, f"{self.CONNECT}?bm={bm.pk}")
         self.assertContains(page, 'href="https://business.facebook.com/settings/?business_id=111"')
-        self.assertContains(page, "Ask the Page&#x27;s owner")  # p2 is shared by a broker
+        self.assertContains(page, "Ask the Page's owner")  # p2 is shared by a broker
         self.assertContains(page, 'href="https://developers.facebook.com/tools/lead-ads-testing"')
         self.assertContains(page, "assign app 1")
 
@@ -480,7 +480,7 @@ class ConnectViewTests(TestCase):
         bm = make_connected_bm()
         self.meta.pages_error = MetaError("Couldn't reach Meta; try again later.")
         page = self.next_steps(bm)
-        self.assertContains(page, "Meta couldn&#x27;t list this business&#x27;s Pages")
+        self.assertContains(page, "Meta couldn't list this business's Pages")
         self.assertContains(page, "Couldn&#x27;t reach Meta; try again later.")
         self.meta.pages_error = None
         self.meta.pages["111"] = two_pages()[:1]
