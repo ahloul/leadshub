@@ -427,15 +427,19 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
             self.message_user(
                 request,
                 format_html(
-                    _(
+                    "⚠️ "
+                    + _(
                         "Also allow LeadsHub's Meta app (ID {app_id}) under Leads access for each Page: "
-                        '<a href="{url}" target="_blank" rel="noopener">Business settings</a> → Integrations → '
-                        "Leads access → the Page → CRMs. Without it, Meta doesn't send the Page's leads."
+                        '<a href="{url}" target="_blank" rel="noopener" style="{link}">Business settings → '
+                        "Integrations → Leads access → the Page → CRMs</a>. Without it, Meta doesn't send "
+                        "the Page's leads."
                     ),
                     app_id=settings.META_APP_ID,
                     url="https://business.facebook.com/settings",
+                    # Inline: the admin's messages draw links like plain text.
+                    link="text-decoration: underline; font-weight: 600;",
                 ),
-                messages.INFO,
+                messages.WARNING,
             )
         for page, reason in result.failed:
             self.message_user(

@@ -412,7 +412,10 @@ class ConnectViewTests(TestCase):
         page = self.client.get(self.finish()["Location"])
         self.assertContains(page, "under Leads access")
         self.assertContains(page, "(ID 1)")
+        self.assertContains(page, "⚠️ Also allow LeadsHub")
         self.assertContains(page, 'href="https://business.facebook.com/settings"')
+        self.assertContains(page, "text-decoration: underline")
+        self.assertContains(page, "Integrations → Leads access → the Page → CRMs</a>")
 
     def test_no_leads_access_reminder_without_pages(self):
         self.start()
