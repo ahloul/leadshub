@@ -40,6 +40,36 @@ All Python runs from `.venv` (`.venv/bin/python`). Settings read `.env`.
 Tests need a local PostgreSQL database `leadshub` (`createdb leadshub`).
 Django creates `test_leadshub` itself.
 
+## Meta devtools MCP
+
+The `meta-devtools` MCP server and its `devtools:*` skills read Meta's
+developer docs and the LeadsHub Meta app's live state. Use them instead of
+answering from memory whenever work touches Meta (`ad_channels/`,
+`campaigns/integrations/meta.py`, `leads/webhooks.py`, `adops` Connect).
+If its tools ask for sign-in, run `mcp__meta-devtools__authenticate` first.
+
+| When | Use |
+|---|---|
+| Writing or changing a Graph / Marketing API call (paths, fields, params, payloads) | `devtools:search-docs`, then `devtools:search-code-examples` for the exact request and response |
+| A `MetaError` or Meta error code (100, 200, 613, 1487…) in a test, log, `InboundLead.error` or `MetaLaunch` | `devtools:debug-errors` (keep showing staff Meta's full text, `describe_error`) |
+| Code 190/102, an expired token or missing scopes | `devtools:debug-access-token`. Never paste a token into the chat or a tool: the developer inspects it themselves |
+| Leads don't arrive, the `leadgen` webhook or a Page subscription looks wrong | `devtools:debug-webhooks`; first-time setup: `devtools:webhook-setup` |
+| Raising `META_API_VERSION` or the `facebook-business` SDK, deprecated fields, rate limits | `devtools:api-health` (then check the changelog for every call in `meta_ads/client.py`) |
+| New permissions in the Facebook Login configuration (`leads_retrieval`, `pages_manage_metadata`, …), App Review, going Live | `devtools:app-review-prep`; overall state: `devtools:app-health-check`, `devtools:compliance-check` |
+
+Rules:
+
+- **Read freely, change only with the user's OK.** Subscribing webhooks,
+  changing app settings, sending test payloads or anything else that changes
+  the Meta app is outward-facing: ask first, naming the action and target.
+- **Never send secrets or personal data**: no tokens, `META_APP_SECRET`,
+  lead names, phones or emails. IDs (app, Page, ad account, ad set) are fine.
+- **Tests never call Meta**, through the MCP or otherwise (`FakeMeta`,
+  `FakeMetaLauncher`). Use the MCP to make the fakes answer what Meta
+  really answers.
+- When the docs settle a decision, cite the page in the code's docstring or
+  in `docs/INTEGRATION_GUIDE.md`.
+
 ## Architecture
 
 Django 5.2 with djust 1.3.6. Pages are djust LiveViews, rendered first over

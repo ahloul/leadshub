@@ -408,6 +408,10 @@ like real ones: send them only to a campaign recorded for testing.
 
 ## 7. Troubleshooting
 
+With Claude Code, the `meta-devtools` MCP checks the live Meta app for you
+(CLAUDE.md, "Meta devtools MCP"): `devtools:debug-webhooks` for leads that
+don't arrive, `devtools:debug-errors` for a Meta error code.
+
 | What you see | Likely cause |
 |---|---|
 | Meta's *Verify and save* fails | `META_WEBHOOK_VERIFY_TOKEN` differs from what you typed, isn't set, or the server wasn't restarted after `.env` changed. The URL must be HTTPS and public |
