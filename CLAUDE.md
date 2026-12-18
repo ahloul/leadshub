@@ -40,6 +40,18 @@ All Python runs from `.venv` (`.venv/bin/python`). Settings read `.env`.
 Tests need a local PostgreSQL database `leadshub` (`createdb leadshub`).
 Django creates `test_leadshub` itself.
 
+## Meta integration map
+
+`docs/META_INTEGRATION_MAP.md` is the source of truth for the Meta
+integration: what is set up by hand in Meta's UIs, what our code does
+through the API, permissions, and open gaps.
+
+- Any change that touches Meta (a new API call, a new permission, a new
+  manual setup step, a step moved from manual to API, a webhook change)
+  updates that file in the same change.
+- When unsure whether a Meta step can be automated, check Meta's docs
+  through the Meta MCP (below) and record the answer there.
+
 ## Meta devtools MCP
 
 The `meta-devtools` MCP server and its `devtools:*` skills read Meta's
