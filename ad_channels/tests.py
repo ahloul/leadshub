@@ -130,6 +130,13 @@ class ErrorDetailTests(TestCase):
             raise FacebookRequestError("boom", {"method": "POST", "path": "/x"}, 400, {}, body)
         return str(caught.exception)
 
+    def test_code_and_subcode_are_kept_on_the_error(self):
+        """Callers tell "no access" apart from other failures by Meta's codes (Leads access hint)."""
+        body = json.dumps({"error": {"message": "Unsupported get request.", "code": 100, "error_subcode": 33}})
+        with self.assertRaises(MetaError) as caught, _TranslateErrors(TOKEN):
+            raise FacebookRequestError("boom", {"method": "GET", "path": "/x"}, 400, {}, body)
+        self.assertEqual((caught.exception.code, caught.exception.subcode), (100, 33))
+
     def test_user_title_message_subcode_and_field_are_kept(self):
         text = self.translate({
             "message": "Invalid parameter", "code": 100, "error_subcode": 1885272,

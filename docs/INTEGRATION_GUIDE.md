@@ -419,6 +419,8 @@ don't arrive, `devtools:debug-errors` for a Meta error code.
 | Leads are `failed` with "not connected yet" | `META_APP_ID` is empty, so `AD_PLATFORM_CLIENTS` keeps the manual client |
 | Leads are `failed` with "No Business Manager is connected" | Connect one in the admin (Ad accounts → Business Managers) |
 | Leads are `failed` with a Meta permission error | No connected Business Manager can read that Page's leads: its token lacks `leads_retrieval`, the Page isn't an asset of the System User, or the app isn't allowed in the Page's Leads access |
+| The Lead Ads Testing Tool's *Track status* says "CRM access has been revoked from Lead Access Manager", and no POST arrives | The Page restricts Leads access and the app isn't allowed. Meta has no API for this: a business admin opens Business settings → Integrations → Leads access → the Page → CRMs and assigns the app (and lists the system user under People). Connect reminds staff of it |
+| A lead is `failed` and its error ends with "Leads access" | Meta refused `GET /{leadgen_id}` (100/33, 10 or 200): the app or the system user isn't allowed under the Page's Leads access, or the token lacks `leads_retrieval` |
 | "Build on Meta" says the Page doesn't send its leads | The Page isn't subscribed to the app's `leadgen` webhook: it was shared after the last Connect, someone removed the app in the Page's settings, or the token lacks `pages_manage_metadata`. Reconnect the Business Manager and read the Page's message |
 | Leads are `unmapped` with an empty routing ID | `fetch_lead` didn't ask for `adset_id` in `fields` |
 | Leads are `unmapped` with a routing ID | No campaign or pool was recorded with that ID yet. They are delivered when it is (`route_waiting`); check the ID typed on "Create campaign" |

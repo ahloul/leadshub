@@ -405,6 +405,20 @@ class ConnectViewTests(TestCase):
         self.assertTrue(bm.has_valid_token)
         self.assertEqual(bm.ad_accounts.count(), 1)
 
+    def test_connect_reminds_to_allow_the_app_under_leads_access(self):
+        """Meta has no API for Lead Access Manager: a business admin allows the app by hand."""
+        self.meta.pages["111"] = two_pages()
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertContains(page, "under Leads access")
+        self.assertContains(page, "(ID 1)")
+        self.assertContains(page, 'href="https://business.facebook.com/settings"')
+
+    def test_no_leads_access_reminder_without_pages(self):
+        self.start()
+        page = self.client.get(self.finish()["Location"])
+        self.assertNotContains(page, "under Leads access")
+
     def test_connect_with_no_pages_says_zero(self):
         self.start()
         page = self.client.get(self.finish()["Location"])

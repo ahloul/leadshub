@@ -54,8 +54,14 @@ LEAD_FIELDS = ["id", "created_time", "ad_id", "adset_id", "campaign_id", "form_i
 class MetaError(Exception):
     """A Meta call failed. ``str(error)`` never contains the token."""
 
-    def __init__(self, message: str, *, token_rejected: bool = False, token_invalid: bool = False):
+    def __init__(
+        self, message: str, *, token_rejected: bool = False, token_invalid: bool = False,
+        code: int | None = None, subcode: int | None = None,
+    ):
         super().__init__(message)
+        # Meta's error code and subcode, when Meta answered (None for network failures).
+        self.code = code
+        self.subcode = subcode
         # True only when the token expired or was revoked (190, 102). Reading
         # one object with a token that can't see it is not that (10, 200).
         self.token_invalid = token_invalid
@@ -399,6 +405,7 @@ class _TranslateErrors:
     def __exit__(self, exc_type, exc, tb):
         if exc is None:
             return False
+        codes = {}
         if isinstance(exc, FacebookRequestError):
             code = exc.api_error_code()
             body = exc.body()
@@ -408,6 +415,7 @@ class _TranslateErrors:
             text = describe_error(error)
             rejected = code in _AUTH_ERROR_CODES or exc.api_error_type() == "OAuthException"
             invalid = code in _TOKEN_INVALID_CODES
+            codes = {"code": _int(error.get("code", code)), "subcode": _int(error.get("error_subcode"))}
         elif isinstance(exc, requests.RequestException):
             text, rejected, invalid = "Couldn't reach Meta; try again later.", False, False
         elif isinstance(exc, FacebookError):
@@ -417,7 +425,14 @@ class _TranslateErrors:
         # `from None`: the original exception can carry request URLs and params.
         for secret in (self._token, *self._others):
             text = scrub(text, secret)
-        raise MetaError(text, token_rejected=rejected, token_invalid=invalid) from None
+        raise MetaError(text, token_rejected=rejected, token_invalid=invalid, **codes) from None
+
+
+def _int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def describe_error(error, fallback="Meta refused the request.") -> str:

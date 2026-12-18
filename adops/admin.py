@@ -422,6 +422,21 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
             ) % {"count": result.subscribed},
             messages.SUCCESS,
         )
+        if result.subscribed or result.failed:
+            # Meta has no API for Lead Access Manager (decided 2026-12-18), so say it here.
+            self.message_user(
+                request,
+                format_html(
+                    _(
+                        "Also allow LeadsHub's Meta app (ID {app_id}) under Leads access for each Page: "
+                        '<a href="{url}" target="_blank" rel="noopener">Business settings</a> → Integrations → '
+                        "Leads access → the Page → CRMs. Without it, Meta doesn't send the Page's leads."
+                    ),
+                    app_id=settings.META_APP_ID,
+                    url="https://business.facebook.com/settings",
+                ),
+                messages.INFO,
+            )
         for page, reason in result.failed:
             self.message_user(
                 request,

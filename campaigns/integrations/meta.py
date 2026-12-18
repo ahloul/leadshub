@@ -19,6 +19,20 @@ logger = logging.getLogger(__name__)
 
 ACTIVE = 1  # Meta's account_status for an account that can run ads.
 
+# Meta has no API for Lead Access Manager: a business admin allows the app by
+# hand, so a lead it can't read says where (decided 2026-12-18).
+LEADS_ACCESS_HINT = (
+    "If the Page restricts Leads access, a business admin must allow LeadsHub's Meta app there: "
+    "Business settings → Integrations → Leads access → the Page → CRMs."
+)
+
+
+def _no_access(error):
+    """Meta's "can't read this object" answers: 100/33 (missing permissions), 10 and 200 (permission errors)."""
+    if error is None:
+        return False
+    return (error.code == 100 and error.subcode == 33) or error.code in (10, 200)
+
 
 def _note_rejected(manager, error):
     """The token expired or was revoked: mark it, so it isn't tried again until reconnected.
@@ -109,4 +123,7 @@ class MetaClient(AdPlatformClient):
                 _note_rejected(manager, error)
                 last = error
                 logger.info("Business Manager %s couldn't read lead %s: %s", manager.pk, lead_id, error)
-        raise IntegrationError(f"No connected Business Manager could read lead {lead_id} ({len(managers)} tried): {last}")
+        hint = f" {LEADS_ACCESS_HINT}" if _no_access(last) else ""
+        raise IntegrationError(
+            f"No connected Business Manager could read lead {lead_id} ({len(managers)} tried): {last}{hint}"
+        )

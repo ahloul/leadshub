@@ -114,6 +114,24 @@ class FetchLeadTests(TestCase):
         self.assertIn("Meta error 200", str(caught.exception))
         self.assertNotIn(TOKEN, str(caught.exception))
 
+    def test_no_access_to_the_lead_points_to_leads_access(self):
+        """Lead Access Manager blocks the app: Meta answers 100/33 or a permission error (10, 200)."""
+        make_connected_bm()
+        for code, subcode in ((100, 33), (200, None), (10, None)):
+            with self.subTest(code=code):
+                self.meta.lead_errors[TOKEN] = MetaError("Unsupported get request.", code=code, subcode=subcode)
+                with self.assertRaises(IntegrationError) as caught:
+                    self.client_.fetch_lead("900183_441")
+                self.assertIn("Unsupported get request.", str(caught.exception))
+                self.assertIn("Leads access", str(caught.exception))
+
+    def test_other_failures_have_no_leads_access_hint(self):
+        make_connected_bm()
+        self.meta.lead_errors[TOKEN] = MetaError("Couldn't reach Meta; try again later.")
+        with self.assertRaises(IntegrationError) as caught:
+            self.client_.fetch_lead("900183_441")
+        self.assertNotIn("Leads access", str(caught.exception))
+
     def test_a_manager_without_access_to_the_page_keeps_its_token(self):
         """Meta's permission errors (10, 200) mean "not this page", not a broken token."""
         no_access = MetaError("Requires pages_manage_ads (Meta error 200)", token_rejected=True)
