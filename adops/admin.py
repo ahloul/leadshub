@@ -261,7 +261,13 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
         extra_context = dict(extra_context or {})
         if request.method == "GET":
             bm = self.get_object(request, object_id)
-            if bm is not None and not bm.is_deleted and bm.has_valid_token:
+            # Permission first: the panel calls Meta and may mark the token invalid.
+            if (
+                bm is not None
+                and self.has_view_or_change_permission(request, bm)
+                and not bm.is_deleted
+                and bm.has_valid_token
+            ):
                 extra_context["next_steps"] = self._next_steps(bm)
                 extra_context["reconnect_url"] = f"{self._url('connect')}?bm={bm.pk}"
                 extra_context["meta_app_id"] = settings.META_APP_ID

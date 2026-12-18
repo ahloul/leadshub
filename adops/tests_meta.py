@@ -487,6 +487,15 @@ class ConnectViewTests(TestCase):
         self.meta.subscribed_errors["p1"] = NO_METADATA
         self.assertContains(self.next_steps(bm), "(#200) Requires pages_manage_metadata (Meta error 200)")
 
+    def test_no_meta_call_for_someone_who_may_not_see_the_manager(self):
+        """Security review 2026-12-18: the permission check comes before any Meta call."""
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()
+        self.client.force_login(make_user("content", Role.CONTENT_MANAGER))
+        response = self.next_steps(bm)
+        self.assertIn(response.status_code, (302, 403))
+        self.assertEqual(self.meta.tokens, [])
+
     def test_no_next_steps_without_a_valid_token(self):
         bm = make_connected_bm(status="invalid")
         self.meta.pages["111"] = two_pages()
