@@ -327,6 +327,40 @@ class WebhookTests(LeadSetup):
         self.assertFalse(Lead.objects.exists())
 
 
+class MetaPageLeadsTests(TestCase):
+    """The latest Meta lead of each Page, for the Business Manager's "Next steps" (§4.3)."""
+
+    def lead(self, page_id, status, error="", minutes_ago=0, source=Source.META):
+        return InboundLead.objects.create(
+            source=source, external_id=f"{page_id}-{status}-{minutes_ago}-{source}", payload={"page_id": page_id},
+            status=status, error=error, received_at=timezone.now() - datetime.timedelta(minutes=minutes_ago),
+        )
+
+    def test_the_latest_lead_of_each_page_decides(self):
+        from campaigns.integrations.meta import LEADS_ACCESS_HINT
+
+        from . import selectors
+
+        self.lead("p1", InboundStatus.DELIVERED, minutes_ago=30)
+        self.lead("p1", InboundStatus.FAILED, error=f"(Meta error 100, subcode 33) {LEADS_ACCESS_HINT}")
+        self.lead("p2", InboundStatus.FAILED, error="Couldn't reach Meta", minutes_ago=5)
+        self.lead("p2", InboundStatus.UNMAPPED, minutes_ago=1)
+        self.lead("p3", InboundStatus.FAILED, error="Couldn't reach Meta")
+        self.lead("p4", InboundStatus.RECEIVED)
+        self.lead("p5", InboundStatus.DELIVERED, source=Source.GOOGLE)
+        found = selectors.meta_page_leads(["p1", "p2", "p3", "p4", "p5", "p6"])
+        self.assertEqual(
+            {page: leads.state for page, leads in found.items()},
+            {"p1": "blocked", "p2": "arriving", "p3": "failing", "p4": "pending"},
+        )
+
+    def test_no_pages_no_query(self):
+        from . import selectors
+
+        with self.assertNumQueries(0):
+            self.assertEqual(selectors.meta_page_leads([]), {})
+
+
 class ParserTests(TestCase):
     def test_meta_first_and_last_names_and_limits(self):
         details = parsers.meta_details({

@@ -226,6 +226,8 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
     actions = ["recheck_tokens", "delete_business_managers"]
     actions_list = ["connect_with_facebook"]
     actions_detail = ["reconnect_with_facebook", "delete_business_manager"]
+    # "Next steps": what stops each Page's leads (SRS §4.3), live from Meta.
+    change_form_before_template = "admin/adops/businessmanager/next_steps.html"
     delete_texts = {
         "question": gettext_lazy("Delete these Business Managers?"),
         "consequence": gettext_lazy(
@@ -254,6 +256,24 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
         return self._delete_one(request, object_id, "delete_business_managers")
 
     # Facebook Login for Business (US-META-01, FR-6.10).
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        extra_context = dict(extra_context or {})
+        if request.method == "GET":
+            bm = self.get_object(request, object_id)
+            if bm is not None and not bm.is_deleted and bm.has_valid_token:
+                extra_context["next_steps"] = self._next_steps(bm)
+                extra_context["reconnect_url"] = f"{self._url('connect')}?bm={bm.pk}"
+                extra_context["meta_app_id"] = settings.META_APP_ID
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def _next_steps(self, bm):
+        """The panel's rows: each Page live from Meta, with its latest lead (no Page is stored)."""
+        try:
+            pages = meta_sync.page_statuses(bm)
+        except meta_sync.SyncError as error:
+            return selectors.NextSteps(steps=[], error=str(error))
+        return selectors.meta_next_steps(bm, pages)
 
     def get_urls(self):
         view = self.admin_site.admin_view
@@ -422,25 +442,6 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
             ) % {"count": result.subscribed},
             messages.SUCCESS,
         )
-        if result.subscribed or result.failed:
-            # Meta has no API for Lead Access Manager (decided 2026-12-18), so say it here.
-            self.message_user(
-                request,
-                format_html(
-                    "⚠️ "
-                    + _(
-                        "Also allow LeadsHub's Meta app (ID {app_id}) under Leads access for each Page: "
-                        '<a href="{url}" target="_blank" rel="noopener" style="{link}">Business settings → '
-                        "Integrations → Leads access → the Page → CRMs</a>. Without it, Meta doesn't send "
-                        "the Page's leads."
-                    ),
-                    app_id=settings.META_APP_ID,
-                    url="https://business.facebook.com/settings",
-                    # Inline: the admin's messages draw links like plain text.
-                    link="text-decoration: underline; font-weight: 600;",
-                ),
-                messages.WARNING,
-            )
         for page, reason in result.failed:
             self.message_user(
                 request,

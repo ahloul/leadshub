@@ -1,0 +1,86 @@
+{% load i18n %}
+{% comment %}"Next steps" above a connected Business Manager (adops.admin,
+change_form_before_template; SRS §4.3). One row per Page, live from Meta, with
+the state of its latest lead. Meta has no API for Leads access, so a business
+admin allows the app on Meta: one click here, one there (decided 2026-12-18).
+Only Unfold's stylesheet applies: links are underlined inline.{% endcomment %}
+{% if next_steps %}
+    <section class="border border-base-200 rounded-default shadow-xs mb-8 dark:border-base-800" aria-labelledby="next-steps-title">
+        <h2 id="next-steps-title" class="flex items-center gap-2 font-semibold p-4 text-font-important-light dark:text-font-important-dark">
+            {% if next_steps.error %}
+                <span aria-hidden="true">⛔</span> {% translate "Next steps: Meta couldn't list this business's Pages" %}
+            {% elif next_steps.todo %}
+                <span aria-hidden="true">⚠️</span>
+                {% blocktranslate count counter=next_steps.todo %}Next steps: {{ counter }} Page doesn't send its leads to LeadsHub yet{% plural %}Next steps: {{ counter }} Pages don't send their leads to LeadsHub yet{% endblocktranslate %}
+            {% elif next_steps.steps %}
+                <span aria-hidden="true">✅</span> {% translate "Every Page sends its leads to LeadsHub" %}
+            {% else %}
+                <span aria-hidden="true">ℹ️</span> {% translate "This business has no Facebook Page yet" %}
+            {% endif %}
+        </h2>
+
+        {% if next_steps.error %}
+            <p class="border-t border-base-200 p-4 dark:border-base-800">{{ next_steps.error }}</p>
+        {% elif next_steps.steps %}
+            <div class="border-t border-base-200 overflow-x-auto dark:border-base-800">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-start">
+                            <th class="p-3 text-start font-semibold">{% translate "Page" %}</th>
+                            <th class="p-3 text-start font-semibold">{% translate "Sends leads to LeadsHub" %}</th>
+                            <th class="p-3 text-start font-semibold">{% translate "Leads access" %}</th>
+                            <th class="p-3 text-start font-semibold">{% translate "To do" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for step in next_steps.steps %}
+                            <tr class="border-t border-base-200 align-top dark:border-base-800">
+                                <td class="p-3">
+                                    {{ step.page.name }}
+                                    <div class="text-xs opacity-70" dir="ltr">{{ step.page.id }}</div>
+                                    {% if not step.page.owned %}<div class="text-xs opacity-70">{% translate "Shared by another business" %}</div>{% endif %}
+                                </td>
+                                <td class="p-3">
+                                    {% if step.page.subscribed is True %}✅ {% translate "Subscribed" %}
+                                    {% elif step.page.subscribed is False %}⛔ {% translate "Not subscribed" %}
+                                    {% else %}⚠️ {% translate "Meta didn't say" %}<div class="text-xs">{{ step.page.error }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="p-3">
+                                    {% if step.access == "arriving" %}✅ {% blocktranslate with when=step.leads.at|date:"DATETIME_FORMAT" %}Leads arrive (last {{ when }}){% endblocktranslate %}
+                                    {% elif step.access == "blocked" %}⛔ {% blocktranslate with when=step.leads.at|date:"DATETIME_FORMAT" %}Meta refused the last lead ({{ when }}){% endblocktranslate %}
+                                    {% elif step.access == "failing" %}⚠️ {% translate "The last lead failed: see Leads waiting" %}
+                                    {% elif step.access == "pending" %}⏳ {% translate "A lead is being read" %}
+                                    {% else %}⏳ {% translate "No lead yet" %}
+                                    {% endif %}
+                                </td>
+                                <td class="p-3">
+                                    {% if step.done %}
+                                        {% translate "Nothing" %}
+                                    {% else %}
+                                        <ol class="list-decimal ps-4 leading-relaxed">
+                                            {% if step.page.subscribed is not True %}
+                                                <li><a href="{{ reconnect_url }}" style="text-decoration: underline; font-weight: 600;">{% translate "Reconnect with Facebook" %}</a></li>
+                                            {% endif %}
+                                            {% if step.access != "pending" %}
+                                                <li>
+                                                    {% if step.page.owned %}
+                                                        <a href="{{ next_steps.allow_url }}" target="_blank" rel="noopener" style="text-decoration: underline; font-weight: 600;">{% translate "Allow the app under Leads access ↗" %}</a>
+                                                        <div class="text-xs opacity-70">{% blocktranslate with app_id=meta_app_id %}Integrations → Leads access → this Page → CRMs → assign app {{ app_id }}{% endblocktranslate %}</div>
+                                                    {% else %}
+                                                        {% translate "Ask the Page's owner to allow the app under Leads access in their Business settings" %}
+                                                    {% endif %}
+                                                </li>
+                                                <li><a href="{{ next_steps.test_url }}" target="_blank" rel="noopener" style="text-decoration: underline; font-weight: 600;">{% translate "Send a test lead ↗" %}</a></li>
+                                            {% endif %}
+                                        </ol>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
+{% endif %}

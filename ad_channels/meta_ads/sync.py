@@ -130,6 +130,41 @@ def subscribe_pages(bm) -> SubscribeResult:
     return SubscribeResult(subscribed=subscribed, failed=failed)
 
 
+@dataclass(frozen=True)
+class PageStatus:
+    """A Page the business can use, as Meta reports it now (the admin's "Next steps" panel)."""
+
+    id: str
+    name: str
+    owned: bool  # False: another business (a broker) shared it
+    subscribed: bool | None  # None when Meta couldn't say; ``error`` then says why
+    error: str = ""
+
+
+def page_statuses(bm) -> list[PageStatus]:
+    """Every Page ``bm`` can use and whether it sends this app its leads, live from Meta (SRS §4.3).
+
+    Raises ``SyncError`` when the Pages can't be listed; a token Meta refuses
+    is marked invalid. A Page Meta won't answer about gets ``subscribed=None``
+    and Meta's full error.
+    """
+    meta = client_for(bm.get_token())
+    try:
+        pages = meta.list_pages(bm.external_id)
+    except MetaError as error:
+        if error.token_invalid:
+            adops_services.record_token_check(bm, error=str(error), rejected=True)
+        raise SyncError(str(error)) from None
+    statuses = []
+    for page in pages:
+        try:
+            subscribed, reason = meta.page_subscribed(page.id), ""
+        except MetaError as error:
+            subscribed, reason = None, str(error)
+        statuses.append(PageStatus(page.id, page.name or page.id, page.owned, subscribed, reason))
+    return statuses
+
+
 @sensitive_variables("token")
 def check_token(business_id: str, token: str) -> str | None:
     """Meta's reason the token can't run this business, or None if it can (criterion 2)."""

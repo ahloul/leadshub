@@ -12,7 +12,8 @@ from accounts.roles import Role
 from accounts.test_utils import make_user
 from ad_channels.meta_ads.client import MetaError
 from ad_channels.meta_ads.sync import (
-    ConnectError, SubscribeResult, SyncError, connect_business, load_ad_accounts, recheck_token, subscribe_pages,
+    ConnectError, PageStatus, SubscribeResult, SyncError, connect_business, load_ad_accounts, page_statuses,
+    recheck_token, subscribe_pages,
 )
 from ad_channels.meta_ads.client import SHARED, PageInfo
 from ad_channels.test_utils import NEW_TOKEN, REJECTED, TEST_KEYS, TOKEN, account, make_connected_bm, meta_patches
@@ -200,6 +201,22 @@ class SubscribePagesTests(TestCase):
         self.assertEqual(result.subscribed, 1)
         self.assertEqual(result.failed, [("Page One", str(NO_METADATA))])
         self.assertEqual(self.meta.subscribed, {"p2"})
+
+    def test_page_statuses_reads_each_page_live(self):
+        self.meta.pages["111"] = two_pages()
+        self.meta.subscribed = {"p1"}
+        self.meta.subscribed_errors["p2"] = NO_METADATA
+        self.assertEqual(page_statuses(self.bm), [
+            PageStatus("p1", "Page One", True, True),
+            PageStatus("p2", "Page Two", False, None, str(NO_METADATA)),
+        ])
+
+    def test_page_statuses_with_an_expired_token_raises_and_marks_it(self):
+        self.meta.pages_error = REJECTED
+        with self.assertRaises(SyncError):
+            page_statuses(self.bm)
+        self.bm.refresh_from_db()
+        self.assertEqual(self.bm.token_status, BusinessManager.TokenStatus.INVALID)
 
     def test_list_pages_failure_raises_sync_error(self):
         self.meta.pages_error = MetaError("Couldn't reach Meta; try again later.")
@@ -405,22 +422,84 @@ class ConnectViewTests(TestCase):
         self.assertTrue(bm.has_valid_token)
         self.assertEqual(bm.ad_accounts.count(), 1)
 
-    def test_connect_reminds_to_allow_the_app_under_leads_access(self):
-        """Meta has no API for Lead Access Manager: a business admin allows the app by hand."""
+    def page_lead(self, page_id, status, error="", minutes_ago=0):
+        import datetime
+
+        from django.utils import timezone
+
+        from leads.models import InboundLead
+
+        return InboundLead.objects.create(
+            source="meta", external_id=f"{page_id}-{status}-{minutes_ago}", payload={"page_id": page_id},
+            status=status, error=error, received_at=timezone.now() - datetime.timedelta(minutes=minutes_ago),
+        )
+
+    def next_steps(self, bm):
+        return self.client.get(f"{BM_URL}{bm.pk}/change/")
+
+    def test_next_steps_lists_every_page_live_with_what_to_do(self):
+        """§4.3: one click here to Meta's Leads access, one there to allow the app (decided 2026-12-18)."""
+        from campaigns.integrations.meta import LEADS_ACCESS_HINT
+
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()
+        self.meta.subscribed = {"p1"}
+        self.page_lead("p1", "failed", error=f"Unsupported get request. (Meta error 100, subcode 33) {LEADS_ACCESS_HINT}")
+        page = self.next_steps(bm)
+        self.assertContains(page, "Next steps: 2 Pages don't send their leads to LeadsHub yet")
+        self.assertContains(page, "Page One")
+        self.assertContains(page, "Meta refused the last lead")
+        self.assertContains(page, "Not subscribed")  # p2
+        self.assertContains(page, f"{self.CONNECT}?bm={bm.pk}")
+        self.assertContains(page, 'href="https://business.facebook.com/settings/?business_id=111"')
+        self.assertContains(page, "Ask the Page&#x27;s owner")  # p2 is shared by a broker
+        self.assertContains(page, 'href="https://developers.facebook.com/tools/lead-ads-testing"')
+        self.assertContains(page, "assign app 1")
+
+    def test_next_steps_done_when_subscribed_and_leads_arrive(self):
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()[:1]
+        self.meta.subscribed = {"p1"}
+        self.page_lead("p1", "failed", error="old", minutes_ago=10)
+        self.page_lead("p1", "unmapped")  # the latest one was read
+        page = self.next_steps(bm)
+        self.assertContains(page, "Every Page sends its leads to LeadsHub")
+        self.assertContains(page, "Leads arrive")
+        self.assertNotContains(page, "Allow the app under Leads access")
+
+    def test_next_steps_without_a_lead_yet_asks_for_a_test_lead(self):
+        bm = make_connected_bm()
+        self.meta.pages["111"] = two_pages()[:1]
+        self.meta.subscribed = {"p1"}
+        page = self.next_steps(bm)
+        self.assertContains(page, "No lead yet")
+        self.assertContains(page, "Send a test lead")
+        self.assertNotContains(page, f"{self.CONNECT}?bm={bm.pk}\"")
+
+    def test_next_steps_shows_meta_errors_in_full(self):
+        bm = make_connected_bm()
+        self.meta.pages_error = MetaError("Couldn't reach Meta; try again later.")
+        page = self.next_steps(bm)
+        self.assertContains(page, "Meta couldn&#x27;t list this business&#x27;s Pages")
+        self.assertContains(page, "Couldn&#x27;t reach Meta; try again later.")
+        self.meta.pages_error = None
+        self.meta.pages["111"] = two_pages()[:1]
+        self.meta.subscribed_errors["p1"] = NO_METADATA
+        self.assertContains(self.next_steps(bm), "(#200) Requires pages_manage_metadata (Meta error 200)")
+
+    def test_no_next_steps_without_a_valid_token(self):
+        bm = make_connected_bm(status="invalid")
+        self.meta.pages["111"] = two_pages()
+        page = self.next_steps(bm)
+        self.assertNotContains(page, "Next steps")
+        self.assertEqual(self.meta.tokens, [])
+
+    def test_connect_lands_on_the_next_steps(self):
         self.meta.pages["111"] = two_pages()
         self.start()
         page = self.client.get(self.finish()["Location"])
-        self.assertContains(page, "under Leads access")
-        self.assertContains(page, "(ID 1)")
-        self.assertContains(page, "⚠️ Also allow LeadsHub")
-        self.assertContains(page, 'href="https://business.facebook.com/settings"')
-        self.assertContains(page, "text-decoration: underline")
-        self.assertContains(page, "Integrations → Leads access → the Page → CRMs</a>")
-
-    def test_no_leads_access_reminder_without_pages(self):
-        self.start()
-        page = self.client.get(self.finish()["Location"])
-        self.assertNotContains(page, "under Leads access")
+        self.assertContains(page, "Next steps:")
+        self.assertNotContains(page, "Also allow LeadsHub")
 
     def test_connect_with_no_pages_says_zero(self):
         self.start()

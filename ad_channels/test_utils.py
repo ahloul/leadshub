@@ -42,6 +42,7 @@ class FakeMeta:
         self.pages_error = None
         self.subscribed = set()  # page IDs subscribed to leadgen (§4.3)
         self.subscribe_errors = {}  # page ID -> MetaError raised by subscribe_page
+        self.subscribed_errors = {}  # page ID -> MetaError raised by page_subscribed
 
     def __call__(self, token):
         self.tokens.append(token)
@@ -92,6 +93,8 @@ class FakeMeta:
         self.subscribed.add(page_id)
 
     def page_subscribed(self, page_id):
+        if page_id in self.subscribed_errors:
+            raise self.subscribed_errors[page_id]
         return page_id in self.subscribed
 
 

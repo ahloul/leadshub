@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 03:47+0200\n"
+"POT-Creation-Date: 2026-12-18 03:54+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: Arabic\n"
@@ -1189,13 +1189,13 @@ msgstr "اخترت نشاطًا تجاريًا غير %(bm)s. لم يتغيّر 
 msgid "Meta refused the connection: %(reason)s"
 msgstr "رفضت Meta الربط: %(reason)s"
 
-#: ad_channels/meta_ads/sync.py:170
+#: ad_channels/meta_ads/sync.py:205
 #, python-format
 msgid ""
 "Reconnect %(bm)s with Facebook first, so Meta can confirm the ad account."
 msgstr "أعد ربط %(bm)s بفيسبوك أولًا، لكي تؤكد Meta الحساب الإعلاني."
 
-#: ad_channels/meta_ads/sync.py:180
+#: ad_channels/meta_ads/sync.py:215
 #, python-format
 msgid "%(id)s isn't an ad account of %(bm)s on Meta."
 msgstr "%(id)s ليس حسابًا إعلانيًا لـ %(bm)s على Meta."
@@ -1370,11 +1370,11 @@ msgstr "لا يحق لك حذف هذه العناصر."
 msgid "Yes, delete them"
 msgstr "نعم، احذفها"
 
-#: adops/admin.py:230
+#: adops/admin.py:232
 msgid "Delete these Business Managers?"
 msgstr "حذف مديري الأعمال هؤلاء؟"
 
-#: adops/admin.py:232
+#: adops/admin.py:234
 msgid ""
 "Their ad accounts are deleted with them and their tokens are forgotten. "
 "Nothing changes on Meta. Connecting the business again brings them back."
@@ -1382,11 +1382,11 @@ msgstr ""
 "تُحذف حساباتهم الإعلانية معهم ويُنسى رمز الوصول الخاص بهم. لا يتغير شيء على "
 "Meta. ربط النشاط التجاري مرة أخرى يعيدهم."
 
-#: adops/admin.py:235
+#: adops/admin.py:237
 msgid "All the selected Business Managers are already deleted."
 msgstr "كل مديري الأعمال المحددين محذوفون بالفعل."
 
-#: adops/admin.py:237
+#: adops/admin.py:239
 #, python-format
 msgid "%(count)d Business Manager deleted."
 msgid_plural "%(count)d Business Managers deleted."
@@ -1397,20 +1397,20 @@ msgstr[3] "حُذف %(count)d مديري أعمال."
 msgstr[4] "حُذف %(count)d مدير أعمال."
 msgstr[5] "حُذف %(count)d مدير أعمال."
 
-#: adops/admin.py:247
+#: adops/admin.py:249
 msgid "Delete selected Business Managers"
 msgstr "حذف مديري الأعمال المحددين"
 
-#: adops/admin.py:251 adops/admin.py:599
+#: adops/admin.py:253 adops/admin.py:600
 msgid "Delete"
 msgstr "حذف"
 
-#: adops/admin.py:303
+#: adops/admin.py:323
 msgid "Facebook Login isn't set up: set META_APP_ID and META_LOGIN_CONFIG_ID."
 msgstr ""
 "تسجيل الدخول عبر فيسبوك غير مُعدّ: اضبط META_APP_ID و META_LOGIN_CONFIG_ID."
 
-#: adops/admin.py:316
+#: adops/admin.py:336
 #, python-brace-format
 msgid ""
 "Facebook sends you back to {address}, so connect from there: open {link}, "
@@ -1419,7 +1419,7 @@ msgstr ""
 "يعيدك فيسبوك إلى {address}، لذا اربط من هناك: افتح {link}، وسجّل الدخول، ثم "
 "اضغط «الربط عبر فيسبوك» مرة أخرى."
 
-#: adops/admin.py:350
+#: adops/admin.py:370
 msgid ""
 "This Facebook login wasn't started from this browser session, or it was "
 "already used. Nothing was changed: start again with Connect with Facebook."
@@ -1427,11 +1427,11 @@ msgstr ""
 "لم يبدأ تسجيل الدخول هذا بفيسبوك من جلسة المتصفح هذه، أو استُخدم من قبل. لم "
 "يتغيّر شيء: ابدأ من جديد بالضغط على «الربط عبر فيسبوك»."
 
-#: adops/admin.py:367
+#: adops/admin.py:387
 msgid "Facebook login was cancelled. Nothing was changed."
 msgstr "أُلغي تسجيل الدخول عبر فيسبوك. لم يتغيّر شيء."
 
-#: adops/admin.py:388
+#: adops/admin.py:408
 #, python-format
 msgid ""
 "Connected %(bm)s, but its ad accounts couldn't be loaded: %(reason)s. "
@@ -1440,7 +1440,7 @@ msgstr ""
 "تم ربط %(bm)s، لكن تعذّر تحميل حساباته الإعلانية: %(reason)s. أعد الربط "
 "للمحاولة مرة أخرى."
 
-#: adops/admin.py:396
+#: adops/admin.py:416
 #, python-format
 msgid ""
 "Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated, "
@@ -1449,13 +1449,13 @@ msgstr ""
 "تم ربط %(bm)s: أُضيف %(created)d من الحسابات الإعلانية، وحُدّث %(updated)d، "
 "وأُعيد %(restored)d."
 
-#: adops/admin.py:398
+#: adops/admin.py:418
 #, python-format
 msgid "Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated."
 msgstr ""
 "تم ربط %(bm)s: أُضيف %(created)d من الحسابات الإعلانية، وحُدّث %(updated)d."
 
-#: adops/admin.py:411
+#: adops/admin.py:431
 #, python-format
 msgid ""
 "Connected %(bm)s, but its Pages couldn't be subscribed to leads: %(reason)s. "
@@ -1464,7 +1464,7 @@ msgstr ""
 "تم ربط %(bm)s، لكن تعذّر اشتراك صفحاته في العملاء المحتملين: %(reason)s. أعد "
 "الربط للمحاولة مرة أخرى."
 
-#: adops/admin.py:419
+#: adops/admin.py:439
 #, python-format
 msgid "%(count)d Page now sends its leads to LeadsHub."
 msgid_plural "%(count)d Pages now send their leads to LeadsHub."
@@ -1475,21 +1475,7 @@ msgstr[3] "%(count)d صفحات ترسل الآن عملاءها المحتمل�
 msgstr[4] "%(count)d صفحة ترسل الآن عملاءها المحتملين إلى LeadsHub."
 msgstr[5] "%(count)d صفحة ترسل الآن عملاءها المحتملين إلى LeadsHub."
 
-#: adops/admin.py:432
-#, python-brace-format
-msgid ""
-"Also allow LeadsHub's Meta app (ID {app_id}) under Leads access for each "
-"Page: <a href=\"{url}\" target=\"_blank\" rel=\"noopener\" style=\"{link}"
-"\">Business settings → Integrations → Leads access → the Page → CRMs</a>. "
-"Without it, Meta doesn't send the Page's leads."
-msgstr ""
-"اسمح أيضًا لتطبيق LeadsHub على ميتا (المعرّف {app_id}) ضمن صلاحية الوصول إلى "
-"العملاء المحتملين لكل صفحة: <a href=\"{url}\" target=\"_blank\" "
-"rel=\"noopener\" style=\"{link}\">إعدادات النشاط التجاري ← عمليات الدمج ← "
-"الوصول إلى العملاء المحتملين ← الصفحة ← أنظمة CRM</a>. بدون ذلك لا ترسل ميتا "
-"العملاء المحتملين للصفحة."
-
-#: adops/admin.py:447
+#: adops/admin.py:448
 #, python-format
 msgid ""
 "%(page)s doesn't send its leads to LeadsHub: %(reason)s. Fix it in Meta, "
@@ -1498,44 +1484,45 @@ msgstr ""
 "الصفحة %(page)s لا ترسل عملاءها المحتملين إلى LeadsHub: %(reason)s. أصلح ذلك "
 "في ميتا ثم أعد الربط."
 
-#: adops/admin.py:461
+#: adops/admin.py:462
 msgid "Connect with Facebook"
 msgstr "الربط عبر فيسبوك"
 
-#: adops/admin.py:465
+#: adops/admin.py:466
+#: adops/templates/admin/adops/businessmanager/next_steps.html:64
 msgid "Reconnect with Facebook"
 msgstr "إعادة الربط عبر فيسبوك"
 
-#: adops/admin.py:472
+#: adops/admin.py:473
 msgid "Recheck token with Meta"
 msgstr "إعادة التحقق من الرمز مع Meta"
 
-#: adops/admin.py:479
+#: adops/admin.py:480
 #, python-format
 msgid "%(bm)s: token is %(status)s."
 msgstr "%(bm)s: حالة الرمز %(status)s."
 
-#: adops/admin.py:492 adops/models.py:171
+#: adops/admin.py:493 adops/models.py:171
 msgid "ad accounts"
 msgstr "الحسابات الإعلانية"
 
-#: adops/admin.py:496
+#: adops/admin.py:497
 msgid "healthy"
 msgstr "سليم"
 
-#: adops/admin.py:500
+#: adops/admin.py:501
 msgid "token"
 msgstr "الرمز"
 
-#: adops/admin.py:511
+#: adops/admin.py:512
 msgid "health history"
 msgstr "سجل الحالة"
 
-#: adops/admin.py:578
+#: adops/admin.py:579
 msgid "Delete these ad accounts?"
 msgstr "حذف هذه الحسابات الإعلانية؟"
 
-#: adops/admin.py:580
+#: adops/admin.py:581
 msgid ""
 "They stay in LeadsHub's history but are offered nowhere. Nothing changes on "
 "Meta. Reconnecting their Business Manager brings them back."
@@ -1543,11 +1530,11 @@ msgstr ""
 "تبقى في سجل LeadsHub لكنها لا تُعرض في أي مكان. لا يتغير شيء على Meta. إعادة "
 "ربط مدير الأعمال الخاص بها تعيدها."
 
-#: adops/admin.py:583
+#: adops/admin.py:584
 msgid "All the selected ad accounts are already deleted."
 msgstr "كل الحسابات الإعلانية المحددة محذوفة بالفعل."
 
-#: adops/admin.py:585
+#: adops/admin.py:586
 #, python-format
 msgid "%(count)d ad account deleted."
 msgid_plural "%(count)d ad accounts deleted."
@@ -1558,19 +1545,19 @@ msgstr[3] "حُذفت %(count)d حسابات إعلانية."
 msgstr[4] "حُذف %(count)d حسابًا إعلانيًا."
 msgstr[5] "حُذف %(count)d حساب إعلاني."
 
-#: adops/admin.py:595
+#: adops/admin.py:596
 msgid "Delete selected ad accounts"
 msgstr "حذف الحسابات الإعلانية المحددة"
 
-#: adops/admin.py:622
+#: adops/admin.py:623
 msgid "code"
 msgstr "الرمز"
 
-#: adops/admin.py:629
+#: adops/admin.py:630
 msgid "running ad sets"
 msgstr "المجموعات الإعلانية العاملة"
 
-#: adops/admin.py:640
+#: adops/admin.py:641
 #, python-format
 msgid ""
 "Only %(accounts)d healthy Meta ad accounts across %(managers)d Business "
@@ -1580,15 +1567,15 @@ msgstr ""
 "مديري الأعمال. احتفظ بـ %(min_accounts)d حسابًا على الأقل موزعة على "
 "%(min_managers)d (FR-6.11)."
 
-#: adops/admin.py:661
+#: adops/admin.py:662
 msgid "You may not change this account."
 msgstr "لا يحق لك تغيير هذا الحساب."
 
-#: adops/admin.py:668
+#: adops/admin.py:669
 msgid "Mark disabled (Meta disabled them)"
 msgstr "وضع علامة «معطّل» (عطّلتها ميتا)"
 
-#: adops/admin.py:677
+#: adops/admin.py:678
 #, python-format
 msgid ""
 "%(count)d account marked disabled. Its campaigns are halted and their "
@@ -1613,7 +1600,7 @@ msgstr[5] ""
 "عُلِّم %(count)d حساب كمعطّل. أُوقفت حملاتها وأصبحت مهام إعادة إطلاقها في قائمة "
 "المراجعة."
 
-#: adops/admin.py:691
+#: adops/admin.py:692
 #, python-format
 msgid "%(count)d running ad set to relaunch"
 msgid_plural "%(count)d running ad sets to relaunch"
@@ -1624,11 +1611,11 @@ msgstr[3] "%(count)d مجموعات إعلانية عاملة لإعادة إط�
 msgstr[4] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 msgstr[5] "%(count)d مجموعة إعلانية عاملة لإعادة إطلاقها"
 
-#: adops/admin.py:700
+#: adops/admin.py:701
 msgid "Mark these ad accounts disabled?"
 msgstr "تعليم هذه الحسابات الإعلانية كمعطّلة؟"
 
-#: adops/admin.py:702
+#: adops/admin.py:703
 msgid ""
 "Their campaigns are halted at once: new leads wait in staging. A relaunch "
 "task, due in four hours, opens in the review queue for each ad set. Brokers "
@@ -1638,19 +1625,19 @@ msgstr ""
 "قائمة المراجعة مهمة إعادة إطلاق لكل مجموعة إعلانية، مستحقة خلال أربع ساعات. "
 "لا يلاحظ الوسطاء أي تغيير."
 
-#: adops/admin.py:705
+#: adops/admin.py:706
 msgid "All the selected accounts are already disabled."
 msgstr "كل الحسابات المحددة معطّلة بالفعل."
 
-#: adops/admin.py:706
+#: adops/admin.py:707
 msgid "Yes, mark them disabled"
 msgstr "نعم، علّمها كمعطّلة"
 
-#: adops/admin.py:711
+#: adops/admin.py:712
 msgid "Mark healthy again (Meta reinstated them)"
 msgstr "وضع علامة «سليم» من جديد (أعادتها ميتا)"
 
-#: adops/admin.py:720
+#: adops/admin.py:721
 #, python-format
 msgid "%(count)d account marked healthy."
 msgid_plural "%(count)d accounts marked healthy."
@@ -1661,11 +1648,11 @@ msgstr[3] "عُلِّمت %(count)d حسابات كسليمة."
 msgstr[4] "عُلِّم %(count)d حسابًا كسليم."
 msgstr[5] "عُلِّم %(count)d حساب كسليم."
 
-#: adops/admin.py:728
+#: adops/admin.py:729
 msgid "Mark these ad accounts healthy again?"
 msgstr "تعليم هذه الحسابات الإعلانية كسليمة من جديد؟"
 
-#: adops/admin.py:730
+#: adops/admin.py:731
 msgid ""
 "They can take new campaigns again. Campaigns already being relaunched stay "
 "on their tasks."
@@ -1673,11 +1660,11 @@ msgstr ""
 "يمكنها استقبال حملات جديدة مرة أخرى. الحملات التي يُعاد إطلاقها تبقى على "
 "مهامها."
 
-#: adops/admin.py:732
+#: adops/admin.py:733
 msgid "None of the selected accounts is disabled."
 msgstr "لا يوجد بين الحسابات المحددة حساب معطّل."
 
-#: adops/admin.py:733
+#: adops/admin.py:734
 msgid "Yes, mark them healthy"
 msgstr "نعم، علّمها كسليمة"
 
@@ -1826,7 +1813,7 @@ msgstr "لا يمكن تغيير هذا السجل."
 msgid "This record can't be deleted."
 msgstr "لا يمكن حذف هذا السجل."
 
-#: adops/selectors.py:174
+#: adops/selectors.py:175
 #, python-format
 msgid "%(count)d running campaign"
 msgid_plural "%(count)d running campaigns"
@@ -1837,7 +1824,7 @@ msgstr[3] "%(count)d حملات عاملة"
 msgstr[4] "%(count)d حملة عاملة"
 msgstr[5] "%(count)d حملة عاملة"
 
-#: adops/selectors.py:177
+#: adops/selectors.py:178
 #, python-format
 msgid "%(count)d pool"
 msgid_plural "%(count)d pools"
@@ -1848,7 +1835,7 @@ msgstr[3] "%(count)d تجمّعات"
 msgstr[4] "%(count)d تجمّعًا"
 msgstr[5] "%(count)d تجمّع"
 
-#: adops/selectors.py:179
+#: adops/selectors.py:180
 #, python-format
 msgid "%(count)d Meta build"
 msgid_plural "%(count)d Meta builds"
@@ -1859,7 +1846,7 @@ msgstr[3] "%(count)d عمليات بناء على Meta"
 msgstr[4] "%(count)d عملية بناء على Meta"
 msgstr[5] "%(count)d عملية بناء على Meta"
 
-#: adops/selectors.py:182
+#: adops/selectors.py:183
 #, python-format
 msgid "%(count)d open relaunch task"
 msgid_plural "%(count)d open relaunch tasks"
@@ -1870,7 +1857,7 @@ msgstr[3] "%(count)d مهام إعادة إطلاق مفتوحة"
 msgstr[4] "%(count)d مهمة إعادة إطلاق مفتوحة"
 msgstr[5] "%(count)d مهمة إعادة إطلاق مفتوحة"
 
-#: adops/selectors.py:186
+#: adops/selectors.py:187
 #, python-format
 msgid "%(list)s and %(last)s"
 msgstr "%(list)s و%(last)s"
@@ -1921,6 +1908,107 @@ msgstr "أبلغت المنصة أنه معطّل."
 msgid ""
 "%(bm)s is already connected, and you may not change it. Nothing was changed."
 msgstr "%(bm)s مربوط بالفعل، ولا يحق لك تغييره. لم يتغيّر شيء."
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:12
+msgid "Next steps: Meta couldn't list this business's Pages"
+msgstr "الخطوات التالية: تعذّر على ميتا عرض صفحات هذا النشاط التجاري"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:15
+#, python-format
+msgid "Next steps: %(counter)s Page doesn't send its leads to LeadsHub yet"
+msgid_plural ""
+"Next steps: %(counter)s Pages don't send their leads to LeadsHub yet"
+msgstr[0] "الخطوات التالية: لا توجد صفحات بانتظار الإعداد"
+msgstr[1] "الخطوات التالية: صفحة واحدة لا ترسل عملاءها المحتملين إلى LeadsHub بعد"
+msgstr[2] "الخطوات التالية: صفحتان لا ترسلان عملاءهما المحتملين إلى LeadsHub بعد"
+msgstr[3] "الخطوات التالية: %(counter)s صفحات لا ترسل عملاءها المحتملين إلى LeadsHub بعد"
+msgstr[4] "الخطوات التالية: %(counter)s صفحة لا ترسل عملاءها المحتملين إلى LeadsHub بعد"
+msgstr[5] "الخطوات التالية: %(counter)s صفحة لا ترسل عملاءها المحتملين إلى LeadsHub بعد"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:17
+msgid "Every Page sends its leads to LeadsHub"
+msgstr "كل الصفحات ترسل عملاءها المحتملين إلى LeadsHub"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:19
+msgid "This business has no Facebook Page yet"
+msgstr "لا توجد صفحة فيسبوك لهذا النشاط التجاري بعد"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:30
+msgid "Page"
+msgstr "الصفحة"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:31
+msgid "Sends leads to LeadsHub"
+msgstr "ترسل العملاء المحتملين إلى LeadsHub"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:32
+msgid "Leads access"
+msgstr "الوصول إلى العملاء المحتملين"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:33
+msgid "To do"
+msgstr "المطلوب"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:42
+msgid "Shared by another business"
+msgstr "مُشارَكة من نشاط تجاري آخر"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:45
+msgid "Subscribed"
+msgstr "مشتركة"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:46
+msgid "Not subscribed"
+msgstr "غير مشتركة"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:47
+msgid "Meta didn't say"
+msgstr "لم تُجب ميتا"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:51
+#, python-format
+msgid "Leads arrive (last %(when)s)"
+msgstr "العملاء المحتملون يصلون (آخرهم %(when)s)"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:52
+#, python-format
+msgid "Meta refused the last lead (%(when)s)"
+msgstr "رفضت ميتا آخر عميل محتمل (%(when)s)"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:53
+msgid "The last lead failed: see Leads waiting"
+msgstr "تعذّر آخر عميل محتمل: راجع العملاء المنتظرين"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:54
+msgid "A lead is being read"
+msgstr "تتم قراءة عميل محتمل"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:55
+msgid "No lead yet"
+msgstr "لا يوجد عميل محتمل بعد"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:60
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:69
+msgid "Allow the app under Leads access ↗"
+msgstr "اسمح للتطبيق ضمن الوصول إلى العملاء المحتملين ↗"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:70
+#, python-format
+msgid "Integrations → Leads access → this Page → CRMs → assign app %(app_id)s"
+msgstr "عمليات الدمج ← الوصول إلى العملاء المحتملين ← هذه الصفحة ← أنظمة CRM ← أسند التطبيق %(app_id)s"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:72
+msgid ""
+"Ask the Page's owner to allow the app under Leads access in their Business "
+"settings"
+msgstr "اطلب من مالك الصفحة السماح للتطبيق ضمن الوصول إلى العملاء المحتملين في إعدادات نشاطه التجاري"
+
+#: adops/templates/admin/adops/businessmanager/next_steps.html:75
+msgid "Send a test lead ↗"
+msgstr "أرسل عميلًا محتملًا تجريبيًا ↗"
 
 #: adops/templates/admin/adops/confirmation.html:27
 msgid "Nothing was deleted."
@@ -5573,6 +5661,19 @@ msgstr "دورك لا يسمح بالوصول إلى هذه الصفحة."
 msgid "Go to my home page"
 msgstr "الذهاب إلى صفحتي الرئيسية"
 
+#, python-brace-format
+#~ msgid ""
+#~ "Also allow LeadsHub's Meta app (ID {app_id}) under Leads access for each "
+#~ "Page: <a href=\"{url}\" target=\"_blank\" rel=\"noopener\" style=\"{link}"
+#~ "\">Business settings → Integrations → Leads access → the Page → CRMs</a>. "
+#~ "Without it, Meta doesn't send the Page's leads."
+#~ msgstr ""
+#~ "اسمح أيضًا لتطبيق LeadsHub على ميتا (المعرّف {app_id}) ضمن صلاحية الوصول "
+#~ "إلى العملاء المحتملين لكل صفحة: <a href=\"{url}\" target=\"_blank\" "
+#~ "rel=\"noopener\" style=\"{link}\">إعدادات النشاط التجاري ← عمليات الدمج ← "
+#~ "الوصول إلى العملاء المحتملين ← الصفحة ← أنظمة CRM</a>. بدون ذلك لا ترسل "
+#~ "ميتا العملاء المحتملين للصفحة."
+
 #, python-format
 #~ msgid "%(count)d pool changed."
 #~ msgid_plural "%(count)d pools changed."
@@ -5983,9 +6084,6 @@ msgstr "الذهاب إلى صفحتي الرئيسية"
 
 #~ msgid "Owned"
 #~ msgstr "مملوك"
-
-#~ msgid "Shared with us"
-#~ msgstr "مُشارَك معنا"
 
 #~ msgid "ownership"
 #~ msgstr "الملكية"
