@@ -38,6 +38,11 @@ class FakeMeta:
         self.lead_errors = {}  # token -> MetaError raised by get_lead
         self.statuses = {}  # act_... -> Meta account_status
         self.status_error = None
+        self.pages = {}  # business ID -> [PageInfo]
+        self.pages_error = None
+        self.subscribed = set()  # page IDs subscribed to leadgen (§4.3)
+        self.subscribe_errors = {}  # page ID -> MetaError raised by subscribe_page
+        self.subscribed_errors = {}  # page ID -> MetaError raised by page_subscribed
 
     def __call__(self, token):
         self.tokens.append(token)
@@ -77,6 +82,21 @@ class FakeMeta:
             raise self.list_error
         return list(self.accounts.get(business_id, []))
 
+    def list_pages(self, business_id):
+        if self.pages_error:
+            raise self.pages_error
+        return list(self.pages.get(business_id, []))
+
+    def subscribe_page(self, page_id):
+        if page_id in self.subscribe_errors:
+            raise self.subscribe_errors[page_id]
+        self.subscribed.add(page_id)
+
+    def page_subscribed(self, page_id):
+        if page_id in self.subscribed_errors:
+            raise self.subscribed_errors[page_id]
+        return page_id in self.subscribed
+
 
 def meta_patches(test):
     """Patch Meta for ``test`` (a TestCase) and return the ``FakeMeta``."""
@@ -111,6 +131,7 @@ class FakeMetaLauncher:
         self.currency = "USD"
         self.pages = {"111": [PageInfo(id="p1", name="LeadsHub Homes", instagram_actor_id="ig1", owned=True)]}
         self.forms = {"p1": [LeadFormInfo(id="f1", name="Buyers form")]}
+        self.subscribed = {"p1"}  # pages that send leadgen webhooks to the app (§4.3)
         self.interests = {"real estate": "600", "compounds": "700"}
         self.existing = {}  # (edge, name) -> id, for find_by_name, under any parent
         self.video_ready_answer = True
@@ -144,6 +165,10 @@ class FakeMetaLauncher:
     def list_lead_forms(self, page_id):
         self._record("list_lead_forms", page_id=page_id)
         return list(self.forms.get(page_id, []))
+
+    def page_subscribed(self, page_id):
+        self._record("page_subscribed", page_id=page_id)
+        return page_id in self.subscribed
 
     def ad_account_currency(self, account_id):
         self._record("ad_account_currency", account_id=account_id)

@@ -250,6 +250,13 @@ def _page_fits(campaign, page):
     return page.owned
 
 
+def _unsubscribed(account):
+    """A Page that doesn't send leadgen webhooks: only Connect/Reconnect subscribes Pages (§4.3, decided 2026-12-17)."""
+    return _("This Page doesn't send its leads to LeadsHub. Reconnect %(bm)s with Facebook first.") % {
+        "bm": account.business_manager
+    }
+
+
 def build_options(campaign, *, ad_account=None, page_id="") -> BuildOptions:
     """What the build form offers: accounts, then the account's pages, then the page's forms."""
     options = BuildOptions(accounts=_usable_accounts())
@@ -272,6 +279,9 @@ def build_options(campaign, *, ad_account=None, page_id="") -> BuildOptions:
                 _("This Business Manager can't use any Facebook page. Share the page with it in Meta first.")
             )
         elif page_id and any(p.id == page_id for p in options.pages):
+            if not meta.page_subscribed(page_id):
+                options.problems.append(_unsubscribed(account))
+                return options
             options.forms = meta.list_lead_forms(page_id)
             if not options.forms:
                 options.problems.append(
@@ -492,6 +502,8 @@ def build(campaign, *, ad_account, page_id, lead_form_id, settings=None, launche
             if campaign.destination == "own_account":
                 raise LaunchError(_("This campaign runs on the broker's own page. Choose that page."))
             raise LaunchError(_("Dark page campaigns run on a page the platform owns. Choose one of those."))
+        if not meta.page_subscribed(page.id):
+            raise LaunchError(_unsubscribed(account))
         form = next((f for f in meta.list_lead_forms(page.id) if f.id == lead_form_id), None)
         if form is None:
             raise LaunchError(_("That lead form isn't active on the page. Choose the form again."))

@@ -226,6 +226,8 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
     actions = ["recheck_tokens", "delete_business_managers"]
     actions_list = ["connect_with_facebook"]
     actions_detail = ["reconnect_with_facebook", "delete_business_manager"]
+    # "Next steps": what stops each Page's leads (SRS §4.3), live from Meta.
+    change_form_before_template = "admin/adops/businessmanager/next_steps.html"
     delete_texts = {
         "question": gettext_lazy("Delete these Business Managers?"),
         "consequence": gettext_lazy(
@@ -254,6 +256,30 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
         return self._delete_one(request, object_id, "delete_business_managers")
 
     # Facebook Login for Business (US-META-01, FR-6.10).
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        extra_context = dict(extra_context or {})
+        if request.method == "GET":
+            bm = self.get_object(request, object_id)
+            # Permission first: the panel calls Meta and may mark the token invalid.
+            if (
+                bm is not None
+                and self.has_view_or_change_permission(request, bm)
+                and not bm.is_deleted
+                and bm.has_valid_token
+            ):
+                extra_context["next_steps"] = self._next_steps(bm)
+                extra_context["reconnect_url"] = f"{self._url('connect')}?bm={bm.pk}"
+                extra_context["meta_app_id"] = settings.META_APP_ID
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def _next_steps(self, bm):
+        """The panel's rows: each Page live from Meta, with its latest lead (no Page is stored)."""
+        try:
+            pages = meta_sync.page_statuses(bm)
+        except meta_sync.SyncError as error:
+            return selectors.NextSteps(steps=[], error=str(error))
+        return selectors.meta_next_steps(bm, pages)
 
     def get_urls(self):
         view = self.admin_site.admin_view
@@ -398,7 +424,37 @@ class BusinessManagerAdmin(SoftDeleteAdmin):
                 else _("Connected %(bm)s: %(created)d ad accounts added, %(updated)d updated.")
             )
             self.message_user(request, text % counts, messages.SUCCESS)
+        self._report_page_subscriptions(request, connected)
         return HttpResponseRedirect(self._url("change", connected.pk, lang=lang))
+
+    def _report_page_subscriptions(self, request, connected):
+        """Subscribe the business's Pages to leads (SRS §4.3) and say what happened, Page by Page."""
+        try:
+            result = meta_sync.subscribe_pages(connected)
+        except meta_sync.SyncError as error:
+            self.message_user(
+                request,
+                _("Connected %(bm)s, but its Pages couldn't be subscribed to leads: %(reason)s. Reconnect to try again.")
+                % {"bm": connected, "reason": str(error).rstrip(".")},
+                messages.WARNING,
+            )
+            return
+        self.message_user(
+            request,
+            ngettext(
+                "%(count)d Page now sends its leads to LeadsHub.",
+                "%(count)d Pages now send their leads to LeadsHub.",
+                result.subscribed,
+            ) % {"count": result.subscribed},
+            messages.SUCCESS,
+        )
+        for page, reason in result.failed:
+            self.message_user(
+                request,
+                _("%(page)s doesn't send its leads to LeadsHub: %(reason)s. Fix it in Meta, then reconnect.")
+                % {"page": page, "reason": reason.rstrip(".")},
+                messages.ERROR,
+            )
 
     # The buttons show even before Facebook Login is set up; connect_view
     # then explains which settings are missing.

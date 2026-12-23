@@ -31,7 +31,7 @@ class MetaErrorTests(TestCase):
         self.assertIsNone(caught.exception.__cause__)
 
 
-@override_settings(META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_API_VERSION="v25.0")
+@override_settings(META_APP_ID="1", META_APP_SECRET="app-secret-xyz", META_API_VERSION="v27.0")
 class ExchangeCodeTests(TestCase):
     """The code-for-token call and the business lookup, with HTTP mocked."""
 
@@ -44,7 +44,7 @@ class ExchangeCodeTests(TestCase):
         with mock.patch.object(meta_client.requests, "post", return_value=self.response(200, {"access_token": TOKEN})) as post:
             self.assertEqual(meta_client.exchange_code("the-code", "https://x/cb/"), TOKEN)
         args, kwargs = post.call_args
-        self.assertEqual(args[0], "https://graph.facebook.com/v25.0/oauth/access_token")
+        self.assertEqual(args[0], "https://graph.facebook.com/v27.0/oauth/access_token")
         self.assertNotIn("params", kwargs)  # The secret stays out of the URL and its logs.
         self.assertEqual(
             kwargs["data"],
@@ -130,6 +130,13 @@ class ErrorDetailTests(TestCase):
             raise FacebookRequestError("boom", {"method": "POST", "path": "/x"}, 400, {}, body)
         return str(caught.exception)
 
+    def test_code_and_subcode_are_kept_on_the_error(self):
+        """Callers tell "no access" apart from other failures by Meta's codes (Leads access hint)."""
+        body = json.dumps({"error": {"message": "Unsupported get request.", "code": 100, "error_subcode": 33}})
+        with self.assertRaises(MetaError) as caught, _TranslateErrors(TOKEN):
+            raise FacebookRequestError("boom", {"method": "GET", "path": "/x"}, 400, {}, body)
+        self.assertEqual((caught.exception.code, caught.exception.subcode), (100, 33))
+
     def test_user_title_message_subcode_and_field_are_kept(self):
         text = self.translate({
             "message": "Invalid parameter", "code": 100, "error_subcode": 1885272,
@@ -193,6 +200,70 @@ class ReadCallsTests(TestCase):
         with mock.patch.object(meta_client.MetaClient, "_list", return_value=[]) as listed:
             meta_client.MetaClient(TOKEN).find_by_name("act_1", "campaigns", "LH-C-0002 · A · 3f9a2c")
         self.assertEqual(listed.call_args.kwargs["params"]["filtering"][0]["value"], "LH-C-0002 · A · 3f9a2c")
+
+    def page_call(self, answer):
+        """Mock ``_call``: the Page token lookup, then ``answer`` for the edge."""
+        return mock.patch.object(
+            meta_client.MetaClient, "_call", side_effect=[{"access_token": "PAGE"}, answer]
+        )
+
+    def subscribe(self, current_apps, answer):
+        """Run subscribe_page with Meta answering: Page token, our current fields, then the POST."""
+        calls = [{"access_token": "PAGE"}, {"data": current_apps}, answer]
+        with mock.patch.object(meta_client.MetaClient, "_call", side_effect=calls) as call:
+            meta_client.MetaClient(TOKEN).subscribe_page("p1")
+        return call
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_subscribe_page_posts_leadgen_with_the_page_token(self):
+        """§4.3: Meta sends leadgen webhooks only for Pages subscribed to the app."""
+        call = self.subscribe([], {"success": True})
+        self.assertEqual(call.call_count, 3)  # the Page token is fetched once
+        args, kwargs = call.call_args
+        self.assertEqual(args, ("POST", "p1", "subscribed_apps"))
+        self.assertEqual(kwargs["params"]["subscribed_fields"], "leadgen")
+        self.assertEqual(kwargs["params"]["access_token"], "PAGE")
+        self.assertIn("appsecret_proof", kwargs["params"])
+        self.assertIn("PAGE", kwargs["secrets"])
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_subscribe_page_keeps_the_apps_other_fields(self):
+        """The POST sets the app's whole field list on the Page, so the fields it already has are sent again."""
+        call = self.subscribe(
+            [{"id": "42", "subscribed_fields": ["messages", "feed"]}, {"id": "7", "subscribed_fields": ["calls"]}],
+            {"success": True},
+        )
+        self.assertEqual(call.call_args.kwargs["params"]["subscribed_fields"], "feed,leadgen,messages")
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_subscribe_page_without_meta_confirming_is_an_error(self):
+        with self.assertRaisesMessage(MetaError, "Meta didn't confirm"):
+            self.subscribe([], {"success": False})
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_page_subscribed_true_for_our_app_with_leadgen(self):
+        with self.page_call({"data": [{"id": "42", "subscribed_fields": ["leadgen", "feed"]}]}):
+            self.assertTrue(meta_client.MetaClient(TOKEN).page_subscribed("p1"))
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_page_subscribed_false_without_leadgen(self):
+        with self.page_call({"data": [{"id": "42", "subscribed_fields": ["feed"]}]}):
+            self.assertFalse(meta_client.MetaClient(TOKEN).page_subscribed("p1"))
+
+    @override_settings(META_APP_ID="42", META_APP_SECRET="app-secret-xyz")
+    def test_page_subscribed_false_for_another_app(self):
+        with self.page_call({"data": [{"id": "7", "subscribed_fields": ["leadgen"]}]}):
+            self.assertFalse(meta_client.MetaClient(TOKEN).page_subscribed("p1"))
+
+    @override_settings(META_APP_SECRET="app-secret-xyz")
+    def test_lead_forms_still_read_with_the_page_token(self):
+        forms = {"data": [{"id": "f1", "name": "A", "status": "ACTIVE"}, {"id": "f2", "status": "ARCHIVED"}]}
+        with self.page_call(forms) as call:
+            found = meta_client.MetaClient(TOKEN).list_lead_forms("p1")
+        self.assertEqual([f.id for f in found], ["f1"])
+        args, kwargs = call.call_args
+        self.assertEqual(args, ("GET", "p1", "leadgen_forms"))
+        self.assertEqual(kwargs["params"]["access_token"], "PAGE")
 
     def test_lead_errors_are_scrubbed(self):
         body = json.dumps({"error": {"message": f"bad {TOKEN}", "code": 100}})
